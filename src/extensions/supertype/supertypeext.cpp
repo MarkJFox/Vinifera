@@ -15,6 +15,8 @@
 #include "ccini.h"
 #include "extension.h"
 #include "supertype.h"
+#include "debughandler.h"
+#include "newsupertype.h"
 #include "vinifera_util.h"
 
 
@@ -31,7 +33,9 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     ActionOutOfRange(ACTION_EMPULSE_RANGE),
     VoxMissileLaunched(VOX_MISSILE_LAUNCHED),
     Description(""),
-    SidebarPaletteName()
+    SidebarPaletteName(),
+    NewType(NEW_SUPER_NONE),
+    Range(0.0)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -148,6 +152,8 @@ int SuperWeaponTypeClassExtension::Get_Object_Size() const
  */
 void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
 {
+    crc(NewType);
+    crc(Range);
 }
 
 
@@ -188,6 +194,27 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     VoxMissileLaunched = ini.Get_VoxType(ini_name, "MissileLaunchedVoice", VoxMissileLaunched);
 
     ini.Get_String(ini_name, "Description", Description, Description, std::size(Description));
+
+    /**
+     *  Aftermath: Type= may name a new super weapon type. The original
+     *  Read_INI ignores names it does not know, so the original Type stays
+     *  untouched for those; it is forced to SUPER_NONE here so that none of the
+     *  original type specific code runs for a new type.
+     */
+    char type_buffer[40];
+    if (ini.Get_String(ini_name, "Type", "", type_buffer, sizeof(type_buffer)) > 0) {
+        const NewSuperWeaponTypeIndex new_type = NewSuperWeaponType::From_Name(type_buffer);
+        if (new_type != NEW_SUPER_NONE) {
+            NewType = new_type;
+            This()->Type = SUPER_NONE;
+        } else if (NewSuperWeaponType::Is_Original_Type_Name(type_buffer)) {
+            NewType = NEW_SUPER_NONE;
+        } else {
+            DEBUG_WARNING("SuperWeaponType \"{}\": unknown Type=\"{}\", the value is ignored.\n", ini_name, type_buffer);
+        }
+    }
+
+    Range = ini.Get_Float(ini_name, "SW.Range", Range);
 
     IsInitialized = true;
     

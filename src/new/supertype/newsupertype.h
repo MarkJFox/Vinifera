@@ -1,0 +1,102 @@
+/*******************************************************************************
+/*                 O P E N  S O U R C E  --  V I N I F E R A                  **
+/*******************************************************************************
+ *  @brief  Framework for new super weapon types (Type= values beyond the
+ *          seven types hard coded in Tiberian Sun).
+ *
+ *  SPDX-License-Identifier: GPL-3.0-or-later
+ *  Copyright (c) 2020-2026 Vinifera contributors
+ ******************************************************************************/
+
+#pragma once
+
+#include "always.h"
+#include "tibsun_defines.h"
+
+#include <memory>
+#include <vector>
+
+
+class HouseClass;
+class ObjectClass;
+class SuperClass;
+class SuperWeaponTypeClass;
+
+
+/**
+ *  Index of a registered new super weapon type. Stored in the
+ *  SuperWeaponTypeClassExtension and therefore part of save games and
+ *  the CRC, so the registration order below must never change.
+ */
+typedef int NewSuperWeaponTypeIndex;
+static constexpr NewSuperWeaponTypeIndex NEW_SUPER_NONE = -1;
+
+
+/**
+ *  Aftermath: Base class for a new super weapon type.
+ *
+ *  A SuperWeaponType section selects a new type with "Type=<Type_Name()>".
+ *  Such a super weapon keeps the original SuperWeaponTypeClass::Type at
+ *  SUPER_NONE, so every original code path (Place, the AI switch, firestorm
+ *  and chemical missile checks) falls through without effect. The hooks of
+ *  the framework then dispatch to the handler registered here.
+ *
+ *  A handler holds no per-section state: one instance serves every
+ *  SuperWeaponType that uses its Type= name. Per-section options belong in
+ *  SuperWeaponTypeClassExtension.
+ *
+ *  Everything called from Activate() and AI_Choose_Target() runs on every
+ *  client of a network game and must be deterministic: never read PlayerPtr
+ *  or any other local-only state there, use super->House instead.
+ */
+class NewSuperWeaponType
+{
+    public:
+        NewSuperWeaponType() = default;
+        virtual ~NewSuperWeaponType() = default;
+
+        NewSuperWeaponType(const NewSuperWeaponType &) = delete;
+        NewSuperWeaponType &operator=(const NewSuperWeaponType &) = delete;
+
+        /**
+         *  The Type= name that selects this handler (case insensitive).
+         */
+        virtual const char *Type_Name() const = 0;
+
+        /**
+         *  Can the given house fire this super weapon at the cell? Used for the
+         *  targeting cursor (with the local player) and again before Activate()
+         *  (with the owner of the super weapon). Must be deterministic.
+         */
+        virtual bool Can_Fire_At(const SuperWeaponTypeClass *type, const HouseClass *house, const Cell &cell, const ObjectClass *object) const { return true; }
+
+        /**
+         *  Performs the effect of the super weapon. Called from SuperClass::Place
+         *  after the targeting checks passed. "cell" is CELL_NONE for super
+         *  weapons without an Action= (fired straight from the sidebar).
+         *
+         *  @return true if the effect was started.
+         */
+        virtual bool Activate(SuperClass *super, const Cell &cell, bool player) const = 0;
+
+        /**
+         *  Lets a computer controlled house pick a target for a ready super
+         *  weapon. Return false to keep the weapon (default: the AI never fires
+         *  this type).
+         */
+        virtual bool AI_Choose_Target(SuperClass *super, Cell &cell) const { return false; }
+
+    public:
+        static NewSuperWeaponTypeIndex From_Name(const char *name);
+        static const NewSuperWeaponType *Get(NewSuperWeaponTypeIndex index);
+        static const NewSuperWeaponType *For(const SuperWeaponTypeClass *type);
+        static int Count();
+
+        /**
+         *  Is the name one of the seven original Type= values?
+         */
+        static bool Is_Original_Type_Name(const char *name);
+
+    private:
+        static std::vector<std::unique_ptr<NewSuperWeaponType>> &Registry();
+};

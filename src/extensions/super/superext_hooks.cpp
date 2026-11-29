@@ -16,7 +16,11 @@
 #include "hooker.h"
 #include "house.h"
 #include "housetype.h"
+#include "mouse.h"
+#include "newsupertype.h"
 #include "sideext.h"
+#include "supertype.h"
+#include "tibsun_globals.h"
 #include "superext.h"
 #include "superext_init.h"
 #include "syringe.h"
@@ -85,6 +89,94 @@ DEFINE_HOOK(0x0060C49E, _SuperClass_Place_NukeType, 0)
     launchsite->field_298 = this_ptr->Class->HeapID;
 
     return 0x0060C4AA;
+}
+
+
+/**
+ *  Aftermath: Dispatches SuperClass::Place to a new super weapon type.
+ *
+ *  The hook sits right before the original switch over Class->Type. Super
+ *  weapons with an original type continue into that switch unchanged; new
+ *  types (whose Type is SUPER_NONE) are handled here and leave through the
+ *  common function epilogue.
+ *
+ *  Stack at the hook: 0x80 locals, ebx/ebp/esi/edi and the return address,
+ *  so the arguments are at ESP+0x94 (Cell*) and ESP+0x98 (bool player).
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x0060BF80, _SuperClass_Place_NewSuperWeaponType_Patch, 6)
+{
+    GET(SuperClass *, this_ptr, ESI);
+    GET_STACK(Cell *, cell, 0x94);
+    GET_STACK(bool, player, 0x98);
+
+    const NewSuperWeaponType *new_type = NewSuperWeaponType::For(this_ptr->Class);
+
+    /**
+     *  An original type, continue with the original switch.
+     */
+    if (new_type == nullptr) {
+        return 0;
+    }
+
+    const Cell target = (cell != nullptr) ? *cell : CELL_NONE;
+
+    /**
+     *  Same readiness rule as the original targeted types.
+     */
+    if (this_ptr->IsReady || this_ptr->Class->IsUseChargeDrain) {
+
+        /**
+         *  The cursor already checked the target for the local player; check
+         *  again for the owner, since the event may come from another client.
+         */
+        if (new_type->Can_Fire_At(this_ptr->Class, this_ptr->House, target, nullptr)) {
+            new_type->Activate(this_ptr, target, player);
+        }
+    }
+
+    if (player) {
+        Map.TargettingType = SUPER_NONE;
+    }
+
+    this_ptr->House->IsRecalcNeeded = true;
+
+    return 0x0060C6D5;
+}
+
+
+/**
+ *  Aftermath: Lets the AI fire super weapons of a new type.
+ *
+ *  HouseClass::AI_Super_Weapons only knows the original types. The hook sits
+ *  in front of its switch over Class->Type, after the human player and
+ *  readiness checks. EAX holds the super weapon, ESI the house.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x004C9EF8, _HouseClass_AI_Super_Weapons_NewSuperWeaponType_Patch, 6)
+{
+    GET(SuperClass *, super, EAX);
+
+    const NewSuperWeaponType *new_type = NewSuperWeaponType::For(super->Class);
+
+    /**
+     *  An original type, continue with the original switch.
+     */
+    if (new_type == nullptr) {
+        return 0;
+    }
+
+    Cell target = CELL_NONE;
+    if (new_type->AI_Choose_Target(super, target)) {
+        super->Discharged(super->House == PlayerPtr, target);
+    }
+
+    /**
+     *  Continue with the next super weapon.
+     */
+    return 0x004C9F74;
 }
 
 

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "abstracttypeext.h"
+#include "newsupertype.h"
 #include "supertype.h"
 
 
@@ -83,4 +84,19 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          *  ("SidebarPalette=", as in Ares). Empty when not set.
          */
         FixedString<32> SidebarPaletteName;
+
+        /**
+         *  Aftermath: Index of the new super weapon type selected with Type=
+         *  (see NewSuperWeaponType), or NEW_SUPER_NONE when this super weapon
+         *  uses one of the seven original types. While set, the original
+         *  SuperWeaponTypeClass::Type is kept at SUPER_NONE.
+         */
+        NewSuperWeaponTypeIndex NewType;
+
+        /**
+         *  Aftermath: Range of the effect in cells ("SW.Range=", as in Ares).
+         *  Used by new super weapon types; zero or less means the type's own
+         *  default.
+         */
+        double Range;
 };

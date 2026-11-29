@@ -1,0 +1,154 @@
+/*******************************************************************************
+/*                 O P E N  S O U R C E  --  V I N I F E R A                  **
+/*******************************************************************************
+ *  @brief  Framework for new super weapon types (Type= values beyond the
+ *          seven types hard coded in Tiberian Sun).
+ *
+ *  SPDX-License-Identifier: GPL-3.0-or-later
+ *  Copyright (c) 2020-2026 Vinifera contributors
+ ******************************************************************************/
+
+#include "newsupertype.h"
+
+#include "asserthandler.h"
+#include "extension.h"
+#include "supertype.h"
+#include "supertypeext.h"
+#include "swtype_reveal.h"
+
+#include <cstring>
+
+
+/**
+ *  The registry of all new super weapon types.
+ *
+ *  The registry is built on first use. New types are appended to the end of
+ *  the list below; existing entries must keep their position because the
+ *  index is stored in save games.
+ *
+ *  @author: Aftermath
+ */
+std::vector<std::unique_ptr<NewSuperWeaponType>> &NewSuperWeaponType::Registry()
+{
+    static std::vector<std::unique_ptr<NewSuperWeaponType>> registry = []() {
+        std::vector<std::unique_ptr<NewSuperWeaponType>> types;
+
+        /**
+         *  Register new super weapon types here. Append only, never reorder:
+         *  the index is part of save games.
+         */
+        types.emplace_back(std::make_unique<PsychicRevealSuperWeaponType>());   // 0
+
+        for (const auto &type : types) {
+            ASSERT_FATAL_PRINT(!Is_Original_Type_Name(type->Type_Name()), "New super weapon type \"{}\" collides with an original type!", type->Type_Name());
+        }
+
+        return types;
+    }();
+
+    return registry;
+}
+
+
+/**
+ *  Is the name one of the seven original Type= values?
+ *
+ *  @author: Aftermath
+ */
+bool NewSuperWeaponType::Is_Original_Type_Name(const char *name)
+{
+    /**
+     *  Same table and order as the original Special_From_Name().
+     */
+    static const char * const _names[SUPER_COUNT] = {
+        "MultiMissile",
+        "EMPulse",
+        "Firestorm",
+        "IonCannon",
+        "HunterSeeker",
+        "ChemMissile",
+        "DropPod"
+    };
+
+    if (name == nullptr) {
+        return false;
+    }
+
+    for (const char *original : _names) {
+        if (!strcasecmp(original, name)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
+/**
+ *  Returns the index of the new super weapon type with this Type= name.
+ *
+ *  @author: Aftermath
+ */
+NewSuperWeaponTypeIndex NewSuperWeaponType::From_Name(const char *name)
+{
+    if (name == nullptr || *name == '\0') {
+        return NEW_SUPER_NONE;
+    }
+
+    const auto &registry = Registry();
+    for (int index = 0; index < int(registry.size()); ++index) {
+        if (!strcasecmp(registry[index]->Type_Name(), name)) {
+            return index;
+        }
+    }
+
+    return NEW_SUPER_NONE;
+}
+
+
+/**
+ *  Returns the new super weapon type for the index, or nullptr.
+ *
+ *  @author: Aftermath
+ */
+const NewSuperWeaponType *NewSuperWeaponType::Get(NewSuperWeaponTypeIndex index)
+{
+    const auto &registry = Registry();
+    if (index < 0 || index >= int(registry.size())) {
+        return nullptr;
+    }
+
+    return registry[index].get();
+}
+
+
+/**
+ *  Returns the new super weapon type a SuperWeaponType uses, or nullptr if it
+ *  uses one of the original types.
+ *
+ *  @author: Aftermath
+ */
+const NewSuperWeaponType *NewSuperWeaponType::For(const SuperWeaponTypeClass *type)
+{
+    if (type == nullptr) {
+        return nullptr;
+    }
+
+    const SuperWeaponTypeClassExtension *type_ext = Extension::Fetch(type);
+    if (type_ext == nullptr) {
+        return nullptr;
+    }
+
+    return Get(type_ext->NewType);
+}
+
+
+/**
+ *  Returns the number of registered new super weapon types.
+ *
+ *  @author: Aftermath
+ */
+int NewSuperWeaponType::Count()
+{
+    return int(Registry().size());
+}

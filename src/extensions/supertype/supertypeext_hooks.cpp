@@ -19,6 +19,7 @@
 #include "extension.h"
 #include "hooker.h"
 #include "mouse.h"
+#include "newsupertype.h"
 #include "object.h"
 #include "supertype.h"
 #include "supertypeext.h"
@@ -47,6 +48,20 @@ public:
  */
 ActionType SuperWeaponTypeClassExt::_What_Action(const Cell& cell, ObjectClass* object) const
 {
+    /**
+     *  Aftermath: New super weapon types decide the targeting cursor themselves.
+     *  This is the local player's cursor only; SuperClass::Place checks the
+     *  target again for the owner.
+     */
+    const NewSuperWeaponType *new_type = NewSuperWeaponType::For(this);
+    if (new_type != nullptr) {
+        const Cell target_cell = object ? object->Get_Cell() : cell;
+        if (new_type->Can_Fire_At(this, PlayerPtr, target_cell, object)) {
+            return Action;
+        }
+        return Extension::Fetch(this)->ActionOutOfRange;
+    }
+
     if (Type == SUPER_EM_PULSE)
     {
         const auto swtype_ext = Extension::Fetch(this);
@@ -95,6 +110,38 @@ ActionType SuperWeaponTypeClassExt::_What_Action(const Cell& cell, ObjectClass* 
 
 
 /**
+ *  Aftermath: Replacement of SuperWeaponTypeClass::From_Action.
+ *
+ *  A click on the map in targeting mode sends EVENT_SPECIAL_PLACE for the super
+ *  weapon From_Action() returns for the cursor's action. The original returns
+ *  the first super weapon with that Action=, so two super weapons sharing an
+ *  action (e.g. a new type using Action=IonCannon) would fire the wrong one.
+ *  The super weapon the player is currently targeting with takes precedence;
+ *  otherwise the original search applies.
+ *
+ *  @author: Aftermath
+ */
+static const SuperWeaponTypeClass * __fastcall SuperWeaponTypeClass_From_Action(ActionType action)
+{
+    const SuperWeaponType targetting = Map.TargettingType;
+    if (targetting >= SUPER_FIRST && targetting < SuperWeaponTypes.Count()) {
+        const SuperWeaponTypeClass *current = SuperWeaponTypes[targetting];
+        if (current != nullptr && current->Action == action) {
+            return current;
+        }
+    }
+
+    for (int index = 0; index < SuperWeaponTypes.Count(); ++index) {
+        if (SuperWeaponTypes[index]->Action == action) {
+            return SuperWeaponTypes[index];
+        }
+    }
+
+    return nullptr;
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void SuperWeaponTypeClassExtension_Hooks()
@@ -105,4 +152,5 @@ void SuperWeaponTypeClassExtension_Hooks()
     SuperWeaponTypeClassExtension_Init();
 
     Patch_Jump(0x0060D6C0, &SuperWeaponTypeClassExt::_What_Action);
+    Patch_Jump(0x0060D5F0, &SuperWeaponTypeClass_From_Action);
 }
