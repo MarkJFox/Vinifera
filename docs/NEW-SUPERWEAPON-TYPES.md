@@ -1,6 +1,6 @@
 # Neue Superwaffen-Typen (Framework)
 
-Stand: 2026-11-29, Branch `feature/new-superweapon-types`. Framework und erster Typ `PsychicReveal` im Spiel getestet (Mensch und KI, Aufdecken ohne Höhenverdeckung). Wachsender Kreis (`Reveal.Delay=`) kompiliert, **noch nicht im Spiel getestet**, ebenso `SW.Animation=`. Speichern/Laden und Mehrspieler noch nicht geprüft.
+Stand: 2026-11-30, Branch `feature/new-superweapon-types`. Framework und erster Typ `PsychicReveal` im Spiel getestet (Mensch und KI, Aufdecken ohne Höhenverdeckung, wachsender Kreis mit `Reveal.Delay=`, `SW.Animation=` mit Hausfarbe). Speichern/Laden getestet, auch während der Kreis wächst. **Mehrspieler noch nicht geprüft.**
 
 ## Zweck
 
