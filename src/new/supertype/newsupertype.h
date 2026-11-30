@@ -17,6 +17,7 @@
 #include <vector>
 
 
+class AircraftClass;
 class HouseClass;
 class ObjectClass;
 class SuperClass;
@@ -95,6 +96,13 @@ class NewSuperWeaponType
          *  of save games. Must be deterministic.
          */
         virtual void Update(SuperClass *super) const {}
+
+        /**
+         *  An aircraft sent with SuperWeaponAircraft::Launch reached the
+         *  target; afterwards it leaves the map. Called on every client in the
+         *  same order.
+         */
+        virtual void Aircraft_Arrived(AircraftClass *aircraft, const SuperWeaponTypeClass *type, const Cell &target) const {}
 
     public:
         static NewSuperWeaponTypeIndex From_Name(const char *name);

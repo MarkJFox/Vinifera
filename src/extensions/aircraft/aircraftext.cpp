@@ -32,7 +32,11 @@ AircraftClassExtension::AircraftClassExtension(const AircraftClass *this_ptr) :
     CAPEscort(nullptr),
     CAPRearming(false),
     CAPOwner(-1),
-    AttackControl(FixedWingAttackControl::Custom)
+    AttackControl(FixedWingAttackControl::Custom),
+    SWTypeIndex(-1),
+    SWStage(0),
+    SWTarget(0, 0),
+    SWExit(0, 0)
 {
     AircraftExtensions.Add(this);
 }
@@ -147,6 +151,12 @@ void AircraftClassExtension::Object_CRC(CRCEngine &crc) const
     crc(CAPRearming);
     crc(CAPOwner);
     crc(static_cast<int>(AttackControl));
+    crc(SWTypeIndex);
+    crc(SWStage);
+    crc(SWTarget.X);
+    crc(SWTarget.Y);
+    crc(SWExit.X);
+    crc(SWExit.Y);
 }
 
 void AircraftClassExtension::On_Detach(TechnoClass *target, bool all)

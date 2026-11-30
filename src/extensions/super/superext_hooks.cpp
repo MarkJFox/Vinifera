@@ -23,6 +23,7 @@
 #include "housetype.h"
 #include "mouse.h"
 #include "newsupertype.h"
+#include "swaircraft.h"
 #include "sideext.h"
 #include "supertype.h"
 #include "tibsun_globals.h"
@@ -249,6 +250,11 @@ DEFINE_HOOK(0x004BD2E7, _HouseClass_Super_Weapon_Handler_NewSuperWeaponType_Upda
 
         new_type->Update(super);
     }
+
+    /**
+     *  Steer the house's spy planes, paradrop and parabomb aircraft.
+     */
+    SuperWeaponAircraft::Update(this_ptr);
 
     return 0;
 }

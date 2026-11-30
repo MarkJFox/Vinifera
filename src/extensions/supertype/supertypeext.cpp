@@ -18,6 +18,7 @@
 #include "debughandler.h"
 #include "newsupertype.h"
 #include "animtype.h"
+#include "aircrafttype.h"
 #include "findmake.h"
 #include "swizzle.h"
 #include "vinifera_saveload.h"
@@ -43,7 +44,9 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     RevealDelay(0),
     Animation(nullptr),
     AnimationHeight(0),
-    AnimationVisibility(ANIM_VISIBILITY_ALL)
+    AnimationVisibility(ANIM_VISIBILITY_ALL),
+    SpyPlaneType(nullptr),
+    SpyPlaneCount(1)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -108,6 +111,7 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     new (this) SuperWeaponTypeClassExtension(NoInitClass());
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(Animation, "Animation");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(SpyPlaneType, "SpyPlaneType");
 
     /**
      *  Fetch the cameo image surface if it exists.
@@ -167,6 +171,7 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(RevealDelay);
     crc(AnimationHeight);
     crc(AnimationVisibility);
+    crc(SpyPlaneCount);
 }
 
 
@@ -232,6 +237,9 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
 
     Animation = TGet_Class(ini, ini_name, "SW.Animation", const_cast<AnimTypeClass *>(Animation));
     AnimationHeight = ini.Get_Int(ini_name, "SW.AnimationHeight", AnimationHeight);
+
+    SpyPlaneType = TGet_Class(ini, ini_name, "SpyPlane.Type", const_cast<AircraftTypeClass *>(SpyPlaneType));
+    SpyPlaneCount = ini.Get_Int(ini_name, "SpyPlane.Count", SpyPlaneCount);
 
     char visibility_buffer[16];
     if (ini.Get_String(ini_name, "SW.AnimationVisibility", AnimClassExtension::Visibility_Name(AnimationVisibility), visibility_buffer, sizeof(visibility_buffer)) > 0) {

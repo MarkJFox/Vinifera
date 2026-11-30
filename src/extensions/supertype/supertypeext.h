@@ -17,6 +17,7 @@
 
 class BSurface;
 class AnimTypeClass;
+class AircraftTypeClass;
 
 
 class DECLSPEC_UUID(UUID_SUPERWEAPONTYPE_EXTENSION)
@@ -122,4 +123,11 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          *  as in Ares): all, owner, allies or enemies.
          */
         AnimVisibilityType AnimationVisibility;
+
+        /**
+         *  Aftermath: Type=SpyPlane - the aircraft type and how many of them
+         *  fly ("SpyPlane.Type=", "SpyPlane.Count=", as in Ares).
+         */
+        const AircraftTypeClass *SpyPlaneType;
+        int SpyPlaneCount;
 };

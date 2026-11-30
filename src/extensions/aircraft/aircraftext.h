@@ -63,4 +63,14 @@ AircraftClassExtension final : public FootClassExtension
         int CAPOwner;
 
         FixedWingAttackControl AttackControl;
+
+        /**
+         *  Aftermath: Flight sent by a super weapon of a new type (see
+         *  SuperWeaponAircraft). SWTypeIndex is the index into
+         *  SuperWeaponTypes, or -1 for a normal aircraft.
+         */
+        int SWTypeIndex;
+        unsigned char SWStage;
+        Cell SWTarget;
+        Cell SWExit;
 };

@@ -15,6 +15,7 @@
 #include "supertype.h"
 #include "supertypeext.h"
 #include "swtype_reveal.h"
+#include "swtype_spyplane.h"
 
 #include <cstring>
 
@@ -38,6 +39,7 @@ std::vector<std::unique_ptr<NewSuperWeaponType>> &NewSuperWeaponType::Registry()
          *  the index is part of save games.
          */
         types.emplace_back(std::make_unique<PsychicRevealSuperWeaponType>());   // 0
+        types.emplace_back(std::make_unique<SpyPlaneSuperWeaponType>());        // 1
 
         for (const auto &type : types) {
             ASSERT_FATAL_PRINT(!Is_Original_Type_Name(type->Type_Name()), "New super weapon type \"{}\" collides with an original type!", type->Type_Name());

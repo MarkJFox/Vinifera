@@ -31,11 +31,11 @@
  *
  *  @author: Aftermath
  */
-int PsychicRevealSuperWeaponType::Radius(const SuperWeaponTypeClass *type)
+int PsychicRevealSuperWeaponType::Radius(const SuperWeaponTypeClass *type, int default_radius)
 {
     const SuperWeaponTypeClassExtension *type_ext = Extension::Fetch(type);
 
-    int radius = DEFAULT_RADIUS;
+    int radius = default_radius;
     if (type_ext != nullptr && type_ext->Range > 0.0) {
         radius = int(std::lround(type_ext->Range));
     }

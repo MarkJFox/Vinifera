@@ -1429,7 +1429,10 @@ bool Enabled(const AircraftClass* a)
 {
     return a && Supported_Type(a->Class) && Extension::Fetch(a->Class)->IsFixedWing
         && !a->Passenger && !a->Cargo.Is_Something_Attached() && !a->IsKamikaze
-        && !Extension::Fetch(a)->SpawnOwner;
+        && !Extension::Fetch(a)->SpawnOwner
+        // Aftermath: super weapon flights (spy plane, paradrop) fly natively,
+        // steered by SuperWeaponAircraft, and never need a dock.
+        && Extension::Fetch(a)->SWTypeIndex < 0;
 }
 
 bool Native_Attack(const AircraftClass* a)

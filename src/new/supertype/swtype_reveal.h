@@ -13,7 +13,7 @@
 #include "newsupertype.h"
 
 
-class PsychicRevealSuperWeaponType final : public NewSuperWeaponType
+class PsychicRevealSuperWeaponType : public NewSuperWeaponType
 {
     public:
         /**
@@ -34,6 +34,6 @@ class PsychicRevealSuperWeaponType final : public NewSuperWeaponType
         virtual bool AI_Choose_Target(SuperClass *super, Cell &cell) const override;
         virtual void Update(SuperClass *super) const override;
 
-        static int Radius(const SuperWeaponTypeClass *type);
+        static int Radius(const SuperWeaponTypeClass *type, int default_radius = DEFAULT_RADIUS);
         static void Reveal(HouseClass *house, const Cell &cell, int radius);
 };

@@ -75,6 +75,48 @@ Prüfpunkte:
 6. Speichern und Laden mit geladener Superwaffe und während der Kreis noch wächst (mit großem `Reveal.Delay`, z.B. 60).
 7. Im Mehrspieler: Auslösen auf beiden Seiten ohne Desync.
 
+### `Type=SpyPlane`
+
+Flugzeuge starten am Kartenrand, fliegen zum Ziel, decken es auf und verlassen die Karte auf der anderen Seite (wie das Spy Plane in Red Alert 2). Sie können unterwegs abgeschossen werden, dann wird nichts aufgedeckt.
+
+- `SpyPlane.Type=` – Flugzeugtyp aus `[AircraftTypes]` (Pflicht, ohne Angabe fliegt nichts; Warnung im Debug-Log).
+- `SpyPlane.Count=` – Anzahl, Standard 1. Mehrere fliegen nebeneinander, jedes deckt beim Erreichen des Ziels auf.
+- `SW.Range=` – Radius am Ziel, Standard 5, begrenzt auf 1–10. Entlang der Route deckt das Flugzeug mit seinem eigenen `Sight=` auf.
+- Ziel und KI wie bei `PsychicReveal` (KI: Basiszentrum des Gegners).
+- Einflug vom Kartenrand auf der Linie Ziel → eigene Basis, also „von zu Hause“ (ohne Basis oder bei einem Ziel in der eigenen Basis: vom Startrand des Hauses); Ausflug auf der Verlängerung über das Ziel hinaus.
+- Die Flugzeuge halten Kurs, auch wenn der Spieler sie anwählt und Befehle gibt. Für das Flugzeug am besten `Selectable=no` setzen.
+- Superwaffen-Flugzeuge fliegen immer mit der normalen TS-Flugsteuerung, nicht mit der FixedWing-Steuerung von Aftermath (die sie ohne Flugfeld abstürzen lassen würde).
+
+Test:
+```ini
+[SuperWeaponTypes]
+9=SpyPlaneSpecial
+
+[SpyPlaneSpecial]
+Name=Spy Plane
+Type=SpyPlane
+Action=IonCannon
+ActionOutOfRange=NoMove
+SpyPlane.Type=ORCA             ; zum Testen ein vorhandenes Flugzeug
+SpyPlane.Count=1
+SW.Range=5
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]                       ; zum Test an den GDI-Helipad hängen
+SuperWeapon=SpyPlaneSpecial
+```
+
+Prüfpunkte:
+1. Auslösen → das Flugzeug erscheint am Kartenrand nahe der eigenen Basis und fliegt zum Ziel.
+2. Über dem Ziel wird der Kreis aufgedeckt, das Flugzeug fliegt weiter und verschwindet am gegenüberliegenden Kartenrand.
+3. Flugzeug anwählen und wegschicken → es kehrt auf den Kurs zurück.
+4. Abschuss unterwegs (Flak in den Weg stellen) → kein Absturz des Spiels, nichts wird aufgedeckt.
+5. Speichern/Laden während des Fluges → es fliegt weiter und deckt auf.
+6. KI: im Debug-Log `SuperWeaponAircraft: ...` und `SpyPlane: ...`.
+
 ## Funktionsweise
 
 | Stelle | Adresse | Verhalten |
@@ -84,6 +126,7 @@ Prüfpunkte:
 | `SuperWeaponTypeClass::What_Action` | bestehender Ersatz `0x0060D6C0` | neuer Typ → `Can_Fire_At` (für `PlayerPtr`) entscheidet zwischen `Action` und `ActionOutOfRange`. |
 | `HouseClass::AI_Super_Weapons` | Hook `0x004C9EF8` (vor dem `switch`) | neuer Typ → `AI_Choose_Target`; bei `true` wird `Discharged` mit dem Ziel aufgerufen. Standard: die KI feuert den Typ nicht. |
 | `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
+| Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
 | `SuperWeaponTypeClass::From_Action` | Ersatz `0x0060D5F0` | gilt für **alle** Superwaffen: Liefert zuerst die Superwaffe, mit der der Spieler gerade zielt, wenn deren `Action=` passt. Das Original liefert immer die erste Superwaffe mit dieser `Action=`, sodass sich zwei Superwaffen mit gleichem Cursor gegenseitig auslösten. |
 
 Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Discharged` → `Place`), Aufladen, Strom und Freischaltung über Gebäude sind generisch und brauchen keine Änderung.
