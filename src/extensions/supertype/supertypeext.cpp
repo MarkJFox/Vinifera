@@ -42,7 +42,8 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     Range(0.0),
     RevealDelay(0),
     Animation(nullptr),
-    AnimationHeight(0)
+    AnimationHeight(0),
+    AnimationVisibility(ANIM_VISIBILITY_ALL)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -165,6 +166,7 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(Range);
     crc(RevealDelay);
     crc(AnimationHeight);
+    crc(AnimationVisibility);
 }
 
 
@@ -230,6 +232,16 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
 
     Animation = TGet_Class(ini, ini_name, "SW.Animation", const_cast<AnimTypeClass *>(Animation));
     AnimationHeight = ini.Get_Int(ini_name, "SW.AnimationHeight", AnimationHeight);
+
+    char visibility_buffer[16];
+    if (ini.Get_String(ini_name, "SW.AnimationVisibility", AnimClassExtension::Visibility_Name(AnimationVisibility), visibility_buffer, sizeof(visibility_buffer)) > 0) {
+        const AnimVisibilityType visibility = AnimClassExtension::Visibility_From_Name(visibility_buffer);
+        if (visibility != ANIM_VISIBILITY_COUNT) {
+            AnimationVisibility = visibility;
+        } else {
+            DEBUG_WARNING("SuperWeaponType \"{}\": unknown SW.AnimationVisibility=\"{}\", the value is ignored.\n", ini_name, visibility_buffer);
+        }
+    }
 
     IsInitialized = true;
     

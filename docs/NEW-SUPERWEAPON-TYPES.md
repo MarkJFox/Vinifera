@@ -24,6 +24,7 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 - `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Nur für neue Typen; ohne Angabe gilt der Standard des Typs.
 - `SW.Animation=` – Animation (Eintrag aus `[Animations]`), die beim Auslösen auf der Zielzelle abgespielt wird (wie in Ares). Sie steht auf dem Boden bzw. der Brücke der Zelle; ob sie einmal oder in Schleife läuft, regelt die Animation selbst (`LoopCount=` usw.). Gegner sehen sie nur auf aufgedecktem Gebiet. Mit `AltPalette=yes` erscheint sie in der Hausfarbe des Besitzers. Gilt für alle neuen Typen und wird nur gespielt, wenn die Superwaffe tatsächlich auslöst.
 - `SW.AnimationHeight=` – Höhe der Animation über dem Boden in Leptons (Standard 0; 104 entspricht etwa einer Höhenstufe).
+- `SW.AnimationVisibility=` – wer die Animation sieht und hört (wie in Ares): `all` (Standard), `owner` (nur der Spieler, der die Superwaffe einsetzt), `allies` (er und seine Verbündeten), `enemies` (nur die Gegner). Zuschauer sehen sie immer. Die Animation existiert trotzdem auf allen Rechnern, ausgeblendet werden nur Zeichnen und Sounds (`Report=`, `StopSound=`, `ExpireSound=`), daher kein Desync. Folge-Animationen (`Next=`, `StartAnims=` usw.) übernehmen die Einschränkung nicht.
 - Unbekannte `Type=`-Namen werden wie im Original ignoriert, im Debug-Log steht eine Warnung.
 - Gebäude vergeben die Superwaffe wie bisher über `SuperWeapon=` / `SuperWeapon2=`.
 
@@ -55,6 +56,7 @@ ActionOutOfRange=NoMove
 SW.Range=5
 Reveal.Delay=5                 ; alle 5 Frames eine Zelle größer, 0 = sofort
 SW.Animation=IONBLAST          ; beliebige vorhandene Animation
+SW.AnimationVisibility=owner   ; nur der Schütze sieht die Animation
 IsPowered=true
 RechargeTime=1
 SidebarImage=PulsIcon          ; vorhandenes Cameo zum Testen
@@ -68,7 +70,7 @@ Prüfpunkte:
 1. Radar bauen → Button erscheint in der Sidebar, lädt eine Minute.
 2. Klicken → Zielcursor. Auf schwarzes Gebiet klicken → der Kreis wächst sichtbar Ring für Ring auf Radius 5, Ladung startet neu.
 3. **Gleicher Cursor wie die Ionenkanone:** Bei gleichzeitig bereiter Ionenkanone muss trotzdem Reveal auslösen (Fix von `From_Action`, siehe unten) und umgekehrt.
-4. Die Animation aus `SW.Animation=` erscheint auf der Zielzelle, auch auf Hügeln und Brücken in passender Höhe.
+4. Die Animation aus `SW.Animation=` erscheint auf der Zielzelle, auch auf Hügeln und Brücken in passender Höhe. Mit `SW.AnimationVisibility=owner` sieht und hört sie nur der Schütze (im Mehrspieler oder per Beobachten der KI prüfen).
 5. KI mit Radar: Im Debug-Log (Developer-Modus) erscheint `PsychicReveal: house=...`.
 6. Speichern und Laden mit geladener Superwaffe und während der Kreis noch wächst (mit großem `Reveal.Delay`, z.B. 60).
 7. Im Mehrspieler: Auslösen auf beiden Seiten ohne Desync.

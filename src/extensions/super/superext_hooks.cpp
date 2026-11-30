@@ -10,6 +10,7 @@
 #include "always.h"
 
 #include "anim.h"
+#include "animext.h"
 #include "cell.h"
 #include "supertypeext.h"
 
@@ -152,6 +153,17 @@ DEFINE_HOOK(0x0060BF80, _SuperClass_Place_NewSuperWeaponType_Patch, 6)
                      */
                     if (anim != nullptr) {
                         anim->OwnerHouse = HousesType(this_ptr->House->ID);
+
+                        /**
+                         *  SW.AnimationVisibility= hides it from some players.
+                         *  It still exists on every client, see
+                         *  AnimClassExtension::Is_Visible_To_Player.
+                         */
+                        AnimClassExtension *anim_ext = Extension::Fetch(anim);
+                        if (anim_ext != nullptr) {
+                            anim_ext->Visibility = type_ext->AnimationVisibility;
+                            anim_ext->VisibilityHouse = HousesType(this_ptr->House->ID);
+                        }
                     }
                 }
             }

@@ -19,6 +19,22 @@ class AnimClass;
 class HouseClass;
 
 
+/**
+ *  Aftermath: Which players see (and hear) an animation. The animation itself
+ *  exists on every client, so this only affects drawing and sounds and never
+ *  the game state.
+ */
+typedef enum AnimVisibilityType : unsigned char
+{
+    ANIM_VISIBILITY_ALL,        // Everybody (default).
+    ANIM_VISIBILITY_OWNER,      // Only the owning house.
+    ANIM_VISIBILITY_ALLIES,     // The owning house and its allies.
+    ANIM_VISIBILITY_ENEMIES,    // Everybody except the owner and its allies.
+
+    ANIM_VISIBILITY_COUNT
+} AnimVisibilityType;
+
+
 class DECLSPEC_UUID(UUID_ANIM_EXTENSION)
 AnimClassExtension final : public ObjectClassExtension
 {
@@ -50,6 +66,11 @@ AnimClassExtension final : public ObjectClassExtension
         bool Middle();
         bool End();
 
+        bool Is_Visible_To_Player() const;
+
+        static AnimVisibilityType Visibility_From_Name(const char *name);
+        static const char *Visibility_Name(AnimVisibilityType visibility);
+
     private:
         bool Spawn_Animations(const Coord &coord, const TypeList<AnimTypeClass *> &animlist, const TypeList<int> &countlist, const TypeList<int> &minlist, const TypeList<int> &maxlist, const TypeList<int>& delaylist);
 
@@ -58,4 +79,11 @@ AnimClassExtension final : public ObjectClassExtension
          *  Separate StageClass instance for damage dealing, to separate it from visual stages.
          */
         StageClass DamageStage;
+
+        /**
+         *  Aftermath: Who may see and hear this animation, relative to
+         *  VisibilityHouse (see AnimVisibilityType).
+         */
+        AnimVisibilityType Visibility;
+        HousesType VisibilityHouse;
 };

@@ -16,6 +16,9 @@
 #include "animtypeext.h"
 #include "asserthandler.h"
 #include "extension.h"
+#include "house.h"
+#include "houseext.h"
+#include "tibsun_globals.h"
 #include "options.h"
 #include "tibsun_inline.h"
 
@@ -27,7 +30,9 @@
  */
 AnimClassExtension::AnimClassExtension(const AnimClass *this_ptr) :
     ObjectClassExtension(this_ptr),
-    DamageStage()
+    DamageStage(),
+    Visibility(ANIM_VISIBILITY_ALL),
+    VisibilityHouse(HOUSE_NONE)
 {
     AnimExtensions.Add(this);
 
@@ -165,6 +170,80 @@ int AnimClassExtension::Get_Object_Size() const
  */
 void AnimClassExtension::Object_CRC(CRCEngine &crc) const
 {
+}
+
+
+/**
+ *  Aftermath: Should the local player see and hear this animation?
+ *
+ *  Only used for drawing and sounds, which differ between clients anyway, so
+ *  the result may differ between clients without desyncing the game.
+ *  Observers see everything.
+ *
+ *  @author: Aftermath
+ */
+bool AnimClassExtension::Is_Visible_To_Player() const
+{
+    if (Visibility == ANIM_VISIBILITY_ALL || VisibilityHouse == HOUSE_NONE || PlayerPtr == nullptr) {
+        return true;
+    }
+
+    const HouseClassExtension *player_ext = Extension::Fetch(PlayerPtr);
+    if (player_ext != nullptr && player_ext->IsObserver) {
+        return true;
+    }
+
+    const bool is_owner = (PlayerPtr->ID == VisibilityHouse);
+    const bool is_ally = is_owner || PlayerPtr->Is_Ally(VisibilityHouse);
+
+    switch (Visibility) {
+        case ANIM_VISIBILITY_OWNER:
+            return is_owner;
+        case ANIM_VISIBILITY_ALLIES:
+            return is_ally;
+        case ANIM_VISIBILITY_ENEMIES:
+            return !is_ally;
+        default:
+            return true;
+    }
+}
+
+
+static const char *AnimVisibilityNames[ANIM_VISIBILITY_COUNT] = { "all", "owner", "allies", "enemies" };
+
+
+/**
+ *  Aftermath: Converts an INI value to an AnimVisibilityType, or
+ *  ANIM_VISIBILITY_COUNT if the name is unknown.
+ *
+ *  @author: Aftermath
+ */
+AnimVisibilityType AnimClassExtension::Visibility_From_Name(const char *name)
+{
+    if (name != nullptr) {
+        for (int i = 0; i < ANIM_VISIBILITY_COUNT; ++i) {
+            if (_stricmp(name, AnimVisibilityNames[i]) == 0) {
+                return AnimVisibilityType(i);
+            }
+        }
+    }
+
+    return ANIM_VISIBILITY_COUNT;
+}
+
+
+/**
+ *  Aftermath: The INI name of an AnimVisibilityType.
+ *
+ *  @author: Aftermath
+ */
+const char *AnimClassExtension::Visibility_Name(AnimVisibilityType visibility)
+{
+    if (visibility < ANIM_VISIBILITY_ALL || visibility >= ANIM_VISIBILITY_COUNT) {
+        return "<none>";
+    }
+
+    return AnimVisibilityNames[visibility];
 }
 
 

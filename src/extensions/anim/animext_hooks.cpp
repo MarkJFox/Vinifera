@@ -175,7 +175,7 @@ void AnimClassExt::_AI()
                     Explosion_Damage(Bounce.Get_Coord(), Class->Damage, nullptr, Class->Warhead);
                     Combat_Lighting(Bounce.Get_Coord(), Class->Damage, Class->Warhead);
                 }
-                if ((unsigned char)Class->ExpireSound != 0xFF) {
+                if ((unsigned char)Class->ExpireSound != 0xFF && Extension::Fetch(this)->Is_Visible_To_Player()) {
                     Static_Sound(Class->ExpireSound, Center_Coord());
                 }
             }
@@ -446,7 +446,7 @@ void AnimClassExt::_Start()
 
     Mark(MARK_CHANGE);
 
-    if (!IsInert && Class->Sound != VOC_NONE) {
+    if (!IsInert && Class->Sound != VOC_NONE && animext->Is_Visible_To_Player()) {
 
         /*
         **  Play the sound effect for this animation.
@@ -649,7 +649,7 @@ void AnimClassExt::_Delete_Me()
         /**
          *  Play the StopSound if one has been defined.
          */
-        if (animtypeext->StopSound != VOC_NONE) {
+        if (animtypeext->StopSound != VOC_NONE && Extension::Fetch(this)->Is_Visible_To_Player()) {
             Static_Sound(animtypeext->StopSound, Center_Coord());
         }
 
@@ -810,6 +810,28 @@ DEFINE_HOOK(0x00414AAB, _AnimClass_Draw_It_Tiled_Custom_Palette_Patch, 6)
     R->EDX(drawer);
 
     return 0x00414AB1;
+}
+
+
+/**
+ *  Aftermath: Skips drawing an animation the local player may not see
+ *  (AnimClassExtension::Visibility, e.g. from SW.AnimationVisibility=).
+ *
+ *  The hook sits right after the prologue of AnimClass::Draw_It (ESI = this);
+ *  0x00414C4D is the function epilogue the game itself uses to skip drawing.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x00414607, _AnimClass_Draw_It_Visibility_Patch, 9)
+{
+    GET(AnimClass *, this_ptr, ESI);
+
+    const AnimClassExtension *animext = Extension::Fetch(this_ptr);
+    if (animext != nullptr && !animext->Is_Visible_To_Player()) {
+        return 0x00414C4D;
+    }
+
+    return 0;
 }
 
 

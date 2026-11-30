@@ -10,6 +10,7 @@
 #pragma once
 
 #include "abstracttypeext.h"
+#include "animext.h"
 #include "newsupertype.h"
 #include "supertype.h"
 
@@ -115,4 +116,10 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          */
         const AnimTypeClass *Animation;
         int AnimationHeight;
+
+        /**
+         *  Aftermath: Who sees and hears SW.Animation= ("SW.AnimationVisibility=",
+         *  as in Ares): all, owner, allies or enemies.
+         */
+        AnimVisibilityType AnimationVisibility;
 };
