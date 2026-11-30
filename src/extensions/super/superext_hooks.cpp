@@ -9,6 +9,10 @@
 
 #include "always.h"
 
+#include "anim.h"
+#include "cell.h"
+#include "supertypeext.h"
+
 #include "superext_hooks.h"
 
 #include "building.h"
@@ -132,7 +136,25 @@ DEFINE_HOOK(0x0060BF80, _SuperClass_Place_NewSuperWeaponType_Patch, 6)
          *  again for the owner, since the event may come from another client.
          */
         if (new_type->Can_Fire_At(this_ptr->Class, this_ptr->House, target, nullptr)) {
-            new_type->Activate(this_ptr, target, player);
+            if (new_type->Activate(this_ptr, target, player)) {
+
+                /**
+                 *  SW.Animation= plays at the target cell, on the ground
+                 *  (or bridge) plus SW.AnimationHeight=.
+                 */
+                const SuperWeaponTypeClassExtension *type_ext = Extension::Fetch(this_ptr->Class);
+                if (type_ext != nullptr && type_ext->Animation != nullptr) {
+                    const Coord coord = Map[target].Center_Coord() + Coord(0, 0, type_ext->AnimationHeight);
+                    AnimClass *anim = new AnimClass(type_ext->Animation, coord);
+
+                    /**
+                     *  The owner gives AltPalette=yes its house color.
+                     */
+                    if (anim != nullptr) {
+                        anim->OwnerHouse = HousesType(this_ptr->House->ID);
+                    }
+                }
+            }
         }
     }
 
@@ -177,6 +199,46 @@ DEFINE_HOOK(0x004C9EF8, _HouseClass_AI_Super_Weapons_NewSuperWeaponType_Patch, 6
      *  Continue with the next super weapon.
      */
     return 0x004C9F74;
+}
+
+
+/**
+ *  Aftermath: Advances the timed effects of new super weapon types.
+ *
+ *  HouseClass::Super_Weapon_Handler runs once per game frame for every house
+ *  and on every client in the same order. The hook sits after the prologue
+ *  (EDI = house) and runs before the original loop; it does not touch any
+ *  register, so the original code continues unchanged. Effects keep running
+ *  when the granting building is lost, since the loop below does not depend
+ *  on SuperClass::IsPresent.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x004BD2E7, _HouseClass_Super_Weapon_Handler_NewSuperWeaponType_Update_Patch, 6)
+{
+    GET(HouseClass *, this_ptr, EDI);
+
+    for (int index = 0; index < this_ptr->SuperWeapon.Count(); ++index) {
+        SuperClass *super = this_ptr->SuperWeapon[index];
+        if (super == nullptr) {
+            continue;
+        }
+
+        SuperClassExtension *super_ext = Extension::Fetch(super);
+        if (super_ext == nullptr || !super_ext->IsEffectActive) {
+            continue;
+        }
+
+        const NewSuperWeaponType *new_type = NewSuperWeaponType::For(super->Class);
+        if (new_type == nullptr) {
+            super_ext->IsEffectActive = false;
+            continue;
+        }
+
+        new_type->Update(super);
+    }
+
+    return 0;
 }
 
 

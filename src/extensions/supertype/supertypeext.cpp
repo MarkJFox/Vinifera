@@ -17,6 +17,10 @@
 #include "supertype.h"
 #include "debughandler.h"
 #include "newsupertype.h"
+#include "animtype.h"
+#include "findmake.h"
+#include "swizzle.h"
+#include "vinifera_saveload.h"
 #include "vinifera_util.h"
 
 
@@ -35,7 +39,10 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     Description(""),
     SidebarPaletteName(),
     NewType(NEW_SUPER_NONE),
-    Range(0.0)
+    Range(0.0),
+    RevealDelay(0),
+    Animation(nullptr),
+    AnimationHeight(0)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -99,6 +106,8 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
 
     new (this) SuperWeaponTypeClassExtension(NoInitClass());
 
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(Animation, "Animation");
+
     /**
      *  Fetch the cameo image surface if it exists.
      */
@@ -154,6 +163,8 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
 {
     crc(NewType);
     crc(Range);
+    crc(RevealDelay);
+    crc(AnimationHeight);
 }
 
 
@@ -215,6 +226,10 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     }
 
     Range = ini.Get_Float(ini_name, "SW.Range", Range);
+    RevealDelay = ini.Get_Int(ini_name, "Reveal.Delay", RevealDelay);
+
+    Animation = TGet_Class(ini, ini_name, "SW.Animation", const_cast<AnimTypeClass *>(Animation));
+    AnimationHeight = ini.Get_Int(ini_name, "SW.AnimationHeight", AnimationHeight);
 
     IsInitialized = true;
     

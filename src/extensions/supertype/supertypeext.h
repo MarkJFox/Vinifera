@@ -15,6 +15,7 @@
 
 
 class BSurface;
+class AnimTypeClass;
 
 
 class DECLSPEC_UUID(UUID_SUPERWEAPONTYPE_EXTENSION)
@@ -99,4 +100,19 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          *  default.
          */
         double Range;
+
+        /**
+         *  Aftermath: Type=PsychicReveal - game frames between two rings when
+         *  the circle grows outwards ("Reveal.Delay="). Zero or less reveals the
+         *  whole circle at once.
+         */
+        int RevealDelay;
+
+        /**
+         *  Aftermath: Animation played at the target cell when a super weapon
+         *  of a new type fires ("SW.Animation=", as in Ares), and its height
+         *  above the ground in leptons ("SW.AnimationHeight=").
+         */
+        const AnimTypeClass *Animation;
+        int AnimationHeight;
 };

@@ -86,6 +86,16 @@ class NewSuperWeaponType
          */
         virtual bool AI_Choose_Target(SuperClass *super, Cell &cell) const { return false; }
 
+        /**
+         *  Advances a timed effect. Called once per game frame (from the
+         *  owner's HouseClass::Super_Weapon_Handler) while the super weapon's
+         *  SuperClassExtension::IsEffectActive is set; the type clears the
+         *  flag when the effect has finished. The effect state lives in
+         *  SuperClassExtension (EffectCell, EffectStep, ...) so that it is part
+         *  of save games. Must be deterministic.
+         */
+        virtual void Update(SuperClass *super) const {}
+
     public:
         static NewSuperWeaponTypeIndex From_Name(const char *name);
         static const NewSuperWeaponType *Get(NewSuperWeaponTypeIndex index);

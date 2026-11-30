@@ -1,6 +1,6 @@
 # Neue Superwaffen-Typen (Framework)
 
-Stand: 2026-11-29, Branch `feature/new-superweapon-types`. Framework und erster Typ `PsychicReveal` im Spiel getestet (Mensch und KI, Aufdecken ohne Höhenverdeckung). Speichern/Laden und Mehrspieler noch nicht geprüft.
+Stand: 2026-11-29, Branch `feature/new-superweapon-types`. Framework und erster Typ `PsychicReveal` im Spiel getestet (Mensch und KI, Aufdecken ohne Höhenverdeckung). Wachsender Kreis (`Reveal.Delay=`) kompiliert, **noch nicht im Spiel getestet**, ebenso `SW.Animation=`. Speichern/Laden und Mehrspieler noch nicht geprüft.
 
 ## Zweck
 
@@ -22,6 +22,8 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 ```
 
 - `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Nur für neue Typen; ohne Angabe gilt der Standard des Typs.
+- `SW.Animation=` – Animation (Eintrag aus `[Animations]`), die beim Auslösen auf der Zielzelle abgespielt wird (wie in Ares). Sie steht auf dem Boden bzw. der Brücke der Zelle; ob sie einmal oder in Schleife läuft, regelt die Animation selbst (`LoopCount=` usw.). Gegner sehen sie nur auf aufgedecktem Gebiet. Mit `AltPalette=yes` erscheint sie in der Hausfarbe des Besitzers. Gilt für alle neuen Typen und wird nur gespielt, wenn die Superwaffe tatsächlich auslöst.
+- `SW.AnimationHeight=` – Höhe der Animation über dem Boden in Leptons (Standard 0; 104 entspricht etwa einer Höhenstufe).
 - Unbekannte `Type=`-Namen werden wie im Original ignoriert, im Debug-Log steht eine Warnung.
 - Gebäude vergeben die Superwaffe wie bisher über `SuperWeapon=` / `SuperWeapon2=`.
 
@@ -34,6 +36,9 @@ Deckt die Karte um die Zielzelle für den Besitzer auf (wie Psychic Reveal in Yu
 - `SW.Range=` – Radius in Zellen, Standard 3, gerundet, begrenzt auf 1–10 (TS kann nicht weiter als 10 Zellen auf einmal aufdecken).
 - Ziel: jede Zelle im sichtbaren Kartenbereich. Außerhalb zeigt der Cursor `ActionOutOfRange`.
 - Der ganze Kreis wird aufgedeckt, unabhängig vom Gelände. Auch mit `RevealByHeight=yes` bleiben höher gelegene Zellen nicht verdeckt (wie bei der Trigger-Aktion „Reveal around waypoint“ mit P4 ≠ 0).
+- `Reveal.Delay=` – lässt den Kreis von innen nach außen wachsen: Er startet mit Radius 1 und wird alle `Reveal.Delay` Frames um eine Zelle größer, bis `SW.Range` erreicht ist. Standard 0 = alles auf einmal. Dauer bis zum vollen Kreis: (Radius − 1) × `Reveal.Delay` Frames (Spiel-Frames, die echte Zeit hängt von der Spielgeschwindigkeit ab).
+- Feuert man erneut, während ein Kreis noch wächst, wird der alte sofort vollständig aufgedeckt und der neue beginnt.
+- Der Kreis wächst auch weiter, wenn das Gebäude der Superwaffe in der Zwischenzeit zerstört wird.
 - KI: deckt das Basiszentrum ihres aktuellen Gegners auf, sobald die Superwaffe bereit ist.
 
 ### Testen
@@ -48,6 +53,8 @@ Type=PsychicReveal
 Action=IonCannon               ; vorhandener Zielcursor
 ActionOutOfRange=NoMove
 SW.Range=5
+Reveal.Delay=5                 ; alle 5 Frames eine Zelle größer, 0 = sofort
+SW.Animation=IONBLAST          ; beliebige vorhandene Animation
 IsPowered=true
 RechargeTime=1
 SidebarImage=PulsIcon          ; vorhandenes Cameo zum Testen
@@ -59,11 +66,12 @@ SuperWeapon=RevealSpecial
 
 Prüfpunkte:
 1. Radar bauen → Button erscheint in der Sidebar, lädt eine Minute.
-2. Klicken → Zielcursor. Auf schwarzes Gebiet klicken → Radius 5 wird aufgedeckt, Ladung startet neu.
+2. Klicken → Zielcursor. Auf schwarzes Gebiet klicken → der Kreis wächst sichtbar Ring für Ring auf Radius 5, Ladung startet neu.
 3. **Gleicher Cursor wie die Ionenkanone:** Bei gleichzeitig bereiter Ionenkanone muss trotzdem Reveal auslösen (Fix von `From_Action`, siehe unten) und umgekehrt.
-4. KI mit Radar: Im Debug-Log (Developer-Modus) erscheint `PsychicReveal: house=...`.
-5. Speichern und Laden mit geladener Superwaffe.
-6. Im Mehrspieler: Auslösen auf beiden Seiten ohne Desync.
+4. Die Animation aus `SW.Animation=` erscheint auf der Zielzelle, auch auf Hügeln und Brücken in passender Höhe.
+5. KI mit Radar: Im Debug-Log (Developer-Modus) erscheint `PsychicReveal: house=...`.
+6. Speichern und Laden mit geladener Superwaffe und während der Kreis noch wächst (mit großem `Reveal.Delay`, z.B. 60).
+7. Im Mehrspieler: Auslösen auf beiden Seiten ohne Desync.
 
 ## Funktionsweise
 
@@ -73,6 +81,7 @@ Prüfpunkte:
 | `SuperClass::Place` | Hook `0x0060BF80` (vor dem `switch` über `Class->Type`) | Original-Typ → weiter im Original. Neuer Typ → `Can_Fire_At` (für den Besitzer) und `Activate`, Zielmodus zurücksetzen, `IsRecalcNeeded`, Rücksprung über den Epilog `0x0060C6D5`. |
 | `SuperWeaponTypeClass::What_Action` | bestehender Ersatz `0x0060D6C0` | neuer Typ → `Can_Fire_At` (für `PlayerPtr`) entscheidet zwischen `Action` und `ActionOutOfRange`. |
 | `HouseClass::AI_Super_Weapons` | Hook `0x004C9EF8` (vor dem `switch`) | neuer Typ → `AI_Choose_Target`; bei `true` wird `Discharged` mit dem Ziel aufgerufen. Standard: die KI feuert den Typ nicht. |
+| `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
 | `SuperWeaponTypeClass::From_Action` | Ersatz `0x0060D5F0` | gilt für **alle** Superwaffen: Liefert zuerst die Superwaffe, mit der der Spieler gerade zielt, wenn deren `Action=` passt. Das Original liefert immer die erste Superwaffe mit dieser `Action=`, sodass sich zwei Superwaffen mit gleichem Cursor gegenseitig auslösten. |
 
 Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Discharged` → `Place`), Aufladen, Strom und Freischaltung über Gebäude sind generisch und brauchen keine Änderung.
@@ -83,17 +92,18 @@ Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Di
    - `Type_Name()` – der `Type=`-Name (darf keinem Original-Namen entsprechen, sonst Fatal-Assert).
    - `Activate(super, cell, player)` – die Wirkung.
    - optional `Can_Fire_At(...)` – Zielprüfung, optional `AI_Choose_Target(...)` – KI-Ziel.
+   - optional `Update(super)` – zeitlicher Effekt: In `Activate` `IsEffectActive` und den Zustand in `SuperClassExtension` (`EffectCell`, `EffectStep`, `EffectSteps`, `EffectNextFrame`) setzen; `Update` wird dann jeden Frame aufgerufen und setzt `IsEffectActive` zurück, wenn der Effekt fertig ist.
 2. In `NewSuperWeaponType::Registry()` (`newsupertype.cpp`) **am Ende** eintragen (Index 0 = `PsychicReveal`). Die Reihenfolge ist Teil des Savegames und darf sich nicht ändern.
 3. Optionen pro Superwaffen-Sektion gehören in `SuperWeaponTypeClassExtension`, nicht in den Handler (ein Handler bedient alle Sektionen seines Typs).
 
-**Netzwerk:** `Activate`, `Can_Fire_At` (im `Place`-Pfad) und `AI_Choose_Target` laufen auf allen Clients und müssen deterministisch sein. Dort nie `PlayerPtr` lesen, sondern `super->House`.
+**Netzwerk:** `Activate`, `Can_Fire_At` (im `Place`-Pfad), `AI_Choose_Target` und `Update` laufen auf allen Clients und müssen deterministisch sein. Dort nie `PlayerPtr` lesen, sondern `super->House`.
 
 ## Savegame
 
-`NewType` und `Range` liegen in `SuperWeaponTypeClassExtension` und werden mit dem Binärblock der Extension gespeichert und in den CRC aufgenommen. Die Save-Version wurde erhöht (`0x210001`), alte Spielstände werden abgelehnt.
+`NewType`, `Range` und `RevealDelay` liegen in `SuperWeaponTypeClassExtension`, der Effekt-Zustand in `SuperClassExtension`. Beide werden mit dem Binärblock ihrer Extension gespeichert und in den CRC aufgenommen; ein wachsender Kreis läuft nach dem Laden weiter. Die Save-Version wurde erhöht (`0x210001`), alte Spielstände werden abgelehnt.
 
 ## Offene Punkte
 
 - **Fehlschlag kostet die Ladung:** `Discharged` setzt die Superwaffe nach `Place` immer zurück. Lehnt `Can_Fire_At` im `Place`-Pfad ab (z.B. Ziel inzwischen ungültig), ist die Ladung verbraucht. Für normale Klicks verhindert der Cursor das. Falls nötig, später über einen Hook in `Discharged` (`0x0060B8E0`) lösen.
-- **Zeitverzögerte Effekte** (Lightning Storm, Chrono Warp) brauchen noch eine Ablaufsteuerung mit Speichern/Laden (wie `SWStateMachine` in Ares).
+- **Zeitliche Effekte:** Ein Effekt pro Superwaffe ist möglich (`Update`). Für Effekte mit mehreren gleichzeitigen Abläufen (z.B. mehrere Lightning Storms derselben Superwaffe) reicht dieser Zustand nicht; dann eine Liste wie `SWStateMachine` in Ares nachrüsten.
 - **Weitere Hilfen** für Typen (Reichweite, Inhibitoren/Designatoren, betroffene Häuser) kommen mit den ersten Typen, die sie brauchen.

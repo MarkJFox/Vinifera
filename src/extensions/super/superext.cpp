@@ -24,7 +24,12 @@
 SuperClassExtension::SuperClassExtension(const SuperClass *this_ptr) :
     AbstractClassExtension(this_ptr),
     FlashTimeEnd(0),
-    TimerFlashState(false)
+    TimerFlashState(false),
+    IsEffectActive(false),
+    EffectCell(0, 0),
+    EffectStep(0),
+    EffectSteps(0),
+    EffectNextFrame(0)
 {
     SuperExtensions.Add(this);
 }
@@ -123,4 +128,8 @@ int SuperClassExtension::Get_Object_Size() const
  */
 void SuperClassExtension::Object_CRC(CRCEngine &crc) const
 {
+    crc(IsEffectActive);
+    crc(EffectStep);
+    crc(EffectSteps);
+    crc(EffectNextFrame);
 }

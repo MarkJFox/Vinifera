@@ -57,4 +57,15 @@ SuperClassExtension final : public AbstractClassExtension
          *  The current flash state of the timer printed on the tactical view.
          */
         bool TimerFlashState;
+
+        /**
+         *  Aftermath: State of a timed effect of a new super weapon type (see
+         *  NewSuperWeaponType::Update). While IsEffectActive is set, the
+         *  type's Update() is called once per game frame.
+         */
+        bool IsEffectActive;
+        Cell EffectCell;
+        int EffectStep;
+        int EffectSteps;
+        long EffectNextFrame;
 };

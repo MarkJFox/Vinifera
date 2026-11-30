@@ -32,6 +32,8 @@ class PsychicRevealSuperWeaponType final : public NewSuperWeaponType
         virtual bool Can_Fire_At(const SuperWeaponTypeClass *type, const HouseClass *house, const Cell &cell, const ObjectClass *object) const override;
         virtual bool Activate(SuperClass *super, const Cell &cell, bool player) const override;
         virtual bool AI_Choose_Target(SuperClass *super, Cell &cell) const override;
+        virtual void Update(SuperClass *super) const override;
 
         static int Radius(const SuperWeaponTypeClass *type);
+        static void Reveal(HouseClass *house, const Cell &cell, int radius);
 };
