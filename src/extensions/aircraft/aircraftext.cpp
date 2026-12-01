@@ -36,7 +36,9 @@ AircraftClassExtension::AircraftClassExtension(const AircraftClass *this_ptr) :
     SWTypeIndex(-1),
     SWStage(0),
     SWTarget(0, 0),
-    SWExit(0, 0)
+    SWExit(0, 0),
+    SWNextDrop(0),
+    SWDropCount(0)
 {
     AircraftExtensions.Add(this);
 }
@@ -157,6 +159,8 @@ void AircraftClassExtension::Object_CRC(CRCEngine &crc) const
     crc(SWTarget.Y);
     crc(SWExit.X);
     crc(SWExit.Y);
+    crc(SWNextDrop);
+    crc(SWDropCount);
 }
 
 void AircraftClassExtension::On_Detach(TechnoClass *target, bool all)

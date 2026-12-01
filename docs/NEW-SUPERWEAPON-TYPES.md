@@ -117,6 +117,77 @@ Prüfpunkte:
 5. Speichern/Laden während des Fluges → es fliegt weiter und deckt auf.
 6. KI: im Debug-Log `SuperWeaponAircraft: ...` und `SpyPlane: ...`.
 
+### `Type=ParaDrop`
+
+Ein Flugzeug fliegt vom Kartenrand zum Ziel und wirft dort Einheiten am Fallschirm ab (wie Paradrop in Red Alert 2). Flug wie beim Spy Plane: Einflug „von zu Hause“, Ausflug auf der anderen Seite. Wird das Flugzeug vorher abgeschossen, sind die Einheiten verloren.
+
+Auf der Superwaffe (gilt für alle, die sie abfeuern):
+- `ParaDrop.Aircraft=` – Transportflugzeug.
+- `ParaDrop.Types=` – Liste der Einheiten (Infanterie und Fahrzeuge), kommagetrennt.
+- `ParaDrop.Num=` – Anzahl je Eintrag in `ParaDrop.Types` (fehlende Werte = 1).
+
+Auf der Seite (`[GDI]`, `[Nod]`, … – Standard, wenn die Superwaffe nichts angibt; so bekommt jede Seite eigene Truppen mit derselben Superwaffe):
+```ini
+[GDI]
+ParaDrop.Aircraft=ORCATRAN
+ParaDrop.Types=E1,E2
+ParaDrop.Num=6,2
+```
+
+- Abwurf ab dem Ziel: alle `ParaDrop.Delay` Frames ein Fallschirm, abwechselnd eine halbe Zelle links und rechts der Flugbahn (wie in Red Alert 2). `ParaDrop.Delay=` steht beim **Flugzeugtyp** (z.B. `[ORCATRAN] ParaDrop.Delay=8`), Standard 5 wie in RA2; gilt für Superwaffe und Trigger-Aktion. Ist die Absprungstelle nicht frei, wird es auf dem weiteren Flug erneut versucht; die Truppe verteilt sich dadurch entlang der Flugbahn. Was bis zum Kartenrand nicht abgesprungen ist, verschwindet mit dem Flugzeug.
+- Fallschirm: `Parachute=` aus `[General]` (Hausfarbe mit `AltPalette=yes`).
+- KI: wirft über dem Basiszentrum ihres Gegners ab.
+
+Test:
+```ini
+[SuperWeaponTypes]
+10=ParaDropSpecial
+
+[ParaDropSpecial]
+Name=Paradrop
+Type=ParaDrop
+Action=IonCannon
+ActionOutOfRange=NoMove
+ParaDrop.Aircraft=ORCATRAN
+ParaDrop.Types=E1,E2
+ParaDrop.Num=5,2
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=ParaDropSpecial
+```
+
+Prüfpunkte:
+1. Auslösen → Flugzeug vom Rand, über dem Ziel springen 7 Soldaten nacheinander ab und landen.
+2. Ziel mit Gebäuden/Wasser → die Soldaten springen auf dem weiteren Flug über freien Zellen ab.
+3. Flugzeug vor dem Ziel abschießen → keine Truppen, kein Absturz des Spiels.
+4. Ohne `ParaDrop.*` auf der Superwaffe → Werte der Seite des Spielers.
+5. Speichern/Laden während des Fluges und während des Absprungs.
+
+### Trigger-Aktion „Paradrop Team at Waypoint“ (140)
+
+Für Missionen: wirft ein Team am Wegpunkt ab, mit demselben Ablauf wie die Superwaffe.
+
+- PARAM1 (NeedCode Team = 1): der TeamType. Seine TaskForce bestimmt, was abgeworfen wird (beliebige eigene Einheiten). Der erste **Flugzeugtyp** in der TaskForce ist der Transporter, seine Anzahl die Zahl der Flugzeuge (die Truppe wird aufgeteilt). Ohne Flugzeug in der TaskForce: `ParaDrop.Aircraft=` der Seite des Team-Hauses.
+- PARAM6: Wegpunkt des Abwurfs.
+- Die abgesetzten Einheiten **bilden das Team und führen dessen Script aus** (z.B. angreifen, zu Wegpunkt gehen). `VeteranLevel` des TeamTypes wird übernommen.
+- Das Haus ist das Haus des TeamTypes.
+
+Eintrag in der Karte (Format siehe `docs/Mapping.md`):
+```ini
+[Actions]
+; Trigger-ID = Anzahl, 140, 1, TeamType, 0, 0, 0, 0, Wegpunkt
+01000010=1,140,1,01000005-G,0,0,0,0,A
+```
+
+Prüfpunkte:
+1. Team mit TaskForce `ORCATRAN` ×1 + `E1` ×6, Script „Attack Waypoint“ → Abwurf am Wegpunkt, danach greifen die Soldaten an.
+2. TaskForce ohne Flugzeug → Flugzeug der Seite.
+3. Zwei Transporter in der TaskForce → zwei Flugzeuge, Truppe aufgeteilt.
+
 ## Funktionsweise
 
 | Stelle | Adresse | Verhalten |
@@ -126,7 +197,7 @@ Prüfpunkte:
 | `SuperWeaponTypeClass::What_Action` | bestehender Ersatz `0x0060D6C0` | neuer Typ → `Can_Fire_At` (für `PlayerPtr`) entscheidet zwischen `Action` und `ActionOutOfRange`. |
 | `HouseClass::AI_Super_Weapons` | Hook `0x004C9EF8` (vor dem `switch`) | neuer Typ → `AI_Choose_Target`; bei `true` wird `Discharged` mit dem Ziel aufgerufen. Standard: die KI feuert den Typ nicht. |
 | `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
-| Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
+| Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
 | `SuperWeaponTypeClass::From_Action` | Ersatz `0x0060D5F0` | gilt für **alle** Superwaffen: Liefert zuerst die Superwaffe, mit der der Spieler gerade zielt, wenn deren `Action=` passt. Das Original liefert immer die erste Superwaffe mit dieser `Action=`, sodass sich zwei Superwaffen mit gleichem Cursor gegenseitig auslösten. |
 
 Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Discharged` → `Place`), Aufladen, Strom und Freischaltung über Gebäude sind generisch und brauchen keine Änderung.

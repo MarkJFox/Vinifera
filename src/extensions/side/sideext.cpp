@@ -16,6 +16,9 @@
 #include "debughandler.h"
 #include "extension.h"
 #include "findmake.h"
+#include "aircrafttype.h"
+#include "swtype_paradrop.h"
+#include "technotype.h"
 #include "rules.h"
 #include "side.h"
 #include "tibsun_globals.h"
@@ -44,6 +47,9 @@ SideClassExtension::SideClassExtension(const SideClass *this_ptr) :
     AdvancedPowerPlant(nullptr),
     PowerTurbine(nullptr),
     HunterSeeker(nullptr),
+    ParaDropAircraft(nullptr),
+    ParaDropTypes(),
+    ParaDropNum(),
     OptionsMenuTextColor(OPTIONS_MENU_TEXT_DEFAULT_COLOR),
     ScreenTextColor(SCREEN_TEXT_DEFAULT_COLOR)
 {
@@ -62,7 +68,9 @@ SideClassExtension::SideClassExtension(const SideClass *this_ptr) :
 SideClassExtension::SideClassExtension(const NoInitClass &noinit) :
     AbstractTypeClassExtension(noinit),
     OptionsMenuTextColor(noinit),
-    ScreenTextColor(noinit)
+    ScreenTextColor(noinit),
+    ParaDropTypes(noinit),
+    ParaDropNum(noinit)
 {
 }
 
@@ -102,12 +110,18 @@ HRESULT SideClassExtension::GetClassID(CLSID *lpClassID)
  */
 HRESULT SideClassExtension::Load(IStream *pStm)
 {
+    ParaDropTypes.Clear();
+    ParaDropNum.Clear();
+
     HRESULT hr = AbstractTypeClassExtension::Load(pStm);
     if (FAILED(hr)) {
         return E_FAIL;
     }
 
     new (this) SideClassExtension(NoInitClass());
+
+    ParaDropTypes.Load_Self(pStm);
+    ParaDropNum.Load_Self(pStm);
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(Crew, "Crew");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(Engineer, "Engineer");
@@ -117,6 +131,8 @@ HRESULT SideClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(AdvancedPowerPlant, "AdvancedPowerPlant");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(PowerTurbine, "PowerTurbine");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(HunterSeeker, "HunterSeeker");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaDropAircraft, "ParaDropAircraft");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ParaDropTypes, "ParaDropTypes");
     
     return hr;
 }
@@ -133,6 +149,9 @@ HRESULT SideClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     if (FAILED(hr)) {
         return hr;
     }
+
+    ParaDropTypes.Save_Self(pStm);
+    ParaDropNum.Save_Self(pStm);
 
     return hr;
 }
@@ -225,6 +244,10 @@ bool SideClassExtension::Read_INI(CCINIClass &ini)
     PowerTurbine = TGet_Class(ini, ini_name, "PowerTurbine", PowerTurbine);
 
     HunterSeeker = TGet_Class(ini, ini_name, "HunterSeeker", HunterSeeker);
+
+    ParaDropAircraft = TGet_Class(ini, ini_name, "ParaDrop.Aircraft", const_cast<AircraftTypeClass*>(ParaDropAircraft));
+    ParaDropTypes = ParaDropSuperWeaponType::Read_Types(ini, ini_name, "ParaDrop.Types", ParaDropTypes);
+    ParaDropNum = ini.Get_IntList(ini_name, "ParaDrop.Num", ParaDropNum);
 
     OptionsMenuTextColor = ini.Get_RGBColor(ini_name, "OptionsMenuTextColor", OptionsMenuTextColor);
     ScreenTextColor = ini.Get_RGBColor(ini_name, "ScreenTextColor", ScreenTextColor);

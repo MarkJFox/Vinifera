@@ -14,9 +14,12 @@
 #include "always.h"
 #include "tibsun_defines.h"
 
+#include <vector>
+
 
 class AircraftClass;
 class AircraftTypeClass;
+class FootClass;
 class HouseClass;
 class SuperWeaponTypeClass;
 
@@ -34,10 +37,14 @@ namespace SuperWeaponAircraft
     };
 
     /**
-     *  Sends count aircraft of the type for the super weapon to the target.
-     *  Returns the number of aircraft that entered the map.
+     *  Sends count aircraft of the type to the target. swtype is the super
+     *  weapon whose Aircraft_Arrived runs at the target, or nullptr (trigger
+     *  action). The cargo (new objects, not on the map) is shared out among
+     *  the aircraft and dropped by parachute from the target onwards; cargo
+     *  that finds no aircraft is deleted. Returns the number of aircraft that
+     *  entered the map.
      */
-    int Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target);
+    int Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo = nullptr);
 
     /**
      *  Steers the house's super weapon aircraft; called once per frame for

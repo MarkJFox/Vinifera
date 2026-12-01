@@ -14,8 +14,13 @@
 #include "aircraft.h"
 #include "aircraftext.h"
 #include "aircrafttype.h"
+#include "aircrafttypeext.h"
+#include "coord.h"
+#include "rules.h"
+#include "voc.h"
 #include "cell.h"
 #include "debughandler.h"
+#include "foot.h"
 #include "extension.h"
 #include "house.h"
 #include "housetype.h"
@@ -25,6 +30,7 @@
 #include "tibsun_globals.h"
 #include "tibsun_inline.h"
 
+#include <algorithm>
 #include <cmath>
 
 
@@ -38,6 +44,43 @@ static constexpr int ARRIVAL_DISTANCE = CELL_LEPTON_W * 3 / 2;
  *  The aircraft is removed this close to its exit cell.
  */
 static constexpr int EXIT_DISTANCE = CELL_LEPTON_W * 2;
+
+/**
+ *  Paratroopers land this far beside the flight line, alternating left and
+ *  right (as in Red Alert 2), so the parachutes do not stack up.
+ */
+static constexpr unsigned DROP_SIDE_OFFSET = CELL_LEPTON_W / 2;
+
+
+/**
+ *  Drops one passenger by parachute beside the aircraft. A passenger that
+ *  finds no free spot stays on board and is tried again later.
+ */
+static void Drop_Passenger(AircraftClass *aircraft, AircraftClassExtension *aircraft_ext)
+{
+    FootClass *passenger = aircraft->Cargo.Detach_Object();
+    if (passenger == nullptr) {
+        return;
+    }
+
+    DirType side = aircraft->PrimaryFacing.Current();
+    if (aircraft_ext->SWDropCount & 1) {
+        side += (unsigned short)0x4000;
+    } else {
+        side -= (unsigned short)0x4000;
+    }
+
+    Coord drop = Coord_Move(aircraft->Center_Coord(), side, DROP_SIDE_OFFSET);
+
+    if (passenger->Paradrop(drop)) {
+        Static_Sound(Rule->ChuteSound, aircraft->PositionCoord);
+        ++aircraft_ext->SWDropCount;
+        return;
+    }
+
+    aircraft->Cargo.Attach(passenger);
+    passenger->Hidden();
+}
 
 
 /**
@@ -127,9 +170,16 @@ static Cell Entry_Cell(HouseClass *house, const Cell &target)
  *
  *  @author: Aftermath
  */
-int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target)
+int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo)
 {
-    if (house == nullptr || swtype == nullptr || type == nullptr || count <= 0 || target == CELL_NONE) {
+    std::vector<AircraftClass *> placed_aircraft;
+
+    if (house == nullptr || type == nullptr || count <= 0 || target == CELL_NONE) {
+        if (cargo != nullptr) {
+            for (FootClass *object : *cargo) {
+                delete object;
+            }
+        }
         return 0;
     }
 
@@ -170,7 +220,9 @@ int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *s
          *  at flight level.
          */
         AircraftClassExtension *aircraft_ext = Extension::Fetch(aircraft);
-        aircraft_ext->SWTypeIndex = swtype->HeapID;
+        aircraft_ext->SWTypeIndex = (swtype != nullptr) ? swtype->HeapID : -1;
+        aircraft_ext->SWNextDrop = 0;
+        aircraft_ext->SWDropCount = 0;
         aircraft_ext->SWStage = STAGE_APPROACH;
         aircraft_ext->SWTarget = target;
         aircraft_ext->SWExit = exit;
@@ -191,11 +243,35 @@ int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *s
         aircraft->Assign_Destination(&Map[target]);
         aircraft->Commence();
 
+        placed_aircraft.push_back(aircraft);
         ++launched;
     }
 
+    /**
+     *  Load the cargo, shared out evenly. Without an aircraft it is lost.
+     */
+    if (cargo != nullptr) {
+        for (size_t index = 0; index < cargo->size(); ++index) {
+            FootClass *object = (*cargo)[index];
+            if (object == nullptr) {
+                continue;
+            }
+            if (placed_aircraft.empty()) {
+                delete object;
+                continue;
+            }
+            AircraftClass *aircraft = placed_aircraft[index % placed_aircraft.size()];
+            aircraft->Cargo.Attach(object);
+            aircraft->Passenger = true;
+        }
+    }
+
+    if (launched == 0) {
+        return 0;
+    }
+
     DEV_DEBUG_INFO("SuperWeaponAircraft: house={} sw={} type={} launched={}/{} entry=({},{}) target=({},{}) exit=({},{})\n",
-        house->Class->Name(), swtype->Name(), type->Name(), launched, count,
+        house->Class->Name(), (swtype != nullptr) ? swtype->Name() : "<trigger>", type->Name(), launched, count,
         int(entry.X), int(entry.Y), int(target.X), int(target.Y), int(exit.X), int(exit.Y));
 
     return launched;
@@ -220,11 +296,11 @@ void SuperWeaponAircraft::Update(HouseClass *house)
         }
 
         AircraftClassExtension *aircraft_ext = Extension::Fetch(aircraft);
-        if (aircraft_ext == nullptr || aircraft_ext->SWTypeIndex < 0 || aircraft_ext->SWStage == STAGE_NONE) {
+        if (aircraft_ext == nullptr || aircraft_ext->SWStage == STAGE_NONE) {
             continue;
         }
 
-        const SuperWeaponTypeClass *swtype = (aircraft_ext->SWTypeIndex < SuperWeaponTypes.Count()) ? SuperWeaponTypes[aircraft_ext->SWTypeIndex] : nullptr;
+        const SuperWeaponTypeClass *swtype = (aircraft_ext->SWTypeIndex >= 0 && aircraft_ext->SWTypeIndex < SuperWeaponTypes.Count()) ? SuperWeaponTypes[aircraft_ext->SWTypeIndex] : nullptr;
         const NewSuperWeaponType *new_type = (swtype != nullptr) ? NewSuperWeaponType::For(swtype) : nullptr;
 
         const Cell goal = (aircraft_ext->SWStage == STAGE_APPROACH) ? aircraft_ext->SWTarget : aircraft_ext->SWExit;
@@ -255,11 +331,33 @@ void SuperWeaponAircraft::Update(HouseClass *house)
         } else if (distance <= EXIT_DISTANCE) {
 
             /**
-             *  Left the battlefield.
+             *  Left the battlefield. Cargo that could not be dropped (no free
+             *  cell on the way) leaves with it.
              */
+            while (aircraft->Cargo.Is_Something_Attached()) {
+                FootClass *object = aircraft->Cargo.Detach_Object();
+                if (object == nullptr) {
+                    break;
+                }
+                object->Delete_Me();
+            }
+
             aircraft_ext->SWStage = STAGE_NONE;
             aircraft->Delete_Me();
             continue;
+
+        } else if (aircraft->Cargo.Is_Something_Attached() && Frame >= aircraft_ext->SWNextDrop) {
+
+            /**
+             *  Past the target: drop one passenger by parachute. A passenger
+             *  that finds no free cell stays on board and is tried again
+             *  further along the flight.
+             */
+            Drop_Passenger(aircraft, aircraft_ext);
+
+            const AircraftTypeClassExtension *type_ext = Extension::Fetch(aircraft->Class);
+            const int delay = (type_ext != nullptr) ? std::max(type_ext->ParaDropDelay, 1) : 5;
+            aircraft_ext->SWNextDrop = Frame + delay;
         }
 
         /**

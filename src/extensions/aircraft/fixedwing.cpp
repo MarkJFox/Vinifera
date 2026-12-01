@@ -1432,7 +1432,7 @@ bool Enabled(const AircraftClass* a)
         && !Extension::Fetch(a)->SpawnOwner
         // Aftermath: super weapon flights (spy plane, paradrop) fly natively,
         // steered by SuperWeaponAircraft, and never need a dock.
-        && Extension::Fetch(a)->SWTypeIndex < 0;
+        && Extension::Fetch(a)->SWStage == 0;
 }
 
 bool Native_Attack(const AircraftClass* a)

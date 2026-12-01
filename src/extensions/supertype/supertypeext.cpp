@@ -19,6 +19,8 @@
 #include "newsupertype.h"
 #include "animtype.h"
 #include "aircrafttype.h"
+#include "swtype_paradrop.h"
+#include "technotype.h"
 #include "findmake.h"
 #include "swizzle.h"
 #include "vinifera_saveload.h"
@@ -46,7 +48,10 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     AnimationHeight(0),
     AnimationVisibility(ANIM_VISIBILITY_ALL),
     SpyPlaneType(nullptr),
-    SpyPlaneCount(1)
+    SpyPlaneCount(1),
+    ParaDropAircraft(nullptr),
+    ParaDropTypes(),
+    ParaDropNum()
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -60,7 +65,9 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
 SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const NoInitClass &noinit) :
     AbstractTypeClassExtension(noinit),
     SidebarImage(noinit),
-    SidebarPaletteName(noinit)
+    SidebarPaletteName(noinit),
+    ParaDropTypes(noinit),
+    ParaDropNum(noinit)
 {
 }
 
@@ -103,6 +110,9 @@ HRESULT SuperWeaponTypeClassExtension::GetClassID(CLSID *lpClassID)
  */
 HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
 {
+    ParaDropTypes.Clear();
+    ParaDropNum.Clear();
+
     HRESULT hr = AbstractTypeClassExtension::Load(pStm);
     if (FAILED(hr)) {
         return E_FAIL;
@@ -112,6 +122,12 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(Animation, "Animation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(SpyPlaneType, "SpyPlaneType");
+
+    ParaDropTypes.Load_Self(pStm);
+    ParaDropNum.Load_Self(pStm);
+
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaDropAircraft, "ParaDropAircraft");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ParaDropTypes, "ParaDropTypes");
 
     /**
      *  Fetch the cameo image surface if it exists.
@@ -141,6 +157,9 @@ HRESULT SuperWeaponTypeClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     if (FAILED(hr)) {
         return hr;
     }
+
+    ParaDropTypes.Save_Self(pStm);
+    ParaDropNum.Save_Self(pStm);
 
     return hr;
 }
@@ -172,6 +191,8 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(AnimationHeight);
     crc(AnimationVisibility);
     crc(SpyPlaneCount);
+    crc(ParaDropTypes.Count());
+    crc(ParaDropNum.Count());
 }
 
 
@@ -240,6 +261,10 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
 
     SpyPlaneType = TGet_Class(ini, ini_name, "SpyPlane.Type", const_cast<AircraftTypeClass *>(SpyPlaneType));
     SpyPlaneCount = ini.Get_Int(ini_name, "SpyPlane.Count", SpyPlaneCount);
+
+    ParaDropAircraft = TGet_Class(ini, ini_name, "ParaDrop.Aircraft", const_cast<AircraftTypeClass *>(ParaDropAircraft));
+    ParaDropTypes = ParaDropSuperWeaponType::Read_Types(ini, ini_name, "ParaDrop.Types", ParaDropTypes);
+    ParaDropNum = ini.Get_IntList(ini_name, "ParaDrop.Num", ParaDropNum);
 
     char visibility_buffer[16];
     if (ini.Get_String(ini_name, "SW.AnimationVisibility", AnimClassExtension::Visibility_Name(AnimationVisibility), visibility_buffer, sizeof(visibility_buffer)) > 0) {

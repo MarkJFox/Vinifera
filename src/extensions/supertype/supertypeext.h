@@ -13,11 +13,13 @@
 #include "animext.h"
 #include "newsupertype.h"
 #include "supertype.h"
+#include "typelist.h"
 
 
 class BSurface;
 class AnimTypeClass;
 class AircraftTypeClass;
+class TechnoTypeClass;
 
 
 class DECLSPEC_UUID(UUID_SUPERWEAPONTYPE_EXTENSION)
@@ -130,4 +132,13 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          */
         const AircraftTypeClass *SpyPlaneType;
         int SpyPlaneCount;
+
+        /**
+         *  Aftermath: Type=ParaDrop - aircraft and units; when not set, those
+         *  of the firing house's side are used ("ParaDrop.Aircraft=",
+         *  "ParaDrop.Types=", "ParaDrop.Num=", as in Ares).
+         */
+        const AircraftTypeClass *ParaDropAircraft;
+        TypeList<TechnoTypeClass *> ParaDropTypes;
+        TypeList<int> ParaDropNum;
 };

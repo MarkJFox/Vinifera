@@ -31,7 +31,8 @@ AircraftTypeClassExtension::AircraftTypeClassExtension(const AircraftTypeClass *
     TechnoTypeClassExtension(this_ptr),
     IsCurleyShuffle(std::nullopt),
     ReloadRate(std::nullopt),
-    IsFixedWing(false)
+    IsFixedWing(false),
+    ParaDropDelay(5)
 {
     AircraftTypeExtensions.Add(this);
 }
@@ -140,6 +141,7 @@ int AircraftTypeClassExtension::Get_Object_Size() const
 void AircraftTypeClassExtension::Object_CRC(CRCEngine &crc) const
 {
     crc(IsFixedWing);
+    crc(ParaDropDelay);
 }
 
 
@@ -161,6 +163,7 @@ bool AircraftTypeClassExtension::Read_INI(CCINIClass &ini)
     }
 
     IsFixedWing = ini.Get_Bool(ini_name, "FixedWing", IsFixedWing);
+    ParaDropDelay = ini.Get_Int(ini_name, "ParaDrop.Delay", ParaDropDelay);
     if (IsFixedWing && !FixedWing::Supported_Type(This())) {
         DEBUG_WARNING("AircraftType \"{}\": unsupported FixedWing combination (Carryall, Dropship, Hunter-Seeker, passengers, spawned aircraft, non-Fly locomotor or nonpositive FlightLevel/Speed/ROT).\n", ini_name);
     }

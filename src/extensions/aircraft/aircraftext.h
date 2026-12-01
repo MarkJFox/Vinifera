@@ -66,11 +66,14 @@ AircraftClassExtension final : public FootClassExtension
 
         /**
          *  Aftermath: Flight sent by a super weapon of a new type (see
-         *  SuperWeaponAircraft). SWTypeIndex is the index into
-         *  SuperWeaponTypes, or -1 for a normal aircraft.
+         *  SuperWeaponAircraft). SWStage is non-zero for such a flight;
+         *  SWTypeIndex is the index into SuperWeaponTypes, or -1 when a
+         *  trigger action sent it.
          */
         int SWTypeIndex;
         unsigned char SWStage;
         Cell SWTarget;
         Cell SWExit;
+        long SWNextDrop;
+        unsigned char SWDropCount;
 };

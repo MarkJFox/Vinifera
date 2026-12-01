@@ -10,6 +10,7 @@
 #pragma once
 
 #include "abstracttypeext.h"
+#include "typelist.h"
 #include "house.h"
 #include "housetype.h"
 #include "side.h"
@@ -19,6 +20,8 @@
 #define SCREEN_TEXT_DEFAULT_COLOR       RGBClass(255, 255, 255)
 
 class InfantryTypeClass;
+class AircraftTypeClass;
+class TechnoTypeClass;
 
 class DECLSPEC_UUID(UUID_SIDE_EXTENSION)
 SideClassExtension final : public AbstractTypeClassExtension
@@ -122,6 +125,17 @@ SideClassExtension final : public AbstractTypeClassExtension
          *  UnitType used as this Side's Hunter-Seeker.
          */
         const UnitTypeClass* HunterSeeker;
+
+        /**
+         *  Aftermath: Paradrop defaults of this side: the aircraft and the
+         *  units it drops ("ParaDrop.Aircraft=", "ParaDrop.Types=",
+         *  "ParaDrop.Num="). Used by Type=ParaDrop super weapons that do not
+         *  set their own, and by the trigger action "Paradrop Team at
+         *  Waypoint" when the task force has no aircraft.
+         */
+        const AircraftTypeClass* ParaDropAircraft;
+        TypeList<TechnoTypeClass*> ParaDropTypes;
+        TypeList<int> ParaDropNum;
 
         /**
          *  Color to be used for options menu text for this side.

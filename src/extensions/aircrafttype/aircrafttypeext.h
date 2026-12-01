@@ -62,4 +62,11 @@ AircraftTypeClassExtension final : public TechnoTypeClassExtension
 
         /** Opt into the ordinary-aircraft fixed-wing flight controller. */
         bool IsFixedWing;
+
+        /**
+         *  Aftermath: Frames between two parachutes when this aircraft drops
+         *  paratroopers for a super weapon or trigger ("ParaDrop.Delay=").
+         *  Red Alert 2 drops every 5 frames.
+         */
+        int ParaDropDelay;
 };

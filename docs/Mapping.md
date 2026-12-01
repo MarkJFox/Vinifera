@@ -319,6 +319,8 @@ Center Camera at Waypoint action now supports the -1 for the camera scroll rate,
 |          | Attaches an ambient sound to all objects associated with the trigger. The VocType should have `Control=LOOP` for a continuous attachment; non-looping vocs play once and then go silent. | Sound (6) | VocType (name)           | *unused*            | *unused*   | *unused*   | *unused*   | Waypoint   |
 | 139      | Detach Sound             |
 |          | Detaches any ambient sound from all objects associated with the trigger. | Other (0) | *unused*           | *unused*            | *unused*   | *unused*   | *unused*   | Waypoint   |
+| 140      | Paradrop Team at Waypoint |
+|          | An aircraft flies in from the map edge (on the line from the waypoint towards the team house's base) and drops the team's members by parachute at the waypoint, then leaves the map. The first aircraft type in the task force is the carrier, its quantity the number of aircraft; without one, the side's `ParaDrop.Aircraft=` is used. All other task force members are dropped; they form the team and follow its script. If the aircraft is shot down, its passengers are lost. | Team (1) | TeamType (name) | *unused* | *unused* | *unused* | *unused* | Waypoint |
 
 ### [135] Adjust House Modifier — Modifier Types
 
