@@ -29,6 +29,25 @@ namespace SuperWeaponAircraft
     /**
      *  Flight stages, stored in AircraftClassExtension::SWStage.
      */
+    /**
+     *  Screen direction the flight comes from (trigger action parameter).
+     *  DIRECTION_AUTO comes from the owner's base.
+     */
+    enum DirectionType : int
+    {
+        DIRECTION_AUTO,
+        DIRECTION_NORTH,
+        DIRECTION_NORTHEAST,
+        DIRECTION_EAST,
+        DIRECTION_SOUTHEAST,
+        DIRECTION_SOUTH,
+        DIRECTION_SOUTHWEST,
+        DIRECTION_WEST,
+        DIRECTION_NORTHWEST,
+
+        DIRECTION_COUNT
+    };
+
     enum StageType : unsigned char
     {
         STAGE_NONE,
@@ -44,7 +63,7 @@ namespace SuperWeaponAircraft
      *  that finds no aircraft is deleted. Returns the number of aircraft that
      *  entered the map.
      */
-    int Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo = nullptr);
+    int Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo = nullptr, int direction = DIRECTION_AUTO);
 
     /**
      *  Steers the house's super weapon aircraft; called once per frame for

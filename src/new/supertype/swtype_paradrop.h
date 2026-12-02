@@ -43,9 +43,9 @@ class ParaDropSuperWeaponType final : public NewSuperWeaponType
          *  the trigger action. An aircraft in the task force carries them
          *  (its quantity is the number of aircraft), otherwise the side's
          *  ParaDrop.Aircraft=. The dropped units form the team and run its
-         *  script.
+         *  script. direction is a SuperWeaponAircraft::DirectionType.
          */
-        static bool Drop_Team(const TeamTypeClass *teamtype, const Cell &cell);
+        static bool Drop_Team(const TeamTypeClass *teamtype, const Cell &cell, int direction = 0);
 
         /**
          *  Reads a comma separated list of infantry and vehicle types.

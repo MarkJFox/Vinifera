@@ -172,6 +172,7 @@ Prüfpunkte:
 Für Missionen: wirft ein Team am Wegpunkt ab, mit demselben Ablauf wie die Superwaffe.
 
 - PARAM1 (NeedCode Team = 1): der TeamType. Seine TaskForce bestimmt, was abgeworfen wird (beliebige eigene Einheiten). Der erste **Flugzeugtyp** in der TaskForce ist der Transporter, seine Anzahl die Zahl der Flugzeuge (die Truppe wird aufgeteilt). Ohne Flugzeug in der TaskForce: `ParaDrop.Aircraft=` der Seite des Team-Hauses.
+- PARAM2: Richtung, aus der die Flugzeuge kommen (bezogen auf den Bildschirm): 0 = automatisch aus Richtung der Basis des Team-Hauses, 1 = Nord, 2 = Nordost, 3 = Ost, 4 = Südost, 5 = Süd, 6 = Südwest, 7 = West, 8 = Nordwest. Ausflug auf der gegenüberliegenden Seite.
 - PARAM6: Wegpunkt des Abwurfs.
 - Die abgesetzten Einheiten **bilden das Team und führen dessen Script aus** (z.B. angreifen, zu Wegpunkt gehen). `VeteranLevel` des TeamTypes wird übernommen.
 - Das Haus ist das Haus des TeamTypes.
@@ -179,8 +180,8 @@ Für Missionen: wirft ein Team am Wegpunkt ab, mit demselben Ablauf wie die Supe
 Eintrag in der Karte (Format siehe `docs/Mapping.md`):
 ```ini
 [Actions]
-; Trigger-ID = Anzahl, 140, 1, TeamType, 0, 0, 0, 0, Wegpunkt
-01000010=1,140,1,01000005-G,0,0,0,0,A
+; Trigger-ID = Anzahl, 140, 1, TeamType, Richtung, 0, 0, 0, Wegpunkt
+01000010=1,140,1,01000005-G,7,0,0,0,A          ; kommt von Westen
 ```
 
 Prüfpunkte:

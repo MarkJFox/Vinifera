@@ -140,10 +140,30 @@ static Cell Exit_Cell(const Cell &entry, const Cell &target)
  *  Cell X/Y run diagonally on the screen: north is (-1,-1), east (1,-1),
  *  south (1,1) and west (-1,1).
  */
-static Cell Entry_Cell(HouseClass *house, const Cell &target)
+static Cell Entry_Cell(HouseClass *house, const Cell &target, int direction)
 {
     double dx = 0.0;
     double dy = 0.0;
+
+    /**
+     *  A fixed screen direction. Cell X grows towards the screen's south
+     *  east, cell Y towards its south west.
+     */
+    static const int _deltas[SuperWeaponAircraft::DIRECTION_COUNT][2] = {
+        {  0,  0 },     // Auto
+        { -1, -1 },     // North
+        {  0, -1 },     // North east
+        {  1, -1 },     // East
+        {  1,  0 },     // South east
+        {  1,  1 },     // South
+        {  0,  1 },     // South west
+        { -1,  1 },     // West
+        { -1,  0 },     // North west
+    };
+
+    if (direction > SuperWeaponAircraft::DIRECTION_AUTO && direction < SuperWeaponAircraft::DIRECTION_COUNT) {
+        return Edge_Cell(target, _deltas[direction][0], _deltas[direction][1]);
+    }
 
     if (house->Center != COORD_NONE) {
         const Cell base = house->Center.As_Cell();
@@ -170,7 +190,7 @@ static Cell Entry_Cell(HouseClass *house, const Cell &target)
  *
  *  @author: Aftermath
  */
-int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo)
+int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo, int direction)
 {
     std::vector<AircraftClass *> placed_aircraft;
 
@@ -183,7 +203,7 @@ int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *s
         return 0;
     }
 
-    const Cell entry = Entry_Cell(house, target);
+    const Cell entry = Entry_Cell(house, target, direction);
     const Cell exit = Exit_Cell(entry, target);
 
     /**

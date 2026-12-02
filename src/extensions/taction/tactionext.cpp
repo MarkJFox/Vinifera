@@ -2060,8 +2060,8 @@ bool TActionClassExtension::Do_DETACH_SOUND(HouseClass* house, ObjectClass* obje
 
 
 /**
- *  Aftermath: An aircraft flies in from the map edge and drops the team by
- *  parachute at the waypoint. The dropped units form the team and follow its
+ *  Aftermath: An aircraft flies in from the map edge (PARAM2: direction,
+ *  0 = from the base) and drops the team by parachute at the waypoint. The dropped units form the team and follow its
  *  script (see ParaDropSuperWeaponType::Drop_Team).
  *
  *  @author: Aftermath
@@ -2077,5 +2077,11 @@ bool TActionClassExtension::Do_PARADROP_TEAM_AT(HouseClass* house, ObjectClass* 
         return false;
     }
 
-    return ParaDropSuperWeaponType::Drop_Team(This()->Team, wpcell);
+    /**
+     *  PARAM2: the screen direction the aircraft come from, 0 = from the
+     *  team house's base (see SuperWeaponAircraft::DirectionType).
+     */
+    const int direction = This()->TriggerRect.X;
+
+    return ParaDropSuperWeaponType::Drop_Team(This()->Team, wpcell, direction);
 }

@@ -209,7 +209,7 @@ bool ParaDropSuperWeaponType::AI_Choose_Target(SuperClass *super, Cell &cell) co
  *
  *  @author: Aftermath
  */
-bool ParaDropSuperWeaponType::Drop_Team(const TeamTypeClass *teamtype, const Cell &cell)
+bool ParaDropSuperWeaponType::Drop_Team(const TeamTypeClass *teamtype, const Cell &cell, int direction)
 {
     if (teamtype == nullptr || teamtype->House == nullptr || teamtype->TaskForce == nullptr || cell == CELL_NONE) {
         return false;
@@ -284,5 +284,5 @@ bool ParaDropSuperWeaponType::Drop_Team(const TeamTypeClass *teamtype, const Cel
         return false;
     }
 
-    return SuperWeaponAircraft::Launch(house, nullptr, aircraft, aircraft_count, cell, &cargo) > 0;
+    return SuperWeaponAircraft::Launch(house, nullptr, aircraft, aircraft_count, cell, &cargo, direction) > 0;
 }
