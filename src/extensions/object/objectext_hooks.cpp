@@ -12,6 +12,7 @@
 #include "objectext_hooks.h"
 
 #include "anim.h"
+#include "bullet.h"
 #include "animtype.h"
 #include "asserthandler.h"
 #include "audio_voc_handle.h"
@@ -103,6 +104,15 @@ bool ObjectClassExt::_Paradrop(Coord const& coord)
             AnimClass* anim = nullptr;
             if (RTTI == RTTI_BULLET) {
                 anim = new AnimClass(Rule->BombParachute, ucoord);
+
+                /**
+                 *  Aftermath: the house of the firer owns the bomb's parachute,
+                 *  so AltPalette=yes remaps it to that house's color.
+                 */
+                const TechnoClass *payback = reinterpret_cast<BulletClass *>(this)->Payback;
+                if (anim != nullptr && payback != nullptr && payback->House != nullptr) {
+                    anim->OwnerHouse = HousesType(payback->House->ID);
+                }
             } else {
                 anim = new AnimClass(Rule->Parachute, ucoord);
             }

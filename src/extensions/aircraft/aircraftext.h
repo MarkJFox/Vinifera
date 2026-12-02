@@ -13,6 +13,9 @@
 #include "footext.h"
 
 
+class WeaponTypeClass;
+
+
 class AircraftClass;
 class HouseClass;
 
@@ -76,4 +79,9 @@ AircraftClassExtension final : public FootClassExtension
         Cell SWExit;
         long SWNextDrop;
         unsigned char SWDropCount;
+        int SWBombs;
+        Cell SWEntry;
+        long SWStartFrame;
+        const WeaponTypeClass *SWBombWeapon;
+        int SWBombDelay;
 };

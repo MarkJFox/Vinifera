@@ -38,7 +38,12 @@ AircraftClassExtension::AircraftClassExtension(const AircraftClass *this_ptr) :
     SWTarget(0, 0),
     SWExit(0, 0),
     SWNextDrop(0),
-    SWDropCount(0)
+    SWDropCount(0),
+    SWBombs(0),
+    SWEntry(0, 0),
+    SWStartFrame(0),
+    SWBombWeapon(nullptr),
+    SWBombDelay(0)
 {
     AircraftExtensions.Add(this);
 }
@@ -100,6 +105,7 @@ HRESULT AircraftClassExtension::Load(IStream *pStm)
 
     new (this) AircraftClassExtension(NoInitClass());
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(CAPEscort, "CAPEscort");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(SWBombWeapon, "SWBombWeapon");
     
     return hr;
 }
@@ -161,6 +167,11 @@ void AircraftClassExtension::Object_CRC(CRCEngine &crc) const
     crc(SWExit.Y);
     crc(SWNextDrop);
     crc(SWDropCount);
+    crc(SWBombs);
+    crc(SWEntry.X);
+    crc(SWEntry.Y);
+    crc(SWStartFrame);
+    crc(SWBombDelay);
 }
 
 void AircraftClassExtension::On_Detach(TechnoClass *target, bool all)

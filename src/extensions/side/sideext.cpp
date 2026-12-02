@@ -19,6 +19,7 @@
 #include "aircrafttype.h"
 #include "swtype_paradrop.h"
 #include "technotype.h"
+#include "weapontype.h"
 #include "rules.h"
 #include "side.h"
 #include "tibsun_globals.h"
@@ -50,6 +51,11 @@ SideClassExtension::SideClassExtension(const SideClass *this_ptr) :
     ParaDropAircraft(nullptr),
     ParaDropTypes(),
     ParaDropNum(),
+    ParaBombAircraft(nullptr),
+    ParaBombCount(0),
+    ParaBombWeapon(nullptr),
+    ParaBombBombs(0),
+    ParaBombDelay(0),
     OptionsMenuTextColor(OPTIONS_MENU_TEXT_DEFAULT_COLOR),
     ScreenTextColor(SCREEN_TEXT_DEFAULT_COLOR)
 {
@@ -133,6 +139,8 @@ HRESULT SideClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(HunterSeeker, "HunterSeeker");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaDropAircraft, "ParaDropAircraft");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ParaDropTypes, "ParaDropTypes");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaBombAircraft, "ParaBombAircraft");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaBombWeapon, "ParaBombWeapon");
     
     return hr;
 }
@@ -248,6 +256,12 @@ bool SideClassExtension::Read_INI(CCINIClass &ini)
     ParaDropAircraft = TGet_Class(ini, ini_name, "ParaDrop.Aircraft", const_cast<AircraftTypeClass*>(ParaDropAircraft));
     ParaDropTypes = ParaDropSuperWeaponType::Read_Types(ini, ini_name, "ParaDrop.Types", ParaDropTypes);
     ParaDropNum = ini.Get_IntList(ini_name, "ParaDrop.Num", ParaDropNum);
+
+    ParaBombAircraft = TGet_Class(ini, ini_name, "ParaBomb.Aircraft", const_cast<AircraftTypeClass*>(ParaBombAircraft));
+    ParaBombCount = ini.Get_Int(ini_name, "ParaBomb.Count", ParaBombCount);
+    ParaBombWeapon = TGet_Class(ini, ini_name, "ParaBomb.Weapon", const_cast<WeaponTypeClass*>(ParaBombWeapon));
+    ParaBombBombs = ini.Get_Int(ini_name, "ParaBomb.Bombs", ParaBombBombs);
+    ParaBombDelay = ini.Get_Int(ini_name, "ParaBomb.Delay", ParaBombDelay);
 
     OptionsMenuTextColor = ini.Get_RGBColor(ini_name, "OptionsMenuTextColor", OptionsMenuTextColor);
     ScreenTextColor = ini.Get_RGBColor(ini_name, "ScreenTextColor", ScreenTextColor);

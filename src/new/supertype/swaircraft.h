@@ -17,6 +17,7 @@
 #include <vector>
 
 
+class WeaponTypeClass;
 class AircraftClass;
 class AircraftTypeClass;
 class FootClass;
@@ -53,6 +54,7 @@ namespace SuperWeaponAircraft
         STAGE_NONE,
         STAGE_APPROACH,     // Flying to the target.
         STAGE_LEAVE,        // Acted at the target, flying off the map.
+        STAGE_WAITING,      // Not on the map yet; enters at SWStartFrame.
     };
 
     /**
@@ -60,10 +62,11 @@ namespace SuperWeaponAircraft
      *  weapon whose Aircraft_Arrived runs at the target, or nullptr (trigger
      *  action). The cargo (new objects, not on the map) is shared out among
      *  the aircraft and dropped by parachute from the target onwards; cargo
-     *  that finds no aircraft is deleted. Returns the number of aircraft that
-     *  entered the map.
+     *  that finds no aircraft is deleted. bombs is the number of parachute
+     *  bombs of bomb_weapon each aircraft drops, centred on the target,
+     *  bomb_delay frames apart (0 = the aircraft's ParaDrop.Delay=). Returns the number of aircraft that entered the map.
      */
-    int Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo = nullptr, int direction = DIRECTION_AUTO);
+    int Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo = nullptr, int direction = DIRECTION_AUTO, const WeaponTypeClass *bomb_weapon = nullptr, int bombs = 0, int bomb_delay = 0);
 
     /**
      *  Steers the house's super weapon aircraft; called once per frame for

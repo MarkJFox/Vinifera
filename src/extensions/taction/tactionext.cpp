@@ -42,6 +42,9 @@
 #include "vinifera_globals.h"
 #include "voc.h"
 #include "swtype_paradrop.h"
+#include "swtype_parabomb.h"
+#include "supertype.h"
+#include "supertypeext.h"
 #include "mouse.h";
 
 
@@ -81,6 +84,7 @@ TActionClass::ActionDescriptionStruct TActionClassExtension::ExtActionDescriptio
     { "Attach sound", "Attaches an ambient sound to all objects associated with the trigger. The VocType should have Control=LOOP for a continuous attachment; non-looping vocs play once and then go silent." },
     { "Detach sound", "Detaches any ambient sound from all objects associated with the trigger." },
     { "Paradrop Team at Waypoint", "An aircraft flies in from the map edge and drops the team by parachute at the waypoint. An aircraft in the task force carries the team (its quantity is the number of aircraft), otherwise the side's ParaDrop.Aircraft=. The dropped units form the team and follow its script." },
+    { "Parabombs at Waypoint", "Bombers of the trigger's house fly in from the map edge and drop parachute bombs on the waypoint. The ParaBomb.* keys of the house's side are used, otherwise those of the first Type=ParaBomb super weapon." },
 };
 
 
@@ -324,6 +328,7 @@ bool TActionClassExtension::Execute(HouseClass* house, ObjectClass* object, Trig
         EXT_DISPATCH(ATTACH_SOUND);
         EXT_DISPATCH(DETACH_SOUND);
         EXT_DISPATCH(PARADROP_TEAM_AT);
+        EXT_DISPATCH(PARABOMBS_AT);
 
         /**
          *  Unexpected TActionType.
@@ -2084,4 +2089,29 @@ bool TActionClassExtension::Do_PARADROP_TEAM_AT(HouseClass* house, ObjectClass* 
     const int direction = This()->TriggerRect.X;
 
     return ParaDropSuperWeaponType::Drop_Team(This()->Team, wpcell, direction);
+}
+
+
+/**
+ *  Bombers of the trigger's house drop parachute bombs on the waypoint. The
+ *  ParaBomb.* keys of the house's side win, the first Type=ParaBomb super
+ *  weapon fills in the rest.
+ *
+ *  PARAM1: direction the bombers come from (see
+ *  SuperWeaponAircraft::DirectionType), waypoint: the target.
+ *
+ *  @author: Aftermath
+ */
+bool TActionClassExtension::Do_PARABOMBS_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    if (house == nullptr || This()->EffectLocation == WAYPOINT_NONE) {
+        return false;
+    }
+
+    const Cell wpcell = ScenExtension->Waypoint_Cell(This()->EffectLocation);
+    if (wpcell == CELL_NONE) {
+        return false;
+    }
+
+    return ParaBombSuperWeaponType::Send_Bombers(ParaBombSuperWeaponType::First_Type(), house, wpcell, This()->Data.Value, true);
 }

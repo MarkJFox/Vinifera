@@ -137,6 +137,45 @@ bool BulletClassExt::_Is_Forced_To_Explode(Coord& coord)
 
 
 /**
+ *  A bullet hanging on a parachute (ObjectClass::Paradrop, e.g. parachute
+ *  bombs) only sinks: ObjectClass::AI lets it fall at the parachute rate. The
+ *  rest of BulletClass::AI would move it with its own ballistics, so it fell
+ *  like a stone and the parachute was not seen. When it lands, IsFalling is
+ *  cleared and a Dropping=yes bullet explodes in the next AI call.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x00444707, _BulletClass_AI_Parachute_Patch, 5)
+{
+    GET(BulletClass *, this_ptr, EBP);
+
+    if (this_ptr->IsFalling) {
+        return 0x00445B5A;
+    }
+
+    /**
+     *  A parachute bomb (Dropping=yes, no flight velocity) that has landed
+     *  explodes right away: forced Bullet_Explodes and removal, as at the
+     *  end of BulletClass::AI. Left to the ballistics below, some of them
+     *  never met an explode condition and stayed as duds.
+     */
+    if (this_ptr->Class != nullptr && this_ptr->Class->IsDropping && this_ptr->HeightAGL <= 0
+        && this_ptr->Fly.field_88 == 0.0 && this_ptr->Fly.field_90 == 0.0 && this_ptr->Fly.field_98 == 0.0) {
+
+        R->Stack<unsigned>(0x1C, 1);
+        return 0x00445B2A;
+    }
+
+    /**
+     *  Stolen bytes.
+     */
+    R->AL(this_ptr->IsActive);
+    R->EDI(0);
+    return 0x0044470C;
+}
+
+
+/**
  *  #issue-563
  * 
  *  Implements SpawnDelay for BulletTypes.

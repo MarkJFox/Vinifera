@@ -20,6 +20,7 @@ class BSurface;
 class AnimTypeClass;
 class AircraftTypeClass;
 class TechnoTypeClass;
+class WeaponTypeClass;
 
 
 class DECLSPEC_UUID(UUID_SUPERWEAPONTYPE_EXTENSION)
@@ -141,4 +142,17 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         const AircraftTypeClass *ParaDropAircraft;
         TypeList<TechnoTypeClass *> ParaDropTypes;
         TypeList<int> ParaDropNum;
+
+        /**
+         *  Aftermath: Type=ParaBomb - the bomber, how many fly, the weapon
+         *  whose projectile (Dropping=yes) is dropped, bombs per aircraft and
+         *  frames between two bombs ("ParaBomb.Aircraft=", "ParaBomb.Count=",
+         *  "ParaBomb.Weapon=", "ParaBomb.Bombs=", "ParaBomb.Delay="; a delay
+         *  of 0 uses the aircraft's ParaDrop.Delay=).
+         */
+        const AircraftTypeClass *ParaBombAircraft;
+        int ParaBombCount;
+        const WeaponTypeClass *ParaBombWeapon;
+        int ParaBombBombs;
+        int ParaBombDelay;
 };

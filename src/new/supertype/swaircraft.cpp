@@ -15,6 +15,10 @@
 #include "aircraftext.h"
 #include "aircrafttype.h"
 #include "aircrafttypeext.h"
+#include "bullet.h"
+#include "bullettype.h"
+#include "supertypeext.h"
+#include "weapontype.h"
 #include "coord.h"
 #include "rules.h"
 #include "voc.h"
@@ -50,6 +54,76 @@ static constexpr int EXIT_DISTANCE = CELL_LEPTON_W * 2;
  *  right (as in Red Alert 2), so the parachutes do not stack up.
  */
 static constexpr unsigned DROP_SIDE_OFFSET = CELL_LEPTON_W / 2;
+
+/**
+ *  Several aircraft of one flight enter Formation.Spacing= cells apart,
+ *  across the flight line, and Formation.Delay= frames after each other
+ *  (aircraft type). All fly over the same target, so the delay keeps them
+ *  from meeting there.
+ */
+
+
+/**
+ *  Puts a waiting aircraft onto the map at its entry cell and sends it to
+ *  its target.
+ */
+static bool Enter_Map(AircraftClass *aircraft, AircraftClassExtension *aircraft_ext)
+{
+    const Cell &entry = aircraft_ext->SWEntry;
+    const Coord coord = Map[entry].Center_Coord();
+
+    ++ScenarioInit;
+    const bool placed = aircraft->Unlimbo(coord, Direction256(entry, aircraft_ext->SWTarget));
+    --ScenarioInit;
+
+    if (!placed) {
+        return false;
+    }
+
+    aircraft_ext->SWStage = SuperWeaponAircraft::STAGE_APPROACH;
+    aircraft->Assign_Mission(MISSION_MOVE);
+    aircraft->Assign_Destination(&Map[aircraft_ext->SWTarget]);
+    aircraft->Commence();
+    return true;
+}
+
+
+/**
+ *  Drops one bomb of the weapon by parachute under the aircraft. The
+ *  projectile has Dropping=yes, so it explodes when it lands.
+ */
+static void Drop_Bomb(AircraftClass *aircraft, const WeaponTypeClass *weapon)
+{
+    Coord drop = aircraft->Center_Coord();
+    CellClass *cell = &Map[drop.As_Cell()];
+
+    BulletClass *bomb = BulletClass::Create_Bullet(
+        const_cast<BulletTypeClass *>(weapon->Bullet),
+        cell,
+        aircraft,
+        weapon->Attack,
+        const_cast<WarheadTypeClass *>(weapon->WarheadPtr),
+        int(weapon->MaxSpeed),
+        weapon->ProjectileRange,
+        weapon->IsBright);
+
+    if (bomb == nullptr) {
+        return;
+    }
+
+    /**
+     *  Create_Bullet leaves the flight velocity as it is; a bomb on a
+     *  parachute has none. BulletClass::AI uses a zero velocity to tell it
+     *  apart from a bomb in free fall and makes it explode when it lands.
+     */
+    bomb->Fly.field_88 = 0.0;
+    bomb->Fly.field_90 = 0.0;
+    bomb->Fly.field_98 = 0.0;
+
+    if (!bomb->Paradrop(drop)) {
+        delete bomb;
+    }
+}
 
 
 /**
@@ -190,7 +264,7 @@ static Cell Entry_Cell(HouseClass *house, const Cell &target, int direction)
  *
  *  @author: Aftermath
  */
-int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo, int direction)
+int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *swtype, const AircraftTypeClass *type, int count, const Cell &target, const std::vector<FootClass *> *cargo, int direction, const WeaponTypeClass *bomb_weapon, int bombs, int bomb_delay)
 {
     std::vector<AircraftClass *> placed_aircraft;
 
@@ -220,14 +294,39 @@ int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *s
         ny = 0.0;
     }
 
+    const AircraftTypeClassExtension *formation_ext = Extension::Fetch(type);
+    const int formation_spacing = (formation_ext != nullptr) ? std::max(formation_ext->FormationSpacing, 0) : 8;
+    const int formation_delay = (formation_ext != nullptr) ? std::max(formation_ext->FormationDelay, 0) : 30;
+
     int launched = 0;
     for (int index = 0; index < count; ++index) {
 
-        const int side = (index + 1) / 2 * ((index % 2) ? 1 : -1) * 2;
-        Cell cell(short(entry.X + std::lround(nx * side)), short(entry.Y + std::lround(ny * side)));
+        /**
+         *  Each aircraft enters beside the first (0, +1, -1, +2, ... times
+         *  the spacing) and later than it, flies over the same target and
+         *  leaves on its own line.
+         */
+        const int side = (index + 1) / 2 * ((index % 2) ? 1 : -1) * formation_spacing;
+        const int shift_x = int(std::lround(nx * side));
+        const int shift_y = int(std::lround(ny * side));
+
+        const Cell plane_target = target;
+
+        /**
+         *  An entry shifted off the map moves along the flight line onto it.
+         */
+        Cell cell(short(entry.X + shift_x), short(entry.Y + shift_y));
+        for (int step = 0; step < 32 && !Map.In_Radar(cell); ++step) {
+            const int dx = int(plane_target.X) - int(cell.X);
+            const int dy = int(plane_target.Y) - int(cell.Y);
+            cell.X = short(cell.X + ((dx > 0) - (dx < 0)));
+            cell.Y = short(cell.Y + ((dy > 0) - (dy < 0)));
+        }
         if (!Map.In_Radar(cell)) {
             cell = entry;
         }
+
+        const Cell plane_exit = Exit_Cell(cell, plane_target);
 
         AircraftClass *aircraft = new AircraftClass(const_cast<AircraftTypeClass *>(type), house);
         if (aircraft == nullptr) {
@@ -243,25 +342,28 @@ int SuperWeaponAircraft::Launch(HouseClass *house, const SuperWeaponTypeClass *s
         aircraft_ext->SWTypeIndex = (swtype != nullptr) ? swtype->HeapID : -1;
         aircraft_ext->SWNextDrop = 0;
         aircraft_ext->SWDropCount = 0;
+        aircraft_ext->SWBombs = (bomb_weapon != nullptr) ? std::max(bombs, 0) : 0;
+        aircraft_ext->SWBombWeapon = bomb_weapon;
+        aircraft_ext->SWBombDelay = std::max(bomb_delay, 0);
         aircraft_ext->SWStage = STAGE_APPROACH;
-        aircraft_ext->SWTarget = target;
-        aircraft_ext->SWExit = exit;
+        aircraft_ext->SWTarget = plane_target;
+        aircraft_ext->SWExit = plane_exit;
+        aircraft_ext->SWEntry = cell;
+        aircraft_ext->SWStartFrame = Frame + long(index) * formation_delay;
         aircraft->IsALoaner = true;
 
-        const Coord coord = Map[cell].Center_Coord();
-
-        ++ScenarioInit;
-        const bool placed = aircraft->Unlimbo(coord, Direction256(cell, target));
-        --ScenarioInit;
-
-        if (!placed) {
-            delete aircraft;
-            continue;
+        /**
+         *  The first aircraft enters now, the others wait off the map
+         *  (in limbo) until their turn in Update.
+         */
+        if (index == 0) {
+            if (!Enter_Map(aircraft, aircraft_ext)) {
+                delete aircraft;
+                continue;
+            }
+        } else {
+            aircraft_ext->SWStage = STAGE_WAITING;
         }
-
-        aircraft->Assign_Mission(MISSION_MOVE);
-        aircraft->Assign_Destination(&Map[target]);
-        aircraft->Commence();
 
         placed_aircraft.push_back(aircraft);
         ++launched;
@@ -311,12 +413,36 @@ void SuperWeaponAircraft::Update(HouseClass *house)
 {
     for (int index = 0; index < Aircrafts.Count(); ++index) {
         AircraftClass *aircraft = Aircrafts[index];
-        if (aircraft == nullptr || aircraft->House != house || !aircraft->IsActive || aircraft->IsInLimbo || aircraft->Strength <= 0) {
+        if (aircraft == nullptr || aircraft->House != house || !aircraft->IsActive) {
             continue;
         }
 
         AircraftClassExtension *aircraft_ext = Extension::Fetch(aircraft);
         if (aircraft_ext == nullptr || aircraft_ext->SWStage == STAGE_NONE) {
+            continue;
+        }
+
+        /**
+         *  A later aircraft of the flight enters the map when its turn comes.
+         *  If it cannot, it is lost with its cargo.
+         */
+        if (aircraft_ext->SWStage == STAGE_WAITING) {
+            if (aircraft->IsInLimbo && Frame >= aircraft_ext->SWStartFrame && !Enter_Map(aircraft, aircraft_ext)) {
+                while (aircraft->Cargo.Is_Something_Attached()) {
+                    FootClass *object = aircraft->Cargo.Detach_Object();
+                    if (object == nullptr) {
+                        break;
+                    }
+                    delete object;
+                }
+                aircraft_ext->SWStage = STAGE_NONE;
+                delete aircraft;
+                --index;
+            }
+            continue;
+        }
+
+        if (aircraft->IsInLimbo || aircraft->Strength <= 0) {
             continue;
         }
 
@@ -378,6 +504,37 @@ void SuperWeaponAircraft::Update(HouseClass *house)
             const AircraftTypeClassExtension *type_ext = Extension::Fetch(aircraft->Class);
             const int delay = (type_ext != nullptr) ? std::max(type_ext->ParaDropDelay, 1) : 5;
             aircraft_ext->SWNextDrop = Frame + delay;
+        }
+
+        /**
+         *  Parachute bombs: the line of bombs starts before the target, so
+         *  that it is centred on it, and goes on until all are dropped.
+         */
+        if (aircraft_ext->SWBombs > 0 && Frame >= aircraft_ext->SWNextDrop) {
+
+            const WeaponTypeClass *weapon = aircraft_ext->SWBombWeapon;
+
+            const AircraftTypeClassExtension *type_ext = Extension::Fetch(aircraft->Class);
+            int delay = (aircraft_ext->SWBombDelay > 0) ? aircraft_ext->SWBombDelay
+                      : (type_ext != nullptr) ? type_ext->ParaDropDelay : 5;
+            delay = std::max(delay, 1);
+
+            if (weapon == nullptr) {
+                aircraft_ext->SWBombs = 0;
+
+            } else {
+                int lead = 0;
+                if (aircraft_ext->SWStage == STAGE_APPROACH && aircraft->Locomotion != nullptr) {
+                    const int speed = std::max(aircraft->Locomotion->Apparent_Speed(), 1);
+                    lead = (aircraft_ext->SWBombs - 1) * delay * speed / 2;
+                }
+
+                if (aircraft_ext->SWStage == STAGE_LEAVE || distance <= lead) {
+                    Drop_Bomb(aircraft, weapon);
+                    --aircraft_ext->SWBombs;
+                    aircraft_ext->SWNextDrop = Frame + delay;
+                }
+            }
         }
 
         /**

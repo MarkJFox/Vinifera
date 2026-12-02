@@ -189,6 +189,82 @@ Prüfpunkte:
 2. TaskForce ohne Flugzeug → Flugzeug der Seite.
 3. Zwei Transporter in der TaskForce → zwei Flugzeuge, Truppe aufgeteilt.
 
+### `Type=ParaBomb`
+
+Bomber fliegen vom Kartenrand über das Ziel und werfen eine Reihe Bomben am Fallschirm ab (Parabombs aus Red Alert). Flug wie beim Spy Plane. Die Bombenreihe liegt **mittig auf dem Ziel**: der Abwurf beginnt vor dem Ziel und läuft danach weiter.
+
+Alle `ParaBomb.*`-Werte können auch bei der **Seite** stehen (`[GDI]`, `[Nod]`, …). Die Superwaffe nimmt ihre eigenen Werte und für fehlende die der Seite des Spielers; die Trigger-Aktion umgekehrt (Seite zuerst).
+```ini
+[Nod]
+ParaBomb.Aircraft=ORCAB
+ParaBomb.Weapon=ParaBombWeapon
+ParaBomb.Count=2
+```
+
+- `ParaBomb.Aircraft=` – Bomber (Pflicht, hier oder bei der Seite).
+- `ParaBomb.Count=` – Anzahl der Bomber, Standard 1. Mehrere Flugzeuge (gilt für alle Typen und die Trigger-Aktionen) starten versetzt nebeneinander und nacheinander, überfliegen alle **denselben Zielpunkt** und fliegen auf ihrer eigenen Linie weiter. Einstellbar beim **Flugzeugtyp**: `Formation.Spacing=` (Zellen quer zur Flugrichtung, Standard 8) und `Formation.Delay=` (Frames zwischen zwei Starts, Standard 30). Die wartenden Flugzeuge liegen bis zu ihrem Start im Limbo (wird mitgespeichert).
+- `ParaBomb.Weapon=` – WeaponType der Bombe (Pflicht, hier oder bei der Seite): `Damage`, `Warhead`, `Projectile`, `Bright` werden übernommen. Das **Projectile muss `Dropping=yes` haben**, sonst würde die Bombe nie explodieren – dann wird die Superwaffe mit einer Warnung im Debug-Log nicht ausgelöst.
+- `ParaBomb.Bombs=` – Bomben je Bomber, Standard 6.
+- `ParaBomb.Delay=` – Frames zwischen zwei Bomben; 0/leer = `ParaDrop.Delay=` des Flugzeugtyps (Standard 5).
+- Fallschirm: `BombParachute=` aus `[General]` (in Aftermath `PARABOMB`). Palette wie bei jeder Animation in der art.ini: ohne Angabe `ANIM.PAL`; `Palette=` für eine eigene Palette; `AltPalette=yes` färbt ihn in der Hausfarbe des Abwerfenden (mit `Palette=unittem.pal` wie bei `[PARACH]`).
+- Wird der Bomber abgeschossen, fallen die restlichen Bomben aus. Was bis zum Kartenrand nicht abgeworfen ist, verfällt.
+- KI: bombardiert das Basiszentrum ihres Gegners.
+
+Test (die rules.ini von Aftermath hat noch kein Projectile mit `Dropping=yes`):
+```ini
+[SuperWeaponTypes]
+11=ParaBombSpecial
+
+[ParaBombSpecial]
+Name=Parabombs
+Type=ParaBomb
+Action=IonCannon
+ActionOutOfRange=NoMove
+ParaBomb.Aircraft=ORCAB
+ParaBomb.Count=2
+ParaBomb.Weapon=ParaBombWeapon
+ParaBomb.Bombs=6
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[ParaBombWeapon]
+Damage=160
+Range=1
+ROF=1
+Projectile=ParaBombP
+Speed=0
+Warhead=ORCAHE
+
+[ParaBombP]
+Dropping=yes
+Image=<Bomben-SHP>   ; Grafik der Bombe am Fallschirm
+
+[GAHPAD]
+SuperWeapon2=ParaBombSpecial
+```
+
+Prüfpunkte:
+1. Auslösen → zwei Bomber vom Rand; je 6 Bomben am Fallschirm, Reihe mittig über dem Ziel; Explosion bei der Landung mit Schaden des Warheads.
+2. Projectile ohne `Dropping=yes` → kein Flug, Warnung im Debug-Log.
+3. Bomber vor dem Ziel abschießen → keine Bomben, kein Absturz.
+4. Speichern/Laden während des Bombenabwurfs.
+
+### Trigger-Aktion „Parabombs at Waypoint“ (141)
+
+Für Missionen: Bomber des Trigger-Hauses werfen Fallschirmbomben auf den Wegpunkt, mit demselben Ablauf wie die Superwaffe.
+
+- Werte: zuerst die `ParaBomb.*`-Werte der **Seite** des Trigger-Hauses, fehlende Werte aus der ersten Superwaffe mit `Type=ParaBomb`. Fehlt danach Bomber oder Waffe, passiert nichts (Warnung im Debug-Log).
+- PARAM1: Richtung wie bei Aktion 140 (0 = automatisch aus Richtung der Basis, 1 = Nord, 2 = Nordost, 3 = Ost, 4 = Südost, 5 = Süd, 6 = Südwest, 7 = West, 8 = Nordwest).
+- PARAM6: Wegpunkt des Ziels.
+
+```ini
+[Actions]
+; Trigger-ID = Anzahl, 141, 0, Richtung, 0, 0, 0, 0, Wegpunkt
+01000011=1,141,0,3,0,0,0,0,B          ; kommt von Osten
+```
+
 ## Funktionsweise
 
 | Stelle | Adresse | Verhalten |
@@ -199,6 +275,7 @@ Prüfpunkte:
 | `HouseClass::AI_Super_Weapons` | Hook `0x004C9EF8` (vor dem `switch`) | neuer Typ → `AI_Choose_Target`; bei `true` wird `Discharged` mit dem Ziel aufgerufen. Standard: die KI feuert den Typ nicht. |
 | `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
 | Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
+| `BulletClass::AI` | Hook `0x00444707` (nach `ObjectClass::AI`) | Projektil am Fallschirm (`IsFalling`, z.B. Parabombe) → Rest der Bullet-Logik überspringen, damit es nur am Fallschirm sinkt statt nach eigener Ballistik zu fallen. Nach der Landung explodiert ein `Dropping=yes`-Projektil. |
 | `SuperWeaponTypeClass::From_Action` | Ersatz `0x0060D5F0` | gilt für **alle** Superwaffen: Liefert zuerst die Superwaffe, mit der der Spieler gerade zielt, wenn deren `Action=` passt. Das Original liefert immer die erste Superwaffe mit dieser `Action=`, sodass sich zwei Superwaffen mit gleichem Cursor gegenseitig auslösten. |
 
 Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Discharged` → `Place`), Aufladen, Strom und Freischaltung über Gebäude sind generisch und brauchen keine Änderung.

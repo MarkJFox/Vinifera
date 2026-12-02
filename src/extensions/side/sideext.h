@@ -22,6 +22,7 @@
 class InfantryTypeClass;
 class AircraftTypeClass;
 class TechnoTypeClass;
+class WeaponTypeClass;
 
 class DECLSPEC_UUID(UUID_SIDE_EXTENSION)
 SideClassExtension final : public AbstractTypeClassExtension
@@ -136,6 +137,19 @@ SideClassExtension final : public AbstractTypeClassExtension
         const AircraftTypeClass* ParaDropAircraft;
         TypeList<TechnoTypeClass*> ParaDropTypes;
         TypeList<int> ParaDropNum;
+
+        /**
+         *  Aftermath: Parabomb defaults of this side ("ParaBomb.Aircraft=",
+         *  "ParaBomb.Count=", "ParaBomb.Weapon=", "ParaBomb.Bombs=",
+         *  "ParaBomb.Delay="). Used by Type=ParaBomb super weapons for the
+         *  keys they do not set, and first of all by the trigger action
+         *  "Parabombs at Waypoint". Zero/empty means not set.
+         */
+        const AircraftTypeClass* ParaBombAircraft;
+        int ParaBombCount;
+        const WeaponTypeClass* ParaBombWeapon;
+        int ParaBombBombs;
+        int ParaBombDelay;
 
         /**
          *  Color to be used for options menu text for this side.

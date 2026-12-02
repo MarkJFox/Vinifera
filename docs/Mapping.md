@@ -321,6 +321,8 @@ Center Camera at Waypoint action now supports the -1 for the camera scroll rate,
 |          | Detaches any ambient sound from all objects associated with the trigger. | Other (0) | *unused*           | *unused*            | *unused*   | *unused*   | *unused*   | Waypoint   |
 | 140      | Paradrop Team at Waypoint |
 |          | An aircraft flies in from the map edge (on the line from the waypoint towards the team house's base) and drops the team's members by parachute at the waypoint, then leaves the map. The first aircraft type in the task force is the carrier, its quantity the number of aircraft; without one, the side's `ParaDrop.Aircraft=` is used. All other task force members are dropped; they form the team and follow its script. If the aircraft is shot down, its passengers are lost. PARAM2 sets the screen direction the aircraft come from: 0 = from the team house's base (default), 1 = North, 2 = North-East, 3 = East, 4 = South-East, 5 = South, 6 = South-West, 7 = West, 8 = North-West; they leave on the opposite side. | Team (1) | TeamType (name) | Direction (#) | *unused* | *unused* | *unused* | Waypoint |
+| 141      | Parabombs at Waypoint |
+|          | Bombers of the trigger's house fly in from the map edge and drop parachute bombs on the waypoint, centred on it. The `ParaBomb.*` keys of the house's side are used; keys the side does not set come from the first super weapon with `Type=ParaBomb`. PARAM1 sets the screen direction the bombers come from, as for action 140. | Other (0) | Direction (#) | *unused* | *unused* | *unused* | *unused* | Waypoint |
 
 ### [135] Adjust House Modifier — Modifier Types
 

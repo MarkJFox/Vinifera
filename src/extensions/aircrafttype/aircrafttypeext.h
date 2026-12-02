@@ -69,4 +69,13 @@ AircraftTypeClassExtension final : public TechnoTypeClassExtension
          *  Red Alert 2 drops every 5 frames.
          */
         int ParaDropDelay;
+
+        /**
+         *  Aftermath: When several of these aircraft fly for a super weapon or
+         *  trigger, the cells between them across the flight line and the
+         *  frames between their entries ("Formation.Spacing=",
+         *  "Formation.Delay=").
+         */
+        int FormationSpacing;
+        int FormationDelay;
 };
