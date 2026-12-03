@@ -299,6 +299,135 @@ void Update_Ion_Tint(SchemeDrawer &drawer, int intensity_levels)
 }
 
 
+/**
+ *  A converter for objects under the Iron Curtain: the scheme's palette (or a
+ *  custom palette with the scheme's ramp) with a fixed color tint.
+ */
+struct IronCurtainDrawer
+{
+    const PaletteEntry *Entry = nullptr;
+    int Scheme = -1;
+    int Red = 0;
+    int Green = 0;
+    int Blue = 0;
+    PaletteClass Palette;
+    LightConvertClass *Drawer = nullptr;
+    bool IsIonTinted = false;
+};
+
+std::vector<IronCurtainDrawer *> IronCurtainDrawers;
+
+
+/**
+ *  Brings an Iron Curtain converter in line with the ion storm: during a
+ *  storm the storm tint and the Iron Curtain tint are combined, afterwards the
+ *  converter goes back to the tint it was built with.
+ */
+void Update_Ion_Tint(IronCurtainDrawer &drawer, int intensity_levels)
+{
+    const bool is_storm = IonStorm_Is_Active();
+    if (drawer.IsIonTinted == is_storm) {
+        return;
+    }
+
+    if (is_storm) {
+        if (intensity_levels > 1) {
+            drawer.Drawer->Apply_Tint(NORMAL_TINT * Scen->IonRedTint / 100 * drawer.Red / 100,
+                                      NORMAL_TINT * Scen->IonGreenTint / 100 * drawer.Green / 100,
+                                      NORMAL_TINT * Scen->IonBlueTint / 100 * drawer.Blue / 100, true);
+        }
+
+    } else {
+        drawer.Drawer->Apply_Tint(-1, -1, -1, false);
+    }
+
+    drawer.IsIonTinted = is_storm;
+}
+
+
+}
+
+
+/**
+ *  Fetches the converter for objects under the Iron Curtain.
+ *
+ *  @author: Aftermath
+ */
+ConvertClass *CustomPalette::Iron_Curtain_Converter(const char *name, int scheme, int red, int green, int blue)
+{
+    if (scheme < 0 || scheme >= ColorSchemes.Count()) {
+        return nullptr;
+    }
+
+    const PaletteEntry *entry = nullptr;
+    if (name != nullptr && name[0] != '\0') {
+        entry = Fetch_Entry(name);
+        if (!entry->IsValid) {
+            entry = nullptr;
+        }
+    }
+
+    const ColorScheme *colorscheme = ColorSchemes[scheme];
+    const int intensity_levels = static_cast<int>(colorscheme->field_310);
+
+    IronCurtainDrawer *drawer = nullptr;
+    for (IronCurtainDrawer *candidate : IronCurtainDrawers) {
+        if (candidate->Entry == entry && candidate->Scheme == scheme) {
+            drawer = candidate;
+            break;
+        }
+    }
+
+    /**
+     *  A different tint (rules of another game) needs a new converter.
+     */
+    if (drawer != nullptr && (drawer->Red != red || drawer->Green != green || drawer->Blue != blue)) {
+        delete drawer->Drawer;
+        drawer->Drawer = nullptr;
+    }
+
+    if (drawer == nullptr) {
+        drawer = new IronCurtainDrawer;
+        drawer->Entry = entry;
+        drawer->Scheme = scheme;
+        IronCurtainDrawers.push_back(drawer);
+    }
+
+    if (drawer->Drawer == nullptr) {
+        drawer->Red = red;
+        drawer->Green = green;
+        drawer->Blue = blue;
+
+        /**
+         *  The scheme's palette as its own converter uses it; a custom palette
+         *  takes over the scheme's remap ramp, as in Build_Drawer.
+         */
+        if (entry != nullptr) {
+            drawer->Palette = entry->Palette;
+            for (int i = REMAP_FIRST; i < REMAP_FIRST + REMAP_COUNT; ++i) {
+                drawer->Palette[i] = colorscheme->Palette[i];
+            }
+        } else {
+            drawer->Palette = colorscheme->Palette;
+        }
+
+        drawer->Drawer = new LightConvertClass(&drawer->Palette, &GamePalette, VisibleSurface,
+            NORMAL_TINT * red / 100, NORMAL_TINT * green / 100, NORMAL_TINT * blue / 100,
+            false, SchemeTintMask, intensity_levels);
+
+        /**
+         *  The constructor applies the plain storm tint when a storm is active;
+         *  mark it as untinted so the combined tint is applied below.
+         */
+        drawer->IsIonTinted = false;
+        if (IonStorm_Is_Active()) {
+            drawer->Drawer->Apply_Tint(-1, -1, -1, false);
+        }
+    }
+
+    Update_Ion_Tint(*drawer, intensity_levels);
+
+    return drawer->Drawer;
 }
 
 
@@ -525,4 +654,11 @@ void CustomPalette::Clear()
     }
 
     Entries.clear();
+
+    for (IronCurtainDrawer *drawer : IronCurtainDrawers) {
+        delete drawer->Drawer;
+        delete drawer;
+    }
+
+    IronCurtainDrawers.clear();
 }

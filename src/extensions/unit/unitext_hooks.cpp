@@ -251,6 +251,31 @@ DEFINE_HOOK(0x006527B1, _UnitClass_Draw_Voxel_Patch, 0)
 
 
 /**
+ *  Aftermath: Units composited from several voxels (body, turret, barrel)
+ *  are rendered into an 8-bit surface first and then blitted by
+ *  UnitClass::Unit_Blit_Voxel with the raw cell brightness, so the Iron
+ *  Curtain darkening and the flash of TechnoClass's apparent brightness
+ *  never reached them. Run the brightness argument through it, as every
+ *  other draw path does.
+ *
+ *  Hooked on "mov eax, 50h" after ebx, ebp and esi are pushed; the
+ *  brightness argument is at esp+0x6C there.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x00651F5E, _UnitClass_Unit_Blit_Voxel_Apparent_Brightness_Patch, 5)
+{
+    GET(TechnoClass *, this_ptr, ESI);
+    GET_STACK(int, brightness, 0x6C);
+
+    R->Stack<int>(0x6C, this_ptr->entry_344(brightness));
+
+    R->EAX(0x50);
+    return 0x00651F63;
+}
+
+
+/**
  *  #issue-550
  * 
  *  Implements IsOmniFire for units.

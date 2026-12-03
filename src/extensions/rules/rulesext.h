@@ -243,6 +243,15 @@ public:
     VocType IronCurtainSound;
 
     /**
+     *  Aftermath: Color tint of objects under the Iron Curtain, red, green
+     *  and blue in percent, 0-200 ("IronCurtainTint=" in [AudioVisual]). 100,100,100
+     *  leaves the colors as they are.
+     */
+    int IronCurtainTintRed;
+    int IronCurtainTintGreen;
+    int IronCurtainTintBlue;
+
+    /**
      *  Distance to consider "close enough" for TEVENT_NEAR_WAYPOINT.
      */
     int ComesNearWaypointDistance;

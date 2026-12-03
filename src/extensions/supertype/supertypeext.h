@@ -155,4 +155,20 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         const WeaponTypeClass *ParaBombWeapon;
         int ParaBombBombs;
         int ParaBombDelay;
+
+        /**
+         *  Aftermath: Whose objects the super weapon affects
+         *  ("SW.AffectsHouse=", as in Ares): all, owner, allies (with the
+         *  owner) or enemies.
+         */
+        AnimVisibilityType AffectsHouse;
+
+        /**
+         *  Aftermath: Type=IronCurtain - frames the objects stay invulnerable
+         *  (0 = [General] IronCurtainDuration=) and whether infantry in the
+         *  area is killed instead, as in Red Alert 2 ("IronCurtain.Duration=",
+         *  "IronCurtain.KillInfantry=").
+         */
+        int IronCurtainDuration;
+        bool IronCurtainKillInfantry;
 };

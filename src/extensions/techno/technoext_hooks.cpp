@@ -3283,6 +3283,18 @@ bool TechnoClassExt::_Evaluate_Object(ThreatType method, int mask, int range, Te
     }
 
     /*
+     *  Aftermath: Enemies under the Iron Curtain cannot be damaged, so they
+     *  are never picked as a target on their own (as in Yuri's Revenge).
+     *  Explicit attack orders still work.
+     */
+    if (!House->Is_Ally(object)) {
+        const TechnoClassExtension *object_ext = Extension::Fetch(object);
+        if (object_ext != nullptr && object_ext->IronCurtainTimer > 0) {
+            return false;
+        }
+    }
+
+    /*
     **  Friendly units are never considered a good target. Bail if this
     **  object is a friend.  Unless we're a medic, of course.  But then,
     **  only consider it a target if it's injured.
@@ -4026,6 +4038,46 @@ DEFINE_HOOK(0x0062D92F, _TechnoClass_Evaluate_Cell_Carryall_Ground_Check_Patch, 
 
 
 /**
+ *  Aftermath: Converter for an object under the Iron Curtain when
+ *  [AudioVisual] IronCurtainTint= sets a color: the house color scheme's
+ *  palette, or the type's custom palette, with that tint. For voxels the
+ *  custom palette only counts for types that are voxels themselves, as in
+ *  Voxel_Custom_Converter. Returns nullptr when the object is not tinted.
+ *
+ *  @author: Aftermath
+ */
+static ConvertClass *Iron_Curtain_Converter(const TechnoClass *techno, bool voxel)
+{
+    if (techno == nullptr || techno->House == nullptr) {
+        return nullptr;
+    }
+
+    const int red = RuleExtension->IronCurtainTintRed;
+    const int green = RuleExtension->IronCurtainTintGreen;
+    const int blue = RuleExtension->IronCurtainTintBlue;
+    if (red == 100 && green == 100 && blue == 100) {
+        return nullptr;
+    }
+
+    TechnoClassExtension *techno_ext = Extension::Fetch(const_cast<TechnoClass *>(techno));
+    if (techno_ext == nullptr || !(techno_ext->IronCurtainTimer > 0)) {
+        return nullptr;
+    }
+
+    const char *palette = nullptr;
+    const TechnoTypeClass *type = techno->Techno_Type_Class();
+    if (type != nullptr && (!voxel || type->IsVoxel)) {
+        const TechnoTypeClassExtension *type_ext = Extension::Fetch(type);
+        if (type_ext != nullptr) {
+            palette = type_ext->PaletteName.c_str();
+        }
+    }
+
+    return CustomPalette::Iron_Curtain_Converter(palette, techno->House->Scheme, red, green, blue);
+}
+
+
+/**
  *  Custom palettes: draws SHP objects whose type sets "Palette=" in ART.INI
  *  through a converter built from that palette for the owner's color scheme.
  *
@@ -4040,7 +4092,10 @@ DEFINE_HOOK(0x00634F40, _TechnoClass_Techno_Draw_Object_Custom_Palette_Patch, 6)
 {
     GET(TechnoClass *, this_ptr, ESI);
 
-    ConvertClass *drawer = CustomPalette::Techno_Converter(this_ptr->Techno_Type_Class(), this_ptr->House->Scheme);
+    ConvertClass *drawer = Iron_Curtain_Converter(this_ptr, false);
+    if (drawer == nullptr) {
+        drawer = CustomPalette::Techno_Converter(this_ptr->Techno_Type_Class(), this_ptr->House->Scheme);
+    }
     if (drawer == nullptr) {
         return 0;
     }
@@ -4113,7 +4168,10 @@ DEFINE_HOOK(0x00635D4E, _TechnoClass_Render_Voxel_Custom_Palette_Patch, 6)
 {
     GET(TechnoClass *, this_ptr, EBP);
 
-    ConvertClass *drawer = Voxel_Custom_Converter(this_ptr);
+    ConvertClass *drawer = Iron_Curtain_Converter(this_ptr, true);
+    if (drawer == nullptr) {
+        drawer = Voxel_Custom_Converter(this_ptr);
+    }
     if (drawer == nullptr) {
         return 0;
     }
@@ -4133,7 +4191,10 @@ DEFINE_HOOK(0x00636037, _TechnoClass_Techno_Blit_Voxel_Custom_Palette_Patch, 6)
 {
     GET(TechnoClass *, this_ptr, EDI);
 
-    ConvertClass *drawer = Voxel_Custom_Converter(this_ptr);
+    ConvertClass *drawer = Iron_Curtain_Converter(this_ptr, true);
+    if (drawer == nullptr) {
+        drawer = Voxel_Custom_Converter(this_ptr);
+    }
     if (drawer == nullptr) {
         return 0;
     }
@@ -4154,7 +4215,10 @@ DEFINE_HOOK(0x00652108, _UnitClass_Unit_Blit_Voxel_Custom_Palette_Patch, 6)
 {
     GET(TechnoClass *, this_ptr, ESI);
 
-    ConvertClass *drawer = Voxel_Custom_Converter(this_ptr);
+    ConvertClass *drawer = Iron_Curtain_Converter(this_ptr, true);
+    if (drawer == nullptr) {
+        drawer = Voxel_Custom_Converter(this_ptr);
+    }
     if (drawer == nullptr) {
         return 0;
     }

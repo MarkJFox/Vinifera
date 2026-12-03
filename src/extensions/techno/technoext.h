@@ -62,6 +62,7 @@ class TechnoClassExtension : public RadioClassExtension,
         bool Opportunity_Fire();
 
         bool Iron_Curtain_Me(bool forced);
+        void Iron_Curtain_Drop_Attackers() const;
         int Get_Sight_Range() const;
         void Draw_Weapon_Range_Indicator(int range, const Coord* placement_center = nullptr) const;
 

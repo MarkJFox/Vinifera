@@ -55,6 +55,9 @@
 #include "weapontypeext.h"
 #include "wwcrc.h"
 
+#include <algorithm>
+#include <cstdio>
+
 
 /**
  *  Class constructor.
@@ -100,6 +103,9 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     IronCurtainFlashRate(8),
     IronCurtainFlashIntensityMultiplier(50),
     IronCurtainSound(VOC_NONE),
+    IronCurtainTintRed(100),
+    IronCurtainTintGreen(100),
+    IronCurtainTintBlue(100),
     ComesNearWaypointDistance(CELL_LEPTON_W * 5),
     IsAIDetectDisguise(true),
     IsAIOneHarvesterInSingleplayer(true),
@@ -936,6 +942,20 @@ bool RulesClassExtension::AudioVisual(CCINIClass &ini)
     IronCurtainFlashIntensityMultiplier = ini.Get_Int(AUDIOVISUAL, "IronCurtainFlashIntensityMultiplier", IronCurtainFlashIntensityMultiplier);
     IronCurtainPulseTable = ini.Get_IntList(AUDIOVISUAL, "IronCurtainPulseTable", IronCurtainPulseTable);
     IronCurtainSound = ini.Get_VocType(AUDIOVISUAL, "IronCurtainSound", IronCurtainSound);
+
+    char tint_buffer[32];
+    if (ini.Get_String(AUDIOVISUAL, "IronCurtainTint", "", tint_buffer, sizeof(tint_buffer)) > 0) {
+        int red = 0;
+        int green = 0;
+        int blue = 0;
+        if (std::sscanf(tint_buffer, "%d,%d,%d", &red, &green, &blue) == 3) {
+            IronCurtainTintRed = std::clamp(red, 0, 200);
+            IronCurtainTintGreen = std::clamp(green, 0, 200);
+            IronCurtainTintBlue = std::clamp(blue, 0, 200);
+        } else {
+            DEBUG_WARNING("Rules: IronCurtainTint=\"{}\" is not \"red,green,blue\", the value is ignored.\n", tint_buffer);
+        }
+    }
 
     float harvthrottle = ini.Get_Float(AUDIOVISUAL, "HarvesterUnderAttackThrottleTime");
     if (harvthrottle != 0.0) {

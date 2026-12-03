@@ -710,7 +710,33 @@ bool TechnoClassExtension::Iron_Curtain_Me(bool forced)
 
     IronCurtainTimer = RuleExtension->IronCurtainDuration;
     Static_Sound(RuleExtension->IronCurtainSound, This()->Center_Coord());
+    Iron_Curtain_Drop_Attackers();
     return true;
+}
+
+
+/**
+ *  Aftermath: Computer controlled enemies stop attacking this object once it
+ *  is under the Iron Curtain, as in Yuri's Revenge. They pick a new target
+ *  on their own; TechnoClass::Evaluate_Object skips protected enemies.
+ *  Human players keep their orders.
+ *
+ *  @author: Aftermath
+ */
+void TechnoClassExtension::Iron_Curtain_Drop_Attackers() const
+{
+    TechnoClass *protected_object = This();
+
+    for (int index = 0; index < Technos.Count(); ++index) {
+        TechnoClass *attacker = Technos[index];
+        if (attacker == nullptr || attacker == protected_object || attacker->TarCom != protected_object) {
+            continue;
+        }
+        if (attacker->House == nullptr || attacker->House->IsHuman || attacker->House->Is_Ally(protected_object)) {
+            continue;
+        }
+        attacker->Assign_Target(nullptr);
+    }
 }
 
 

@@ -265,6 +265,52 @@ Für Missionen: Bomber des Trigger-Hauses werfen Fallschirmbomben auf den Wegpun
 01000011=1,141,0,3,0,0,0,0,B          ; kommt von Osten
 ```
 
+### `Type=IronCurtain`
+
+Macht alle Objekte im Bereich um das Ziel für eine Zeit unverwundbar (Iron Curtain aus Red Alert 2). Nutzt denselben Effekt wie die Trigger-Aktion 136 „Apply Iron Curtain“: kein Schaden, pulsierendes Aufleuchten (`IronCurtainFlashRate=`, `IronCurtainPulseTable=` usw. in `[AudioVisual]`).
+
+- `SW.Range=` – Radius in Zellen, Standard 1.5 (= die 3×3 Zellen aus RA2). Gebäude zählen, wenn eine ihrer Zellen im Bereich liegt.
+- `IronCurtain.Duration=` – Dauer in Frames; 0/leer = `[General] IronCurtainDuration=` (Standard 675).
+- `SW.AffectsHouse=` – wessen Objekte: `all` (Standard, wie RA2 – auch Gegner im Bereich werden geschützt), `owner`, `allies` (mit eigenem Haus), `enemies`.
+- `IronCurtain.KillInfantry=` – `yes`: Infanterie im Bereich stirbt statt geschützt zu werden (wie in RA2). Standard `no`.
+- Nur Objekte am Boden; fliegende Flugzeuge sind nicht betroffen.
+- Ton: `[AudioVisual] IronCurtainSound=` einmal am Ziel. Optisch zusätzlich `SW.Animation=`.
+- Einfärbung: `[AudioVisual] IronCurtainTint=Rot,Grün,Blau` in Prozent (0–200, Standard `100,100,100` = keine Einfärbung), z.B. `IronCurtainTint=160,60,60` für Rot wie in RA2. Gilt für alle Iron-Curtain-Effekte (auch Trigger-Aktion 136), für SHP- und Voxel-Objekte, auch mit eigener `Palette=`; das Pulsieren läuft zusätzlich. Während eines Ionensturms werden beide Tönungen kombiniert. Nicht eingefärbt werden Gebäude mit `TerrainPalette=yes` und Gebäude-Animationen.
+- KI: legt den Iron Curtain auf die größte Gruppe eigener Einheiten/Gebäude (mindestens 2 Objekte im Bereich).
+- Zielwahl (wie YR, gilt für alle Iron-Curtain-Effekte): Gegner unter dem Iron Curtain werden nie selbstständig als Ziel gewählt (`TechnoClass::Evaluate_Object`), auch nicht von Einheiten menschlicher Spieler. Computer-Gegner, die ein Objekt bereits angreifen, brechen den Angriff ab, sobald es geschützt wird, und suchen sich ein neues Ziel. Ausdrückliche Angriffsbefehle eines Spielers funktionieren weiter.
+- Unabhängig vom bisherigen KI-Iron-Curtain (`IronCurtains=`, `IronCurtainPriorityTarget=`) – dessen Ladezeit wird nicht verbraucht.
+
+Test:
+```ini
+[SuperWeaponTypes]
+12=IronCurtainSpecial
+
+[IronCurtainSpecial]
+Name=Iron Curtain
+Type=IronCurtain
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=1.5
+IronCurtain.Duration=675
+SW.AffectsHouse=all
+IronCurtain.KillInfantry=no
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=IronCurtainSpecial
+```
+
+Prüfpunkte:
+1. Auf eigene Panzer → sie leuchten pulsierend und nehmen keinen Schaden, bis die Zeit abläuft. Mit `IronCurtainTint=` zusätzlich eingefärbt – auch Voxel-Fahrzeuge mit Turm.
+2. Großes Gebäude am Rand des Bereichs → ebenfalls geschützt.
+3. `SW.AffectsHouse=owner` → gegnerische Einheiten im Bereich bleiben verwundbar.
+4. `IronCurtain.KillInfantry=yes` → Infanterie im Bereich stirbt.
+5. KI-Einheiten greifen einen Panzer an, dann Iron Curtain darauf → sie lassen ab und suchen sich andere Ziele; eigene Einheiten auf Wache feuern nicht auf geschützte Gegner.
+6. Speichern/Laden während der Effekt läuft (Timer liegt bei der Einheit und wird mitgespeichert).
+
 ## Funktionsweise
 
 | Stelle | Adresse | Verhalten |
@@ -276,6 +322,8 @@ Für Missionen: Bomber des Trigger-Hauses werfen Fallschirmbomben auf den Wegpun
 | `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
 | Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
 | `BulletClass::AI` | Hook `0x00444707` (nach `ObjectClass::AI`) | Projektil am Fallschirm (`IsFalling`, z.B. Parabombe) → Rest der Bullet-Logik überspringen, damit es nur am Fallschirm sinkt statt nach eigener Ballistik zu fallen. Nach der Landung explodiert ein `Dropping=yes`-Projektil. |
+| `UnitClass::Unit_Blit_Voxel` | Hook `0x00651F5E` | mehrteilige Voxel-Fahrzeuge (Turm/Rohr) werden über ein Zwischenbild mit der rohen Zellhelligkeit gezeichnet; die Helligkeit läuft jetzt durch `TechnoClass::Apparent_Brightness` (Iron-Curtain-Abdunklung, Aufblinken). |
+| Iron-Curtain-Einfärbung | bestehende Palette-Hooks `0x00634F40`, `0x00635D4E`, `0x00636037`, `0x00652108` | Objekt mit laufendem Iron Curtain und `IronCurtainTint=` ≠ 100,100,100 → eingefärbte Farbumrechnung (`CustomPalette::Iron_Curtain_Converter`, je Farbschema bzw. eigener Palette einmal gebaut). |
 | `SuperWeaponTypeClass::From_Action` | Ersatz `0x0060D5F0` | gilt für **alle** Superwaffen: Liefert zuerst die Superwaffe, mit der der Spieler gerade zielt, wenn deren `Action=` passt. Das Original liefert immer die erste Superwaffe mit dieser `Action=`, sodass sich zwei Superwaffen mit gleichem Cursor gegenseitig auslösten. |
 
 Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Discharged` → `Place`), Aufladen, Strom und Freischaltung über Gebäude sind generisch und brauchen keine Änderung.

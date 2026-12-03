@@ -100,6 +100,15 @@ namespace CustomPalette
     ConvertClass *Cameo_Converter(const SuperWeaponTypeClass *type);
 
     /**
+     *  Fetches the converter for objects under the Iron Curtain: the color
+     *  scheme's palette, or the named custom palette with the scheme's remap
+     *  ramp when name is set and loads, tinted by red, green and blue (percent,
+     *  100 = unchanged). The ion storm tint is combined with it. Returns
+     *  nullptr for an invalid scheme.
+     */
+    ConvertClass *Iron_Curtain_Converter(const char *name, int scheme, int red, int green, int blue);
+
+    /**
      *  Releases all palettes and converters. Called whenever the theater is set up,
      *  since the palette files depend on it.
      */

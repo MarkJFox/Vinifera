@@ -57,7 +57,10 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     ParaBombCount(0),
     ParaBombWeapon(nullptr),
     ParaBombBombs(0),
-    ParaBombDelay(0)
+    ParaBombDelay(0),
+    AffectsHouse(ANIM_VISIBILITY_ALL),
+    IronCurtainDuration(0),
+    IronCurtainKillInfantry(false)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -204,6 +207,9 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(ParaBombCount);
     crc(ParaBombBombs);
     crc(ParaBombDelay);
+    crc(AffectsHouse);
+    crc(IronCurtainDuration);
+    crc(IronCurtainKillInfantry);
 }
 
 
@@ -292,6 +298,19 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
             DEBUG_WARNING("SuperWeaponType \"{}\": unknown SW.AnimationVisibility=\"{}\", the value is ignored.\n", ini_name, visibility_buffer);
         }
     }
+
+    char affects_buffer[16];
+    if (ini.Get_String(ini_name, "SW.AffectsHouse", AnimClassExtension::Visibility_Name(AffectsHouse), affects_buffer, sizeof(affects_buffer)) > 0) {
+        const AnimVisibilityType affects = AnimClassExtension::Visibility_From_Name(affects_buffer);
+        if (affects != ANIM_VISIBILITY_COUNT) {
+            AffectsHouse = affects;
+        } else {
+            DEBUG_WARNING("SuperWeaponType \"{}\": unknown SW.AffectsHouse=\"{}\", the value is ignored.\n", ini_name, affects_buffer);
+        }
+    }
+
+    IronCurtainDuration = ini.Get_Int(ini_name, "IronCurtain.Duration", IronCurtainDuration);
+    IronCurtainKillInfantry = ini.Get_Bool(ini_name, "IronCurtain.KillInfantry", IronCurtainKillInfantry);
 
     IsInitialized = true;
     
