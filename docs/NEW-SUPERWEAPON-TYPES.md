@@ -1,5 +1,7 @@
 # Neue Superwaffen-Typen (Framework)
 
+English version: `NEW-SUPERWEAPON-TYPES-EN.md`.
+
 Stand: 2026-11-30, Branch `feature/new-superweapon-types`. Framework und erster Typ `PsychicReveal` im Spiel getestet (Mensch und KI, Aufdecken ohne Höhenverdeckung, wachsender Kreis mit `Reveal.Delay=`, `SW.Animation=` mit Hausfarbe). Speichern/Laden getestet, auch während der Kreis wächst. **Mehrspieler noch nicht geprüft.**
 
 ## Zweck
@@ -310,6 +312,92 @@ Prüfpunkte:
 4. `IronCurtain.KillInfantry=yes` → Infanterie im Bereich stirbt.
 5. KI-Einheiten greifen einen Panzer an, dann Iron Curtain darauf → sie lassen ab und suchen sich andere Ziele; eigene Einheiten auf Wache feuern nicht auf geschützte Gegner.
 6. Speichern/Laden während der Effekt läuft (Timer liegt bei der Einheit und wird mitgespeichert).
+
+### `Type=LightningStorm`
+
+Wettersturm aus RA2: Nach `Lightning.Deferment=` Frames zieht über dem Ziel für `Lightning.Duration=` Frames ein Sturm auf. Alle `Lightning.HitDelay=` Frames schlägt ein Blitz genau ins Ziel, alle `Lightning.ScatterDelay=` Frames einer in eine zufällige Zelle im Umkreis `SW.Range=`. Jeder Einschlag beginnt mit einer Wolke; nach `Lightning.StrikeDelay=` Frames folgen Blitz, Explosion, Ton und Schaden.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `SW.Range=` | 10 | Radius der zufälligen Einschläge in Zellen (RA2 `LightningCellSpread=`). |
+| `Lightning.Deferment=` | 0 | Frames bis der Sturm beginnt (RA2: 250). |
+| `Lightning.Duration=` | 180 | Dauer des Sturms in Frames. |
+| `Lightning.HitDelay=` | 10 | Frames zwischen zwei Einschlägen genau im Ziel; 0 = keine. |
+| `Lightning.ScatterDelay=` | 5 | Frames zwischen zwei zufälligen Einschlägen; 0 = keine. |
+| `Lightning.Separation=` | 3 | Mindestabstand in Zellen eines zufälligen Einschlags zu den Wolken, die gerade stehen. |
+| `Lightning.Damage=` | 250 | Schaden je Einschlag. |
+| `Lightning.Warhead=` | `[CombatDamage] IonCannonWarhead=` | Sprengkopf je Einschlag (Flächenschaden über `CellSpread=` des Sprengkopfs). |
+| `Lightning.StrikeDelay=` | 20 | Frames von der Wolke bis zum Blitz. |
+| `Lightning.CloudHeight=` | 0 | Höhe der Wolken-Animation in Leptons über dem Boden. |
+| `Lightning.Clouds=` | – | Wolken-Animationen (Liste, eine zufällig). |
+| `Lightning.Bolts=` | – | Blitz-Animationen (Liste, eine zufällig). |
+| `Lightning.Explosions=` | – | Explosions-Animationen (Liste); leer = Explosion des Sprengkopfs (`AnimList=`). |
+| `Lightning.Sounds=` | – | Töne je Einschlag (Liste, einer zufällig). |
+| `Lightning.DrawBolt=` | no | `yes`: Blitz als gezackte Laserlinie zeichnen wie beim TS-Ion-Storm (keine Grafikdatei nötig). Zusätzlich oder statt `Lightning.Bolts=`. |
+| `Lightning.BoltColor1=` | 240,240,255 | Innenfarbe des gezeichneten Blitzes (R,G,B). |
+| `Lightning.BoltColor2=` | 230,230,240 | Außenfarbe. |
+| `Lightning.BoltColor3=` | 0,0,0 | Farbe des äußeren Schimmers (0,0,0 = keiner). |
+| `Lightning.BoltDuration=` | 10 | Frames, die der gezeichnete Blitz sichtbar bleibt (flackert). |
+| `Lightning.BoltHeight=` | 20800 | Höhe in Leptons über dem Boden, bis zu der der Blitz reicht (TS: 200 Höhenstufen). |
+| `Lightning.Darkness=` | 0 | Abdunklung des Sturmgebiets als Lichtwert (wie `LightIntensity=`, z.B. `0.4`); 0 = aus. Über eine negative Lichtquelle der TS-Beleuchtung. |
+| `Lightning.DarknessFadeIn=` | 60 | Frames, in denen es ab dem Abfeuern dunkel wird (läuft während `Lightning.Deferment=`). |
+| `Lightning.DarknessFadeOut=` | 60 | Frames, in denen es nach dem Sturm wieder hell wird. |
+| `Lightning.DarknessRange=` | 0 | Radius der Abdunklung in Zellen; 0 = `SW.Range=` + 2. |
+| `Lightning.DarknessTint=` | 0,0,0 | Farbverschiebung im abgedunkelten Gebiet (R,G,B wie `LightRedTint=` usw., negativ nimmt Farbe weg), z.B. `-0.1,-0.1,0.05` für einen bläulichen Sturm. 0,0,0 = nur dunkler. Blendet mit der Abdunklung ein und aus. |
+| `Lightning.CloudDelay=` | 0 | Zusätzliche Wolken ohne Einschlag: alle so viele Frames vom Abfeuern bis zum Sturmende; 0 = keine. |
+| `Lightning.CloudCount=` | 1 | So viele zusätzliche Wolken je Mal an zufälligen Zellen in `SW.Range=` (max. 32). |
+
+- Animationen bekommen das feuernde Haus als Besitzer (`AltPalette=yes` → Hausfarbe).
+- Pro Superwaffe läuft höchstens ein Sturm gleichzeitig; das Ziel muss im sichtbaren Kartenbereich liegen.
+- Zufall über den synchronen Spiel-Zufallsgenerator → im Mehrspieler auf allen Clients gleich.
+- KI: zielt auf das gegnerische Gebäude mit den meisten gegnerischen Objekten im Umkreis von 4 Zellen.
+- Der Sturm läuft weiter, wenn das Wetterkontrollgerät zerstört wird.
+
+Test:
+```ini
+[SuperWeaponTypes]
+13=LightningStormSpecial
+
+[LightningStormSpecial]
+Name=Lightning Storm
+Type=LightningStorm
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=6
+Lightning.Deferment=0
+Lightning.Duration=180
+Lightning.HitDelay=10
+Lightning.ScatterDelay=5
+Lightning.Damage=150
+Lightning.StrikeDelay=15
+Lightning.CloudHeight=0
+Lightning.DrawBolt=yes         ; Blitze wie beim Ion Storm
+Lightning.Darkness=0.4
+Lightning.DarknessFadeIn=60
+Lightning.DarknessFadeOut=60
+Lightning.CloudDelay=10
+Lightning.CloudCount=2
+;Lightning.Bolts=              ; oder/zusätzlich eigene Blitz-Grafiken
+;Lightning.Clouds=
+;Lightning.Explosions=
+;Lightning.Sounds=
+IsPowered=true
+RechargeTime=1
+SidebarImage=IonIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=LightningStormSpecial
+```
+
+Prüfpunkte:
+1. Auf eine gegnerische Basis → 12 Sekunden lang Einschläge im Ziel und verteilt im Umkreis, Schaden an Einheiten und Gebäuden.
+2. `Lightning.Deferment=100` → der Sturm beginnt erst nach etwa 7 Sekunden.
+3. Wolke/Blitz-Grafiken eintragen, `Lightning.CloudHeight=` und `Lightning.StrikeDelay=` anpassen, bis die Wolke über dem Einschlag steht und der Blitz nach ihr kommt.
+4. Speichern/Laden mitten im Sturm → der Sturm läuft weiter.
+5. `Lightning.DrawBolt=yes` ohne `Lightning.Bolts=` → gezackte, flackernde Blitze wie beim Ion Storm; `Lightning.BoltColor1/2=` ändern → andere Farbe.
+6. `Lightning.Darkness=0.4` → das Gebiet wird beim Abfeuern langsam dunkel und nach dem Sturm langsam wieder hell, ohne vorher aufzuleuchten; Speichern/Laden mitten im Sturm → die Abdunklung ist danach wieder da.
+7. `Lightning.CloudDelay=10`, `Lightning.CloudCount=2` → deutlich mehr Wolken über dem Gebiet, schon während der Abdunklung.
 
 ## Funktionsweise
 

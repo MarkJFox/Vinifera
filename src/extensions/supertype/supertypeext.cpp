@@ -22,10 +22,14 @@
 #include "swtype_paradrop.h"
 #include "technotype.h"
 #include "weapontype.h"
+#include "warheadtype.h"
 #include "findmake.h"
 #include "swizzle.h"
 #include "vinifera_saveload.h"
 #include "vinifera_util.h"
+
+#include <cmath>
+#include <cstdio>
 
 
 /**
@@ -60,7 +64,35 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     ParaBombDelay(0),
     AffectsHouse(ANIM_VISIBILITY_ALL),
     IronCurtainDuration(0),
-    IronCurtainKillInfantry(false)
+    IronCurtainKillInfantry(false),
+    LightningDeferment(0),
+    LightningDuration(180),
+    LightningHitDelay(10),
+    LightningScatterDelay(5),
+    LightningSeparation(3),
+    LightningDamage(250),
+    LightningWarhead(nullptr),
+    LightningStrikeDelay(20),
+    LightningCloudHeight(0),
+    LightningClouds(),
+    LightningBolts(),
+    LightningExplosions(),
+    LightningSounds(),
+    LightningDrawBolt(false),
+    LightningBoltColor1(240, 240, 255),
+    LightningBoltColor2(230, 230, 240),
+    LightningBoltColor3(0, 0, 0),
+    LightningBoltDuration(10),
+    LightningBoltHeight(20800),
+    LightningDarkness(0),
+    LightningDarknessFadeIn(60),
+    LightningDarknessFadeOut(60),
+    LightningDarknessRange(0.0),
+    LightningDarknessRed(0),
+    LightningDarknessGreen(0),
+    LightningDarknessBlue(0),
+    LightningCloudDelay(0),
+    LightningCloudCount(1)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -76,7 +108,14 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const NoInitClass &
     SidebarImage(noinit),
     SidebarPaletteName(noinit),
     ParaDropTypes(noinit),
-    ParaDropNum(noinit)
+    ParaDropNum(noinit),
+    LightningClouds(noinit),
+    LightningBolts(noinit),
+    LightningExplosions(noinit),
+    LightningSounds(noinit),
+    LightningBoltColor1(noinit),
+    LightningBoltColor2(noinit),
+    LightningBoltColor3(noinit)
 {
 }
 
@@ -121,6 +160,10 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
 {
     ParaDropTypes.Clear();
     ParaDropNum.Clear();
+    LightningClouds.Clear();
+    LightningBolts.Clear();
+    LightningExplosions.Clear();
+    LightningSounds.Clear();
 
     HRESULT hr = AbstractTypeClassExtension::Load(pStm);
     if (FAILED(hr)) {
@@ -134,11 +177,19 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
 
     ParaDropTypes.Load_Self(pStm);
     ParaDropNum.Load_Self(pStm);
+    LightningClouds.Load_Self(pStm);
+    LightningBolts.Load_Self(pStm);
+    LightningExplosions.Load_Self(pStm);
+    LightningSounds.Load_Self(pStm);
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaDropAircraft, "ParaDropAircraft");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ParaDropTypes, "ParaDropTypes");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaBombAircraft, "ParaBombAircraft");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaBombWeapon, "ParaBombWeapon");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(LightningWarhead, "LightningWarhead");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(LightningClouds, "LightningClouds");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(LightningBolts, "LightningBolts");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(LightningExplosions, "LightningExplosions");
 
     /**
      *  Fetch the cameo image surface if it exists.
@@ -171,6 +222,10 @@ HRESULT SuperWeaponTypeClassExtension::Save(IStream *pStm, BOOL fClearDirty)
 
     ParaDropTypes.Save_Self(pStm);
     ParaDropNum.Save_Self(pStm);
+    LightningClouds.Save_Self(pStm);
+    LightningBolts.Save_Self(pStm);
+    LightningExplosions.Save_Self(pStm);
+    LightningSounds.Save_Self(pStm);
 
     return hr;
 }
@@ -210,6 +265,26 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(AffectsHouse);
     crc(IronCurtainDuration);
     crc(IronCurtainKillInfantry);
+    crc(LightningDeferment);
+    crc(LightningDuration);
+    crc(LightningHitDelay);
+    crc(LightningScatterDelay);
+    crc(LightningSeparation);
+    crc(LightningDamage);
+    crc(LightningStrikeDelay);
+    crc(LightningCloudHeight);
+    crc(LightningClouds.Count());
+    crc(LightningBolts.Count());
+    crc(LightningExplosions.Count());
+    crc(LightningSounds.Count());
+    crc(LightningDrawBolt);
+    crc(LightningBoltDuration);
+    crc(LightningBoltHeight);
+    crc(LightningDarkness);
+    crc(LightningDarknessFadeIn);
+    crc(LightningDarknessFadeOut);
+    crc(LightningCloudDelay);
+    crc(LightningCloudCount);
 }
 
 
@@ -311,6 +386,47 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
 
     IronCurtainDuration = ini.Get_Int(ini_name, "IronCurtain.Duration", IronCurtainDuration);
     IronCurtainKillInfantry = ini.Get_Bool(ini_name, "IronCurtain.KillInfantry", IronCurtainKillInfantry);
+
+    LightningDeferment = ini.Get_Int(ini_name, "Lightning.Deferment", LightningDeferment);
+    LightningDuration = ini.Get_Int(ini_name, "Lightning.Duration", LightningDuration);
+    LightningHitDelay = ini.Get_Int(ini_name, "Lightning.HitDelay", LightningHitDelay);
+    LightningScatterDelay = ini.Get_Int(ini_name, "Lightning.ScatterDelay", LightningScatterDelay);
+    LightningSeparation = ini.Get_Int(ini_name, "Lightning.Separation", LightningSeparation);
+    LightningDamage = ini.Get_Int(ini_name, "Lightning.Damage", LightningDamage);
+    LightningWarhead = TGet_Class(ini, ini_name, "Lightning.Warhead", const_cast<WarheadTypeClass *>(LightningWarhead));
+    LightningStrikeDelay = ini.Get_Int(ini_name, "Lightning.StrikeDelay", LightningStrikeDelay);
+    LightningCloudHeight = ini.Get_Int(ini_name, "Lightning.CloudHeight", LightningCloudHeight);
+    LightningClouds = TGet_TypeList(ini, ini_name, "Lightning.Clouds", LightningClouds);
+    LightningBolts = TGet_TypeList(ini, ini_name, "Lightning.Bolts", LightningBolts);
+    LightningExplosions = TGet_TypeList(ini, ini_name, "Lightning.Explosions", LightningExplosions);
+    LightningSounds = Get_VocTypes(ini, ini_name, "Lightning.Sounds", LightningSounds);
+    LightningDrawBolt = ini.Get_Bool(ini_name, "Lightning.DrawBolt", LightningDrawBolt);
+    LightningBoltColor1 = ini.Get_RGBColor(ini_name, "Lightning.BoltColor1", LightningBoltColor1);
+    LightningBoltColor2 = ini.Get_RGBColor(ini_name, "Lightning.BoltColor2", LightningBoltColor2);
+    LightningBoltColor3 = ini.Get_RGBColor(ini_name, "Lightning.BoltColor3", LightningBoltColor3);
+    LightningBoltDuration = ini.Get_Int(ini_name, "Lightning.BoltDuration", LightningBoltDuration);
+    LightningBoltHeight = ini.Get_Int(ini_name, "Lightning.BoltHeight", LightningBoltHeight);
+    LightningDarkness = int(ini.Get_Float(ini_name, "Lightning.Darkness", LightningDarkness / 1000.0) * 1000.0 + 0.5);
+    LightningDarknessFadeIn = ini.Get_Int(ini_name, "Lightning.DarknessFadeIn", LightningDarknessFadeIn);
+    LightningDarknessFadeOut = ini.Get_Int(ini_name, "Lightning.DarknessFadeOut", LightningDarknessFadeOut);
+    LightningDarknessRange = ini.Get_Float(ini_name, "Lightning.DarknessRange", LightningDarknessRange);
+
+    char tint_buffer[64];
+    if (ini.Get_String(ini_name, "Lightning.DarknessTint", "", tint_buffer, sizeof(tint_buffer)) > 0) {
+        double red = 0.0;
+        double green = 0.0;
+        double blue = 0.0;
+        if (std::sscanf(tint_buffer, "%lf,%lf,%lf", &red, &green, &blue) == 3) {
+            LightningDarknessRed = int(std::lround(red * 1000.0));
+            LightningDarknessGreen = int(std::lround(green * 1000.0));
+            LightningDarknessBlue = int(std::lround(blue * 1000.0));
+        } else {
+            DEBUG_WARNING("SuperWeaponType \"{}\": Lightning.DarknessTint=\"{}\" is not \"red,green,blue\", the value is ignored.\n", ini_name, tint_buffer);
+        }
+    }
+
+    LightningCloudDelay = ini.Get_Int(ini_name, "Lightning.CloudDelay", LightningCloudDelay);
+    LightningCloudCount = ini.Get_Int(ini_name, "Lightning.CloudCount", LightningCloudCount);
 
     IsInitialized = true;
     

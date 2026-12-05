@@ -13,6 +13,8 @@
 
 #include "extension.h"
 #include "super.h"
+#include "lightsource.h"
+#include "tibsun_globals.h"
 #include "wwcrc.h"
 
 
@@ -29,7 +31,18 @@ SuperClassExtension::SuperClassExtension(const SuperClass *this_ptr) :
     EffectCell(0, 0),
     EffectStep(0),
     EffectSteps(0),
-    EffectNextFrame(0)
+    EffectNextFrame(0),
+    LightningStart(0),
+    LightningEnd(0),
+    LightningNextHit(0),
+    LightningNextScatter(0),
+    LightningPendingCount(0),
+    LightningPendingCell(),
+    LightningPendingFrame(),
+    LightningActivated(0),
+    LightningLight(nullptr),
+    LightningLightIntensity(0),
+    LightningNextCloud(0)
 {
     SuperExtensions.Add(this);
 }
@@ -53,6 +66,16 @@ SuperClassExtension::SuperClassExtension(const NoInitClass &noinit) :
  */
 SuperClassExtension::~SuperClassExtension()
 {
+    /**
+     *  Remove the darkening of a storm, unless the game already deleted
+     *  its light sources (scenario clear).
+     */
+    if (LightningLight != nullptr && LightSources.Is_Present(LightningLight)) {
+        LightningLight->Disable();
+        delete LightningLight;
+    }
+    LightningLight = nullptr;
+
     SuperExtensions.Delete(this);
 }
 
@@ -87,7 +110,13 @@ HRESULT SuperClassExtension::Load(IStream *pStm)
     }
 
     new (this) SuperClassExtension(NoInitClass());
-    
+
+    /**
+     *  The light source of a storm is not saved; Update() rebuilds it.
+     */
+    LightningLight = nullptr;
+    LightningLightIntensity = 0;
+
     return hr;
 }
 
@@ -132,4 +161,7 @@ void SuperClassExtension::Object_CRC(CRCEngine &crc) const
     crc(EffectStep);
     crc(EffectSteps);
     crc(EffectNextFrame);
+    crc(LightningStart);
+    crc(LightningEnd);
+    crc(LightningPendingCount);
 }

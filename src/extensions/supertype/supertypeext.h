@@ -14,6 +14,7 @@
 #include "newsupertype.h"
 #include "supertype.h"
 #include "typelist.h"
+#include "rgb.h"
 
 
 class BSurface;
@@ -21,6 +22,7 @@ class AnimTypeClass;
 class AircraftTypeClass;
 class TechnoTypeClass;
 class WeaponTypeClass;
+class WarheadTypeClass;
 
 
 class DECLSPEC_UUID(UUID_SUPERWEAPONTYPE_EXTENSION)
@@ -171,4 +173,73 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          */
         int IronCurtainDuration;
         bool IronCurtainKillInfantry;
+
+        /**
+         *  Aftermath: Type=LightningStorm (Red Alert 2 weather storm). Frames
+         *  until the storm starts and how long it lasts, frames between two
+         *  strikes at the target cell and two random strikes in SW.Range=,
+         *  minimum cells between random strikes, damage and warhead of a
+         *  strike, the animations (cloud first, after Lightning.StrikeDelay=
+         *  frames the bolt and explosion with the damage), the cloud height in
+         *  leptons and the strike sounds ("Lightning.*", as in Ares).
+         */
+        int LightningDeferment;
+        int LightningDuration;
+        int LightningHitDelay;
+        int LightningScatterDelay;
+        int LightningSeparation;
+        int LightningDamage;
+        const WarheadTypeClass *LightningWarhead;
+        int LightningStrikeDelay;
+        int LightningCloudHeight;
+        TypeList<AnimTypeClass *> LightningClouds;
+        TypeList<AnimTypeClass *> LightningBolts;
+        TypeList<AnimTypeClass *> LightningExplosions;
+        TypeList<VocType> LightningSounds;
+
+        /**
+         *  Aftermath: Type=LightningStorm - draw each bolt as a jagged laser
+         *  line like the bolts of the Tiberian Sun ion storm, in addition to
+         *  or instead of Lightning.Bolts= ("Lightning.DrawBolt="). Inner,
+         *  outer and outer spread color, how long each segment stays (frames)
+         *  and the height the bolt starts at (leptons above the ground).
+         */
+        bool LightningDrawBolt;
+        RGBClass LightningBoltColor1;
+        RGBClass LightningBoltColor2;
+        RGBClass LightningBoltColor3;
+        int LightningBoltDuration;
+        int LightningBoltHeight;
+
+        /**
+         *  Aftermath: Type=LightningStorm - darkens the storm area while the
+         *  storm lasts: how much (light level, 1.0 = 1000 here), fading in
+         *  from the moment it is fired and out after the storm (frames), and
+         *  the radius in cells (0 = SW.Range= + 2) ("Lightning.Darkness=",
+         *  "Lightning.DarknessFadeIn=", "Lightning.DarknessFadeOut=",
+         *  "Lightning.DarknessRange=").
+         */
+        int LightningDarkness;
+        int LightningDarknessFadeIn;
+        int LightningDarknessFadeOut;
+        double LightningDarknessRange;
+
+        /**
+         *  Aftermath: Type=LightningStorm - color shift of the darkened area,
+         *  added to the light like LightRedTint= etc. of a light source
+         *  (1.0 = 1000 here; negative values take color away). 0,0,0 only
+         *  darkens ("Lightning.DarknessTint=").
+         */
+        int LightningDarknessRed;
+        int LightningDarknessGreen;
+        int LightningDarknessBlue;
+
+        /**
+         *  Aftermath: Type=LightningStorm - extra clouds without a strike:
+         *  every Lightning.CloudDelay= frames (0 = none) from firing until the
+         *  storm ends, Lightning.CloudCount= clouds at random cells in
+         *  SW.Range= ("Lightning.CloudDelay=", "Lightning.CloudCount=").
+         */
+        int LightningCloudDelay;
+        int LightningCloudCount;
 };

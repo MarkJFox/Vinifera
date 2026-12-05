@@ -15,6 +15,7 @@
 
 
 class HouseClass;
+class LightSourceClass;
 
 
 class DECLSPEC_UUID(UUID_SUPERWEAPON_EXTENSION)
@@ -68,4 +69,36 @@ SuperClassExtension final : public AbstractClassExtension
         int EffectStep;
         int EffectSteps;
         long EffectNextFrame;
+
+        /**
+         *  Aftermath: State of a Type=LightningStorm storm: start and end
+         *  frame, the frames of the next strike at the target cell and the
+         *  next random strike, and the strikes whose cloud is already up
+         *  (cell and frame of the bolt).
+         */
+        static constexpr int LIGHTNING_PENDING_MAX = 32;
+
+        long LightningStart;
+        long LightningEnd;
+        long LightningNextHit;
+        long LightningNextScatter;
+        int LightningPendingCount;
+        Cell LightningPendingCell[LIGHTNING_PENDING_MAX];
+        long LightningPendingFrame[LIGHTNING_PENDING_MAX];
+
+        /**
+         *  Aftermath: Darkening of a Type=LightningStorm storm: the frame it
+         *  was fired, and the negative light source with its current
+         *  intensity. Light sources are not part of save games, so the light
+         *  is runtime only and rebuilt after loading.
+         */
+        long LightningActivated;
+        LightSourceClass *LightningLight;
+        int LightningLightIntensity;
+
+        /**
+         *  Aftermath: Frame of the next extra cloud of a Type=LightningStorm
+         *  storm (Lightning.CloudDelay=).
+         */
+        long LightningNextCloud;
 };

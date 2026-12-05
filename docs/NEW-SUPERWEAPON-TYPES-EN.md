@@ -1,0 +1,439 @@
+# New Super Weapon Types (Framework)
+
+English version of `NEW-SUPERWEAPON-TYPES.md`.
+
+Status: 2026-11-30, branch `feature/new-superweapon-types`. The framework and the first type, `PsychicReveal`, were tested in game (human and AI, reveal without height occlusion, growing circle with `Reveal.Delay=`, `SW.Animation=` in house color). Save/load was tested, also while the circle is still growing. **Multiplayer has not been checked yet.**
+
+## Purpose
+
+Tiberian Sun knows exactly seven values for `Type=` (`MultiMissile`, `EMPulse`, `Firestorm`, `IonCannon`, `HunterSeeker`, `ChemMissile`, `DropPod`). They are hard coded in the `switch` of `SuperClass::Place` and in the AI. The framework allows additional types without touching these seven. It is the basis for the RA2/YR super weapons (Iron Curtain, Lightning Storm, Paradrop, Chronosphere, …).
+
+**The seven original types stay unchanged.** In particular, `DropPod` is not replaced (unlike in DTA, where `Patch_Jump(0x0060C880, …)` overwrites the drop pod logic with a paradrop). Paradrop is a type of its own here.
+
+## Usage (INI)
+
+```ini
+[SuperWeaponTypes]
+8=SomeNewSpecial
+
+[SomeNewSpecial]
+Type=<name of a new type>      ; e.g. Type=PsychicReveal
+Action=...                     ; as before; without Action the super weapon fires straight from the sidebar
+ActionOutOfRange=...           ; cursor when the target is invalid (default: EMPulseRange)
+; all other keys (RechargeTime, IsPowered, SidebarImage, ShowTimer, Description, ...) as usual
+```
+
+- `SW.Range=` – range of the effect in cells (floating point, as in Ares). New types only; without a value the type's default applies.
+- `SW.Animation=` – animation (entry from `[Animations]`) played on the target cell when the super weapon fires (as in Ares). It stands on the ground or bridge of the cell; whether it plays once or loops is up to the animation itself (`LoopCount=` etc.). Enemies only see it on revealed terrain. With `AltPalette=yes` it appears in the owner's house color. Applies to all new types and only plays when the super weapon actually fires.
+- `SW.AnimationHeight=` – height of the animation above the ground in leptons (default 0; 104 is roughly one height level).
+- `SW.AnimationVisibility=` – who sees and hears the animation (as in Ares): `all` (default), `owner` (only the player firing the super weapon), `allies` (that player and their allies), `enemies` (only the enemies). Observers always see it. The animation still exists on every computer; only drawing and sounds (`Report=`, `StopSound=`, `ExpireSound=`) are suppressed, so there is no desync. Follow-up animations (`Next=`, `StartAnims=` etc.) do not inherit the restriction.
+- Unknown `Type=` names are ignored as in the original game; the debug log shows a warning.
+- Buildings grant the super weapon as before through `SuperWeapon=` / `SuperWeapon2=`.
+
+## Available Types
+
+### `Type=PsychicReveal`
+
+Reveals the map around the target cell for the owner (like Psychic Reveal in Yuri's Revenge). With `AllyReveal=yes` in the rules, allies see the revealed area as well (behavior of `MapClass::Sight_From`).
+
+- `SW.Range=` – radius in cells, default 3, rounded, limited to 1–10 (TS cannot reveal more than 10 cells at once).
+- Target: any cell in the visible part of the map. Outside of it the cursor shows `ActionOutOfRange`.
+- The whole circle is revealed regardless of terrain. Even with `RevealByHeight=yes`, higher cells are not left hidden (as with the trigger action "Reveal around waypoint" with P4 ≠ 0).
+- `Reveal.Delay=` – lets the circle grow from the inside out: it starts with radius 1 and grows by one cell every `Reveal.Delay` frames until `SW.Range` is reached. Default 0 = everything at once. Time until the full circle: (radius − 1) × `Reveal.Delay` frames (game frames; the real time depends on the game speed).
+- Firing again while a circle is still growing reveals the old one completely at once and starts the new one.
+- The circle keeps growing even if the super weapon's building is destroyed in the meantime.
+- AI: reveals the base center of its current enemy as soon as the super weapon is ready.
+
+### Testing
+
+```ini
+[SuperWeaponTypes]
+8=RevealSpecial                ; next free number
+
+[RevealSpecial]
+Name=Psychic Reveal
+Type=PsychicReveal
+Action=IonCannon               ; existing target cursor
+ActionOutOfRange=NoMove
+SW.Range=5
+Reveal.Delay=5                 ; one cell larger every 5 frames, 0 = instantly
+SW.Animation=IONBLAST          ; any existing animation
+SW.AnimationVisibility=owner   ; only the firing player sees the animation
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon          ; existing cameo for testing
+ShowTimer=yes
+
+[GARADR]                       ; attach to the GDI radar for testing
+SuperWeapon=RevealSpecial
+```
+
+Checks:
+1. Build a radar → the button appears in the sidebar and charges for one minute.
+2. Click it → target cursor. Click on black terrain → the circle visibly grows ring by ring to radius 5, the charge restarts.
+3. **Same cursor as the Ion Cannon:** with the Ion Cannon ready at the same time, Reveal must still fire (fix of `From_Action`, see below) and vice versa.
+4. The animation from `SW.Animation=` appears on the target cell, also on hills and bridges at the right height. With `SW.AnimationVisibility=owner` only the firing player sees and hears it (check in multiplayer or by observing the AI).
+5. AI with a radar: the debug log (developer mode) shows `PsychicReveal: house=...`.
+6. Save and load with the super weapon charged and while the circle is still growing (with a large `Reveal.Delay`, e.g. 60).
+7. In multiplayer: fire on both sides without a desync.
+
+### `Type=SpyPlane`
+
+Aircraft take off at the map edge, fly to the target, reveal it and leave the map on the other side (like the Spy Plane in Red Alert 2). They can be shot down on the way; then nothing is revealed.
+
+- `SpyPlane.Type=` – aircraft type from `[AircraftTypes]` (required; without it nothing flies, with a warning in the debug log).
+- `SpyPlane.Count=` – number of aircraft, default 1. Several fly side by side; each one reveals when it reaches the target.
+- `SW.Range=` – radius at the target, default 5, limited to 1–10. Along the route the aircraft reveals with its own `Sight=`.
+- Target and AI as with `PsychicReveal` (AI: the enemy's base center).
+- They enter from the map edge on the line target → own base, i.e. "from home" (without a base, or with a target inside the own base: from the house's starting edge), and leave on the extension of that line beyond the target.
+- The aircraft keep their course even if the player selects them and gives orders. Best set `Selectable=no` on the aircraft.
+- Super weapon aircraft always fly with the normal TS flight control, not with the Aftermath FixedWing control (which would make them crash without an airfield).
+
+Test:
+```ini
+[SuperWeaponTypes]
+9=SpyPlaneSpecial
+
+[SpyPlaneSpecial]
+Name=Spy Plane
+Type=SpyPlane
+Action=IonCannon
+ActionOutOfRange=NoMove
+SpyPlane.Type=ORCA             ; an existing aircraft for testing
+SpyPlane.Count=1
+SW.Range=5
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]                       ; attach to the GDI helipad for testing
+SuperWeapon=SpyPlaneSpecial
+```
+
+Checks:
+1. Fire → the aircraft appears at the map edge near the own base and flies to the target.
+2. Over the target the circle is revealed, the aircraft flies on and disappears at the opposite map edge.
+3. Select the aircraft and send it away → it returns to its course.
+4. Shoot it down on the way (put flak in its path) → no game crash, nothing is revealed.
+5. Save/load during the flight → it keeps flying and reveals.
+6. AI: the debug log shows `SuperWeaponAircraft: ...` and `SpyPlane: ...`.
+
+### `Type=ParaDrop`
+
+An aircraft flies from the map edge to the target and drops units by parachute there (like Paradrop in Red Alert 2). The flight is the same as for the Spy Plane: in "from home", out on the other side. If the aircraft is shot down before, the units are lost.
+
+On the super weapon (applies to everyone who fires it):
+- `ParaDrop.Aircraft=` – transport aircraft.
+- `ParaDrop.Types=` – comma separated list of units (infantry and vehicles).
+- `ParaDrop.Num=` – number per entry in `ParaDrop.Types` (missing values = 1).
+
+On the side (`[GDI]`, `[Nod]`, … – the default when the super weapon sets nothing; this way each side gets its own troops with the same super weapon):
+```ini
+[GDI]
+ParaDrop.Aircraft=ORCATRAN
+ParaDrop.Types=E1,E2
+ParaDrop.Num=6,2
+```
+
+- Dropping starts at the target: one parachute every `ParaDrop.Delay` frames, alternating half a cell left and right of the flight path (as in Red Alert 2). `ParaDrop.Delay=` is set on the **aircraft type** (e.g. `[ORCATRAN] ParaDrop.Delay=8`), default 5 as in RA2; it applies to the super weapon and the trigger action. If the drop cell is not free, the drop is retried further along the flight; the troops then spread out along the flight path. Whatever has not jumped by the map edge disappears with the aircraft.
+- Parachute: `Parachute=` from `[General]` (house color with `AltPalette=yes`).
+- AI: drops over the base center of its enemy.
+
+Test:
+```ini
+[SuperWeaponTypes]
+10=ParaDropSpecial
+
+[ParaDropSpecial]
+Name=Paradrop
+Type=ParaDrop
+Action=IonCannon
+ActionOutOfRange=NoMove
+ParaDrop.Aircraft=ORCATRAN
+ParaDrop.Types=E1,E2
+ParaDrop.Num=5,2
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=ParaDropSpecial
+```
+
+Checks:
+1. Fire → aircraft from the edge; over the target 7 soldiers jump one after another and land.
+2. Target with buildings/water → the soldiers jump over free cells further along the flight.
+3. Shoot the aircraft down before the target → no troops, no game crash.
+4. Without `ParaDrop.*` on the super weapon → the values of the player's side.
+5. Save/load during the flight and during the drop.
+
+### Trigger action "Paradrop Team at Waypoint" (140)
+
+For missions: drops a team at the waypoint, with the same sequence as the super weapon.
+
+- PARAM1 (NeedCode Team = 1): the TeamType. Its TaskForce determines what is dropped (any of the house's units). The first **aircraft type** in the TaskForce is the transport; its quantity is the number of aircraft (the troops are split among them). Without an aircraft in the TaskForce: `ParaDrop.Aircraft=` of the team house's side.
+- PARAM2: direction the aircraft come from (relative to the screen): 0 = automatic, from the direction of the team house's base, 1 = North, 2 = North-East, 3 = East, 4 = South-East, 5 = South, 6 = South-West, 7 = West, 8 = North-West. They leave on the opposite side.
+- PARAM6: waypoint of the drop.
+- The dropped units **form the team and run its script** (e.g. attack, move to waypoint). The TeamType's `VeteranLevel` is applied.
+- The house is the TeamType's house.
+
+Map entry (format see `docs/Mapping.md`):
+```ini
+[Actions]
+; trigger ID = count, 140, 1, TeamType, direction, 0, 0, 0, waypoint
+01000010=1,140,1,01000005-G,7,0,0,0,A          ; comes from the west
+```
+
+Checks:
+1. Team with TaskForce `ORCATRAN` ×1 + `E1` ×6, script "Attack Waypoint" → drop at the waypoint, then the soldiers attack.
+2. TaskForce without an aircraft → the side's aircraft.
+3. Two transports in the TaskForce → two aircraft, troops split.
+
+### `Type=ParaBomb`
+
+Bombers fly from the map edge over the target and drop a line of bombs on parachutes (Parabombs from Red Alert). The flight is the same as for the Spy Plane. The line of bombs is **centered on the target**: dropping starts before the target and continues past it.
+
+All `ParaBomb.*` values can also be set on the **side** (`[GDI]`, `[Nod]`, …). The super weapon uses its own values and, for missing ones, those of the player's side; the trigger action does it the other way round (side first).
+```ini
+[Nod]
+ParaBomb.Aircraft=ORCAB
+ParaBomb.Weapon=ParaBombWeapon
+ParaBomb.Count=2
+```
+
+- `ParaBomb.Aircraft=` – bomber (required, here or on the side).
+- `ParaBomb.Count=` – number of bombers, default 1. Several aircraft (applies to all types and the trigger actions) start offset side by side and one after another, all fly over **the same target point** and continue on their own line. Adjustable on the **aircraft type**: `Formation.Spacing=` (cells across the flight direction, default 8) and `Formation.Delay=` (frames between two take-offs, default 30). Waiting aircraft stay in limbo until they start (saved with the game).
+- `ParaBomb.Weapon=` – WeaponType of the bomb (required, here or on the side): `Damage`, `Warhead`, `Projectile` and `Bright` are used. The **Projectile must have `Dropping=yes`**, otherwise the bomb would never explode – in that case the super weapon does not fire, with a warning in the debug log.
+- `ParaBomb.Bombs=` – bombs per bomber, default 6.
+- `ParaBomb.Delay=` – frames between two bombs; 0/empty = `ParaDrop.Delay=` of the aircraft type (default 5).
+- Parachute: `BombParachute=` from `[General]` (`PARABOMB` in Aftermath). Palette as for any animation in art.ini: without a value `ANIM.PAL`; `Palette=` for a palette of its own; `AltPalette=yes` colors it in the dropping house's color (with `Palette=unittem.pal` as for `[PARACH]`).
+- If the bomber is shot down, its remaining bombs are lost. Whatever has not been dropped by the map edge is lost.
+- AI: bombs the base center of its enemy.
+
+Test (Aftermath's rules.ini has no projectile with `Dropping=yes` yet):
+```ini
+[SuperWeaponTypes]
+11=ParaBombSpecial
+
+[ParaBombSpecial]
+Name=Parabombs
+Type=ParaBomb
+Action=IonCannon
+ActionOutOfRange=NoMove
+ParaBomb.Aircraft=ORCAB
+ParaBomb.Count=2
+ParaBomb.Weapon=ParaBombWeapon
+ParaBomb.Bombs=6
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[ParaBombWeapon]
+Damage=160
+Range=1
+ROF=1
+Projectile=ParaBombP
+Speed=0
+Warhead=ORCAHE
+
+[ParaBombP]
+Dropping=yes
+Image=<bomb SHP>   ; graphic of the bomb on the parachute
+
+[GAHPAD]
+SuperWeapon2=ParaBombSpecial
+```
+
+Checks:
+1. Fire → two bombers from the edge; 6 bombs each on parachutes, the line centered over the target; explosion on landing with the warhead's damage.
+2. Projectile without `Dropping=yes` → no flight, warning in the debug log.
+3. Shoot the bomber down before the target → no bombs, no crash.
+4. Save/load while bombs are being dropped.
+
+### Trigger action "Parabombs at Waypoint" (141)
+
+For missions: bombers of the trigger's house drop parachute bombs on the waypoint, with the same sequence as the super weapon.
+
+- Values: first the `ParaBomb.*` values of the trigger house's **side**, missing values from the first super weapon with `Type=ParaBomb`. If the bomber or the weapon is still missing after that, nothing happens (warning in the debug log).
+- PARAM1: direction as for action 140 (0 = automatic, from the direction of the base, 1 = North, 2 = North-East, 3 = East, 4 = South-East, 5 = South, 6 = South-West, 7 = West, 8 = North-West).
+- PARAM6: target waypoint.
+
+```ini
+[Actions]
+; trigger ID = count, 141, 0, direction, 0, 0, 0, 0, waypoint
+01000011=1,141,0,3,0,0,0,0,B          ; comes from the east
+```
+
+### `Type=IronCurtain`
+
+Makes all objects in the area around the target invulnerable for a while (Iron Curtain from Red Alert 2). Uses the same effect as trigger action 136 "Apply Iron Curtain": no damage, pulsing glow (`IronCurtainFlashRate=`, `IronCurtainPulseTable=` etc. in `[AudioVisual]`).
+
+- `SW.Range=` – radius in cells, default 1.5 (= the 3×3 cells from RA2). Buildings count if any of their cells is in the area.
+- `IronCurtain.Duration=` – duration in frames; 0/empty = `[General] IronCurtainDuration=` (default 675).
+- `SW.AffectsHouse=` – whose objects: `all` (default, as in RA2 – enemies in the area are protected as well), `owner`, `allies` (including the own house), `enemies`.
+- `IronCurtain.KillInfantry=` – `yes`: infantry in the area dies instead of being protected (as in RA2). Default `no`.
+- Only objects on the ground; aircraft in flight are not affected.
+- Sound: `[AudioVisual] IronCurtainSound=` once at the target. For visuals, additionally `SW.Animation=`.
+- Tint: `[AudioVisual] IronCurtainTint=red,green,blue` in percent (0–200, default `100,100,100` = no tint), e.g. `IronCurtainTint=160,60,60` for red as in RA2. Applies to all Iron Curtain effects (including trigger action 136), to SHP and voxel objects, also with their own `Palette=`; the pulsing runs on top. During an ion storm both tints are combined. Not tinted: buildings with `TerrainPalette=yes` and building animations.
+- AI: puts the Iron Curtain on the largest group of its own units/buildings (at least 2 objects in the area).
+- Targeting (as in YR, applies to all Iron Curtain effects): enemies under the Iron Curtain are never picked as a target on their own (`TechnoClass::Evaluate_Object`), not even by units of human players. Computer controlled enemies that are already attacking an object give up as soon as it is protected and look for a new target. Explicit attack orders from a player still work.
+- Independent of the existing AI Iron Curtain (`IronCurtains=`, `IronCurtainPriorityTarget=`) – its charge is not used up.
+
+Test:
+```ini
+[SuperWeaponTypes]
+12=IronCurtainSpecial
+
+[IronCurtainSpecial]
+Name=Iron Curtain
+Type=IronCurtain
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=1.5
+IronCurtain.Duration=675
+SW.AffectsHouse=all
+IronCurtain.KillInfantry=no
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=IronCurtainSpecial
+```
+
+Checks:
+1. On own tanks → they glow and pulse and take no damage until the time runs out. With `IronCurtainTint=` they are tinted as well – also voxel vehicles with a turret.
+2. Large building at the edge of the area → protected as well.
+3. `SW.AffectsHouse=owner` → enemy units in the area stay vulnerable.
+4. `IronCurtain.KillInfantry=yes` → infantry in the area dies.
+5. AI units attack a tank, then Iron Curtain on it → they stop and look for other targets; own units on guard do not fire at protected enemies.
+6. Save/load while the effect is running (the timer is stored on the unit and saved).
+
+### `Type=LightningStorm`
+
+Weather storm from RA2: after `Lightning.Deferment=` frames a storm rises over the target for `Lightning.Duration=` frames. Every `Lightning.HitDelay=` frames a bolt strikes the target exactly, every `Lightning.ScatterDelay=` frames one strikes a random cell within `SW.Range=`. Each strike starts with a cloud; after `Lightning.StrikeDelay=` frames the bolt, explosion, sound and damage follow.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SW.Range=` | 10 | Radius of the random strikes in cells (RA2 `LightningCellSpread=`). |
+| `Lightning.Deferment=` | 0 | Frames until the storm starts (RA2: 250). |
+| `Lightning.Duration=` | 180 | Duration of the storm in frames. |
+| `Lightning.HitDelay=` | 10 | Frames between two strikes exactly on the target; 0 = none. |
+| `Lightning.ScatterDelay=` | 5 | Frames between two random strikes; 0 = none. |
+| `Lightning.Separation=` | 3 | Minimum distance in cells between a random strike and the clouds currently up. |
+| `Lightning.Damage=` | 250 | Damage per strike. |
+| `Lightning.Warhead=` | `[CombatDamage] IonCannonWarhead=` | Warhead per strike (area damage through the warhead's `CellSpread=`). |
+| `Lightning.StrikeDelay=` | 20 | Frames from the cloud to the bolt. |
+| `Lightning.CloudHeight=` | 0 | Height of the cloud animation above the ground in leptons. |
+| `Lightning.Clouds=` | – | Cloud animations (list, one at random). |
+| `Lightning.Bolts=` | – | Bolt animations (list, one at random). |
+| `Lightning.Explosions=` | – | Explosion animations (list); empty = the warhead's explosion (`AnimList=`). |
+| `Lightning.Sounds=` | – | Sounds per strike (list, one at random). |
+| `Lightning.DrawBolt=` | no | `yes`: draw the bolt as a jagged laser line like the TS ion storm (no graphic file needed). In addition to or instead of `Lightning.Bolts=`. |
+| `Lightning.BoltColor1=` | 240,240,255 | Inner color of the drawn bolt (R,G,B). |
+| `Lightning.BoltColor2=` | 230,230,240 | Outer color. |
+| `Lightning.BoltColor3=` | 0,0,0 | Color of the outer glow (0,0,0 = none). |
+| `Lightning.BoltDuration=` | 10 | Frames the drawn bolt stays visible (it flickers). |
+| `Lightning.BoltHeight=` | 20800 | Height in leptons above the ground the bolt reaches up to (TS: 200 height levels). |
+| `Lightning.Darkness=` | 0 | Darkening of the storm area as a light value (like `LightIntensity=`, e.g. `0.4`); 0 = off. Done with a negative light source of the TS lighting. |
+| `Lightning.DarknessFadeIn=` | 60 | Frames over which it gets dark after firing (runs during `Lightning.Deferment=`). |
+| `Lightning.DarknessFadeOut=` | 60 | Frames over which it gets light again after the storm. |
+| `Lightning.DarknessRange=` | 0 | Radius of the darkening in cells; 0 = `SW.Range=` + 2. |
+| `Lightning.DarknessTint=` | 0,0,0 | Color shift in the darkened area (R,G,B like `LightRedTint=` etc., negative values take color away), e.g. `-0.1,-0.1,0.05` for a bluish storm. 0,0,0 = only darker. Fades in and out with the darkening. |
+| `Lightning.CloudDelay=` | 0 | Extra clouds without a strike: every this many frames from firing until the storm ends; 0 = none. |
+| `Lightning.CloudCount=` | 1 | This many extra clouds each time, at random cells within `SW.Range=` (max. 32). |
+
+- Animations get the firing house as their owner (`AltPalette=yes` → house color).
+- At most one storm runs per super weapon at a time; the target must be in the visible part of the map.
+- Randomness comes from the synchronized game random number generator → identical on all clients in multiplayer. The drawn bolt (`Lightning.DrawBolt=`) is visual only and uses the non-synchronized random numbers.
+- AI: aims at the enemy building with the most enemy objects within 4 cells.
+- The storm continues if the Weather Control Device is destroyed.
+
+Test:
+```ini
+[SuperWeaponTypes]
+13=LightningStormSpecial
+
+[LightningStormSpecial]
+Name=Lightning Storm
+Type=LightningStorm
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=6
+Lightning.Deferment=0
+Lightning.Duration=180
+Lightning.HitDelay=10
+Lightning.ScatterDelay=5
+Lightning.Damage=150
+Lightning.StrikeDelay=15
+Lightning.CloudHeight=0
+Lightning.DrawBolt=yes         ; bolts like the ion storm
+Lightning.Darkness=0.4
+Lightning.DarknessFadeIn=60
+Lightning.DarknessFadeOut=60
+Lightning.CloudDelay=10
+Lightning.CloudCount=2
+;Lightning.Bolts=              ; or, additionally, bolt graphics of your own
+;Lightning.Clouds=
+;Lightning.Explosions=
+;Lightning.Sounds=
+IsPowered=true
+RechargeTime=1
+SidebarImage=IonIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=LightningStormSpecial
+```
+
+Checks:
+1. On an enemy base → 12 seconds of strikes on the target and spread around it, damage to units and buildings.
+2. `Lightning.Deferment=100` → the storm only starts after about 7 seconds.
+3. Enter cloud/bolt graphics, adjust `Lightning.CloudHeight=` and `Lightning.StrikeDelay=` until the cloud sits above the strike and the bolt follows it.
+4. Save/load in the middle of the storm → the storm continues.
+5. `Lightning.DrawBolt=yes` without `Lightning.Bolts=` → jagged, flickering bolts like the ion storm; change `Lightning.BoltColor1/2=` → different color.
+6. `Lightning.Darkness=0.4` → the area slowly gets dark when firing and slowly light again after the storm, without flashing bright first; save/load in the middle of the storm → the darkening is back afterwards.
+7. `Lightning.CloudDelay=10`, `Lightning.CloudCount=2` → clearly more clouds over the area, already while it gets dark.
+
+## How It Works
+
+| Place | Address | Behavior |
+|---|---|---|
+| `SuperWeaponTypeClassExtension::Read_INI` | – | reads `Type=`. A new name → `NewType` = index, the original `Type` is set to `SUPER_NONE`. This way all original checks (`== SUPER_FIRESTORM`, `== SUPER_CHEM_MISSILE`, the AI `switch`, …) fall through without effect. |
+| `SuperClass::Place` | hook `0x0060BF80` (before the `switch` on `Class->Type`) | original type → continue in the original. New type → `Can_Fire_At` (for the owner) and `Activate`, reset the targeting mode, `IsRecalcNeeded`, return through the epilogue `0x0060C6D5`. |
+| `SuperWeaponTypeClass::What_Action` | existing replacement `0x0060D6C0` | new type → `Can_Fire_At` (for `PlayerPtr`) decides between `Action` and `ActionOutOfRange`. |
+| `HouseClass::AI_Super_Weapons` | hook `0x004C9EF8` (before the `switch`) | new type → `AI_Choose_Target`; on `true`, `Discharged` is called with the target. Default: the AI does not fire the type. |
+| `HouseClass::Super_Weapon_Handler` | hook `0x004BD2E7` (after the prologue, EDI = house) | runs every frame for every house: calls `Update()` for each of the house's super weapons with an active effect (`SuperClassExtension::IsEffectActive`), regardless of whether the super weapon is still present. |
+| Super weapon aircraft (`SuperWeaponAircraft`) | in hook `0x004BD2E7` | `Launch` creates the aircraft at the map edge, optionally loads cargo (paradrop) and spreads it over the aircraft; from the target on, one passenger jumps every `ParaDrop.Delay` frames (aircraft type, default 5), alternating left/right of the flight path (`ObjectClass::Paradrop`). `Launch` (loaners, state in `AircraftClassExtension`: super weapon, stage, target, exit cell). `Update` steers them every frame: keep the course, call `NewSuperWeaponType::Aircraft_Arrived` at the target, then fly to the exit cell and `Delete_Me` there. Basis for Spy Plane, Paradrop and Parabombs. |
+| `BulletClass::AI` | hook `0x00444707` (after `ObjectClass::AI`) | projectile on a parachute (`IsFalling`, e.g. a parabomb) → skip the rest of the bullet logic so it only sinks on the parachute instead of falling with its own ballistics. After landing, a `Dropping=yes` projectile explodes. |
+| `UnitClass::Unit_Blit_Voxel` | hook `0x00651F5E` | vehicles made of several voxels (turret/barrel) are drawn through an intermediate image with the raw cell brightness; the brightness now goes through `TechnoClass::Apparent_Brightness` (Iron Curtain darkening, flashing). |
+| Iron Curtain tint | existing palette hooks `0x00634F40`, `0x00635D4E`, `0x00636037`, `0x00652108` | object with a running Iron Curtain and `IronCurtainTint=` ≠ 100,100,100 → tinted color converter (`CustomPalette::Iron_Curtain_Converter`, built once per color scheme or custom palette). |
+| `SuperWeaponTypeClass::From_Action` | replacement `0x0060D5F0` | applies to **all** super weapons: first returns the super weapon the player is currently targeting with, if its `Action=` matches. The original always returns the first super weapon with that `Action=`, so two super weapons with the same cursor triggered each other. |
+
+Sidebar, network event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Discharged` → `Place`), charging, power and granting through buildings are generic and need no change.
+
+## Adding a New Type (Code)
+
+1. Derive a class from `NewSuperWeaponType` (`src/new/supertype/newsupertype.h`):
+   - `Type_Name()` – the `Type=` name (must not match an original name, otherwise a fatal assert).
+   - `Activate(super, cell, player)` – the effect.
+   - optionally `Can_Fire_At(...)` – target check; optionally `AI_Choose_Target(...)` – AI target.
+   - optionally `Update(super)` – timed effect: in `Activate`, set `IsEffectActive` and the state in `SuperClassExtension` (`EffectCell`, `EffectStep`, `EffectSteps`, `EffectNextFrame`); `Update` is then called every frame and clears `IsEffectActive` when the effect has finished.
+2. Register it in `NewSuperWeaponType::Registry()` (`newsupertype.cpp`) **at the end** (index 0 = `PsychicReveal`). The order is part of save games and must not change.
+3. Options per super weapon section belong in `SuperWeaponTypeClassExtension`, not in the handler (one handler serves all sections of its type).
+
+**Network:** `Activate`, `Can_Fire_At` (in the `Place` path), `AI_Choose_Target` and `Update` run on all clients and must be deterministic. Never read `PlayerPtr` there; use `super->House` instead.
+
+## Save Games
+
+`NewType`, `Range` and `RevealDelay` live in `SuperWeaponTypeClassExtension`, the effect state in `SuperClassExtension`. Both are saved with the binary block of their extension and included in the CRC; a growing circle continues after loading. The save version was raised (`0x210001`), old save games are rejected.
+
+## Open Points
+
+- **A failure costs the charge:** `Discharged` always resets the super weapon after `Place`. If `Can_Fire_At` rejects in the `Place` path (e.g. the target has become invalid in the meantime), the charge is used up. For normal clicks the cursor prevents this. If needed, solve it later through a hook in `Discharged` (`0x0060B8E0`).
+- **Timed effects:** one effect per super weapon is possible (`Update`). For effects with several parallel sequences (e.g. several Lightning Storms of the same super weapon) this state is not enough; then add a list like `SWStateMachine` in Ares.
+- **More helpers** for types (range, inhibitors/designators, affected houses) come with the first types that need them.
