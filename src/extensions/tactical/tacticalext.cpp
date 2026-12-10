@@ -43,7 +43,11 @@
 #include "wwfont.h"
 #include "wwmouse.h"
 
+#include "cell.h"
+#include "dsurface.h"
+
 #include <windows.h>
+#include <cmath>
 
 
 /**
@@ -535,6 +539,11 @@ void TacticalExtension::Render_Post()
      *  Draw any overlay text.
      */
     Draw_Super_Timers();
+
+    /**
+     *  Aftermath: range circle of the super weapon the player is targeting with.
+     */
+    Draw_Super_Weapon_Range_Indicator();
 
     /**
      *  In beacon placement mode, holding modifier keys can give you a preset text
@@ -1125,4 +1134,62 @@ void TacticalExtension::Draw_Subtitle()
 
     SelectObject(hdc, old_obj);
     static_cast<SDLSurface*>(CompositeSurface)->ReleaseDC(hdc);
+}
+
+
+/**
+ *  Draws the range circle (SW.Range=, SW.RangeIndicator=) around the cell
+ *  under the mouse while the local player targets with a super weapon.
+ *  Local display only.
+ *
+ *  @author: Aftermath
+ */
+void TacticalExtension::Draw_Super_Weapon_Range_Indicator()
+{
+    if (PlayerPtr == nullptr) {
+        return;
+    }
+
+    const SuperWeaponType targetting = Map.TargettingType;
+    if (targetting < SUPER_FIRST || targetting >= SuperWeaponTypes.Count()) {
+        return;
+    }
+
+    const SuperWeaponTypeClass *type = SuperWeaponTypes[targetting];
+    const SuperWeaponTypeClassExtension *type_ext = (type != nullptr) ? Extension::Fetch(type) : nullptr;
+    if (type_ext == nullptr) {
+        return;
+    }
+
+    const double range = type_ext->Indicator_Range();
+    if (range <= 0.0) {
+        return;
+    }
+
+    Point2D mouse = Get_Mouse_Point();
+    if (!TacticalRect.Is_Point_Within(mouse)) {
+        return;
+    }
+
+    const Cell cell = TacticalMap->Click_Cell_Calc(mouse);
+    if (cell == CELL_NONE || !Map.In_Radar(cell)) {
+        return;
+    }
+
+    /**
+     *  Same projection as the weapon range circle of the defenses: a circle
+     *  in cells becomes a 2:1 ellipse on the screen.
+     */
+    const int radius = int(range * CELL_PIXEL_W / std::sqrt(2.0));
+    if (radius <= 1) {
+        return;
+    }
+
+    Point2D center;
+    TacticalMap->Coord_To_Pixel(Map[cell].Center_Coord(), center);
+    center += TacticalRect.TopLeft;
+
+    const RGBClass color = type_ext->IsRangeIndicatorColorSet ? type_ext->RangeIndicatorColor : PlayerPtr->RemapColorRGB;
+    LogicalSurface->Draw_Ellipse(center, radius, radius / 2, TacticalRect,
+        DSurface::Build_Hicolor_Pixel(color.Get_Red(), color.Get_Green(), color.Get_Blue()));
 }

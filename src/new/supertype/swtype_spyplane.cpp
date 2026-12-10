@@ -61,3 +61,14 @@ void SpyPlaneSuperWeaponType::Aircraft_Arrived(AircraftClass *aircraft, const Su
     DEV_DEBUG_INFO("SpyPlane: sw={} target=({},{}) radius={}\n",
         type->Name(), int(target.X), int(target.Y), Radius(type, DEFAULT_SPYPLANE_RADIUS));
 }
+
+
+/**
+ *  The radius of the range circle shown while targeting (the revealed area).
+ *
+ *  @author: Aftermath
+ */
+double SpyPlaneSuperWeaponType::Indicator_Range(const SuperWeaponTypeClass *type) const
+{
+    return double(Radius(type, DEFAULT_SPYPLANE_RADIUS));
+}

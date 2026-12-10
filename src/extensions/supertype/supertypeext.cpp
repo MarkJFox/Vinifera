@@ -21,6 +21,7 @@
 #include "aircrafttype.h"
 #include "swtype_paradrop.h"
 #include "technotype.h"
+#include "infantrytype.h"
 #include "weapontype.h"
 #include "warheadtype.h"
 #include "findmake.h"
@@ -48,6 +49,10 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     SidebarPaletteName(),
     NewType(NEW_SUPER_NONE),
     Range(0.0),
+    ShowRange(true),
+    RangeIndicator(0.0),
+    IsRangeIndicatorColorSet(false),
+    RangeIndicatorColor(255, 255, 255),
     RevealDelay(0),
     Animation(nullptr),
     AnimationHeight(0),
@@ -92,7 +97,14 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     LightningDarknessGreen(0),
     LightningDarknessBlue(0),
     LightningCloudDelay(0),
-    LightningCloudCount(1)
+    LightningCloudCount(1),
+    MutateInto(),
+    MutateKeepOwner(false),
+    MutateIgnore(),
+    MutateIgnoreCyborg(false),
+    MutateAnimation(nullptr),
+    MutateDamage(0),
+    MutateWarhead(nullptr)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -113,7 +125,10 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const NoInitClass &
     LightningBolts(noinit),
     LightningExplosions(noinit),
     LightningSounds(noinit),
+    MutateInto(noinit),
+    MutateIgnore(noinit),
     LightningBoltColor1(noinit),
+    RangeIndicatorColor(noinit),
     LightningBoltColor2(noinit),
     LightningBoltColor3(noinit)
 {
@@ -164,6 +179,8 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     LightningBolts.Clear();
     LightningExplosions.Clear();
     LightningSounds.Clear();
+    MutateInto.Clear();
+    MutateIgnore.Clear();
 
     HRESULT hr = AbstractTypeClassExtension::Load(pStm);
     if (FAILED(hr)) {
@@ -181,6 +198,8 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     LightningBolts.Load_Self(pStm);
     LightningExplosions.Load_Self(pStm);
     LightningSounds.Load_Self(pStm);
+    MutateInto.Load_Self(pStm);
+    MutateIgnore.Load_Self(pStm);
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaDropAircraft, "ParaDropAircraft");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ParaDropTypes, "ParaDropTypes");
@@ -190,6 +209,10 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(LightningClouds, "LightningClouds");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(LightningBolts, "LightningBolts");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(LightningExplosions, "LightningExplosions");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(MutateInto, "MutateInto");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(MutateIgnore, "MutateIgnore");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateAnimation, "MutateAnimation");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateWarhead, "MutateWarhead");
 
     /**
      *  Fetch the cameo image surface if it exists.
@@ -226,6 +249,8 @@ HRESULT SuperWeaponTypeClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     LightningBolts.Save_Self(pStm);
     LightningExplosions.Save_Self(pStm);
     LightningSounds.Save_Self(pStm);
+    MutateInto.Save_Self(pStm);
+    MutateIgnore.Save_Self(pStm);
 
     return hr;
 }
@@ -285,6 +310,11 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(LightningDarknessFadeOut);
     crc(LightningCloudDelay);
     crc(LightningCloudCount);
+    crc(MutateKeepOwner);
+    crc(MutateInto.Count());
+    crc(MutateIgnore.Count());
+    crc(MutateIgnoreCyborg);
+    crc(MutateDamage);
 }
 
 
@@ -346,6 +376,12 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     }
 
     Range = ini.Get_Float(ini_name, "SW.Range", Range);
+    ShowRange = ini.Get_Bool(ini_name, "SW.ShowRange", ShowRange);
+    RangeIndicator = ini.Get_Float(ini_name, "SW.RangeIndicator", RangeIndicator);
+    if (ini.Is_Present(ini_name, "SW.RangeIndicatorColor")) {
+        RangeIndicatorColor = ini.Get_RGBColor(ini_name, "SW.RangeIndicatorColor", RangeIndicatorColor);
+        IsRangeIndicatorColorSet = true;
+    }
     RevealDelay = ini.Get_Int(ini_name, "Reveal.Delay", RevealDelay);
 
     Animation = TGet_Class(ini, ini_name, "SW.Animation", const_cast<AnimTypeClass *>(Animation));
@@ -428,7 +464,46 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     LightningCloudDelay = ini.Get_Int(ini_name, "Lightning.CloudDelay", LightningCloudDelay);
     LightningCloudCount = ini.Get_Int(ini_name, "Lightning.CloudCount", LightningCloudCount);
 
+    MutateInto = TGet_TypeList(ini, ini_name, "Mutate.Into", MutateInto);
+    MutateKeepOwner = ini.Get_Bool(ini_name, "Mutate.KeepOwner", MutateKeepOwner);
+    MutateIgnore = TGet_TypeList(ini, ini_name, "Mutate.Ignore", MutateIgnore);
+    MutateIgnoreCyborg = ini.Get_Bool(ini_name, "Mutate.IgnoreCyborg", MutateIgnoreCyborg);
+    MutateAnimation = TGet_Class(ini, ini_name, "Mutate.Animation", const_cast<AnimTypeClass *>(MutateAnimation));
+    MutateDamage = ini.Get_Int(ini_name, "Mutate.Damage", MutateDamage);
+    MutateWarhead = TGet_Class(ini, ini_name, "Mutate.Warhead", const_cast<WarheadTypeClass *>(MutateWarhead));
+
     IsInitialized = true;
     
     return true;
+}
+
+
+/**
+ *  The radius in cells of the range circle drawn while targeting, 0 if none
+ *  is drawn. Display only.
+ *
+ *  @author: Aftermath
+ */
+double SuperWeaponTypeClassExtension::Indicator_Range() const
+{
+    if (!ShowRange) {
+        return 0.0;
+    }
+
+    if (RangeIndicator > 0.0) {
+        return RangeIndicator;
+    }
+
+    /**
+     *  New types know their effect range (including their default).
+     */
+    const NewSuperWeaponType *new_type = NewSuperWeaponType::Get(NewType);
+    if (new_type != nullptr) {
+        return new_type->Indicator_Range(This());
+    }
+
+    /**
+     *  Original types never read SW.Range=, it only sets the circle.
+     */
+    return (Range > 0.0) ? Range : 0.0;
 }

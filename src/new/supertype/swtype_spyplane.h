@@ -29,6 +29,7 @@ class SpyPlaneSuperWeaponType final : public PsychicRevealSuperWeaponType
         virtual const char *Type_Name() const override { return "SpyPlane"; }
 
         virtual bool Activate(SuperClass *super, const Cell &cell, bool player) const override;
+        virtual double Indicator_Range(const SuperWeaponTypeClass *type) const override;
         virtual void Update(SuperClass *super) const override {}
         virtual void Aircraft_Arrived(AircraftClass *aircraft, const SuperWeaponTypeClass *type, const Cell &target) const override;
 };

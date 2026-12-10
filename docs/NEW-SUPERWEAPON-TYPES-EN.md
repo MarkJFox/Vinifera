@@ -23,7 +23,13 @@ ActionOutOfRange=...           ; cursor when the target is invalid (default: EMP
 ; all other keys (RechargeTime, IsPowered, SidebarImage, ShowTimer, Description, ...) as usual
 ```
 
-- `SW.Range=` – range of the effect in cells (floating point, as in Ares). New types only; without a value the type's default applies.
+- `SW.Range=` – range of the effect in cells (floating point, as in Ares). Affects new types only; without a value the type's default applies. On original super weapons (Ion Cannon, Nuke, …) the key does not change the effect, it only sets the range circle there (see below).
+- **Range circle** (as in RA2/YR): while the player targets with the super weapon, an ellipse around the cell under the mouse shows which cells the effect reaches. Same look as the weapon range circle of the defenses. Local display only, no influence on the effect or multiplayer sync.
+  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain and GeneticMutator 1.5, LightningStorm 10, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
+  - Original super weapons show a circle only if `SW.Range=` or `SW.RangeIndicator=` is set. Their effect stays unchanged (Ion Cannon/Nuke: through their warheads, e.g. `CellSpread=`), so pick a value that matches the real effect.
+  - `SW.RangeIndicator=` – radius of the circle in cells, display only (overrides the automatic value; e.g. a Lightning Storm with `Lightning.DarknessRange=`).
+  - `SW.ShowRange=no` – show no circle (default `yes`).
+  - `SW.RangeIndicatorColor=R,G,B` – color (default: the player's house color).
 - `SW.Animation=` – animation (entry from `[Animations]`) played on the target cell when the super weapon fires (as in Ares). It stands on the ground or bridge of the cell; whether it plays once or loops is up to the animation itself (`LoopCount=` etc.). Enemies only see it on revealed terrain. With `AltPalette=yes` it appears in the owner's house color. Applies to all new types and only plays when the super weapon actually fires.
 - `SW.AnimationHeight=` – height of the animation above the ground in leptons (default 0; 104 is roughly one height level).
 - `SW.AnimationVisibility=` – who sees and hears the animation (as in Ares): `all` (default), `owner` (only the player firing the super weapon), `allies` (that player and their allies), `enemies` (only the enemies). Observers always see it. The animation still exists on every computer; only drawing and sounds (`Report=`, `StopSound=`, `ExpireSound=`) are suppressed, so there is no desync. Follow-up animations (`Next=`, `StartAnims=` etc.) do not inherit the restriction.
@@ -398,6 +404,65 @@ Checks:
 5. `Lightning.DrawBolt=yes` without `Lightning.Bolts=` → jagged, flickering bolts like the ion storm; change `Lightning.BoltColor1/2=` → different color.
 6. `Lightning.Darkness=0.4` → the area slowly gets dark when firing and slowly light again after the storm, without flashing bright first; save/load in the middle of the storm → the darkening is back afterwards.
 7. `Lightning.CloudDelay=10`, `Lightning.CloudCount=2` → clearly more clouds over the area, already while it gets dark.
+
+### `Type=GeneticMutator`
+
+Turns the infantry in an area around the target into another infantry type (Genetic Mutator from Yuri's Revenge). The old infantry disappears without dying (no death animation, no kill credit), and the new infantry stands at the same spot with the same facing.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SW.Range=` | 1.5 | Radius in cells (= 3×3 cells as in YR). |
+| `Mutate.Into=` | – | Infantry type(s) that are created (required; if missing, nothing happens and a warning is written to the log). A list is possible, e.g. `MUTANT,MWMN,MUTANT3`: each infantry turns into one of them at random (synchronous random numbers, the same on all computers in multiplayer). Listing a type several times = higher chance. |
+| `Mutate.KeepOwner=` | no | `no`: the new infantry belongs to the firing house (as in YR). `yes`: it keeps the victim's house. |
+| `SW.AffectsHouse=` | all | Whose infantry: `all`, `owner`, `allies` (including the own house), `enemies`. |
+| `Mutate.IgnoreCyborg=` | no | `yes`: cyborgs (`Cyborg=yes`) are not changed. |
+| `Mutate.Ignore=` | – | List of infantry types that are not mutated. |
+| `Mutate.Animation=` | – | Animation played on each mutated infantry (owner = new house). |
+| `Mutate.Damage=` | 0 | Damage to everything except infantry in the area (vehicles, buildings); 0 = none (as YR with `MutateExplosion=no`). `SW.AffectsHouse=` applies too. |
+| `Mutate.Warhead=` | `[CombatDamage] C4Warhead=` | Warhead for `Mutate.Damage=` (armor values `Verses=` apply). |
+
+- Several soldiers in one cell are all mutated: all victims are taken off the map first, then the new infantry is placed. If infantry of another house stays in the cell (e.g. through `Mutate.Ignore=`), the new infantry is first placed for the victim's house and then handed over.
+- Only infantry on the ground; infantry inside buildings or transports is not affected. Infantry that already is one of the `Mutate.Into=` types stays unchanged.
+- Sound/effect at the target via `SW.Animation=` (as for the other types).
+- AI: targets the largest group of enemy infantry it can mutate (at least 3 in the area).
+
+Test (replace `MUTANT` with an existing infantry type if needed):
+```ini
+[SuperWeaponTypes]
+14=GeneticMutatorSpecial
+
+[GeneticMutatorSpecial]
+Name=Genetic Mutator
+Type=GeneticMutator
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=1.5
+Mutate.Into=MUTANT
+Mutate.KeepOwner=no
+SW.AffectsHouse=all
+Mutate.IgnoreCyborg=yes
+;Mutate.Ignore=E1,E2
+;Mutate.Animation=
+Mutate.Damage=0               ; e.g. 100 to damage vehicles
+;Mutate.Warhead=
+IsPowered=true
+RechargeTime=1
+SidebarImage=IonIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=GeneticMutatorSpecial
+```
+
+Check points:
+1. Fire at a group of enemy infantry → it becomes `MUTANT` and belongs to you; units outside the 3×3 area stay as they are.
+   With `Mutate.Into=MUTANT,MWMN` → mixed, each infantry turns into one of the two at random.
+2. `Mutate.KeepOwner=yes` → the mutants stay with the enemy.
+3. `Mutate.IgnoreCyborg=yes` → cyborgs in the area stay unchanged; `Mutate.Ignore=E1` → E1 stays.
+4. `SW.AffectsHouse=enemies` → your own infantry in the area stays.
+5. Save/load afterwards → the mutants are normal units and remain.
+6. Several soldiers in one cell → all are mutated (log: `GeneticMutator: x of y infantry mutated.`).
+7. `Mutate.Damage=100` → vehicles and buildings in the area take damage, infantry is only mutated.
 
 ## How It Works
 

@@ -189,3 +189,14 @@ bool PsychicRevealSuperWeaponType::AI_Choose_Target(SuperClass *super, Cell &cel
     cell = target;
     return true;
 }
+
+
+/**
+ *  The radius of the range circle shown while targeting.
+ *
+ *  @author: Aftermath
+ */
+double PsychicRevealSuperWeaponType::Indicator_Range(const SuperWeaponTypeClass *type) const
+{
+    return double(Radius(type));
+}

@@ -98,6 +98,12 @@ class NewSuperWeaponType
         virtual void Update(SuperClass *super) const {}
 
         /**
+         *  The radius in cells of the area the effect covers, for the range
+         *  circle shown while targeting (local display only). 0 = no circle.
+         */
+        virtual double Indicator_Range(const SuperWeaponTypeClass *type) const { return 0.0; }
+
+        /**
          *  An aircraft sent with SuperWeaponAircraft::Launch reached the
          *  target; afterwards it leaves the map. Called on every client in the
          *  same order.

@@ -241,3 +241,14 @@ bool IronCurtainSuperWeaponType::AI_Choose_Target(SuperClass *super, Cell &cell)
     cell = best_cell;
     return true;
 }
+
+
+/**
+ *  The radius of the range circle shown while targeting.
+ *
+ *  @author: Aftermath
+ */
+double IronCurtainSuperWeaponType::Indicator_Range(const SuperWeaponTypeClass *type) const
+{
+    return Range_Of(type);
+}

@@ -502,3 +502,14 @@ bool LightningStormSuperWeaponType::AI_Choose_Target(SuperClass *super, Cell &ce
     cell = best_cell;
     return true;
 }
+
+
+/**
+ *  The radius of the range circle shown while targeting.
+ *
+ *  @author: Aftermath
+ */
+double LightningStormSuperWeaponType::Indicator_Range(const SuperWeaponTypeClass *type) const
+{
+    return Range_Of(type);
+}

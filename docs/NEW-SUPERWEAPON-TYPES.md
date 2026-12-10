@@ -23,7 +23,13 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 ; alle übrigen Schlüssel (RechargeTime, IsPowered, SidebarImage, ShowTimer, Description, ...) wie gewohnt
 ```
 
-- `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Nur für neue Typen; ohne Angabe gilt der Standard des Typs.
+- `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Wirkt nur bei neuen Typen; ohne Angabe gilt der Standard des Typs. Bei Original-Superwaffen (Ion Cannon, Nuke, …) ändert der Schlüssel nichts an der Wirkung, er legt dort nur den Reichweitenkreis fest (siehe unten).
+- **Reichweitenkreis** (wie RA2/YR): Solange der Spieler mit der Superwaffe zielt, zeigt eine Ellipse um die Zelle unter dem Mauszeiger, welche Zellen die Wirkung erreicht. Gleiche Darstellung wie der Waffenkreis der Verteidigungsgebäude. Nur lokale Anzeige, kein Einfluss auf Wirkung oder Mehrspieler-Sync.
+  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain und GeneticMutator 1.5, LightningStorm 10, PsychicReveal 3, SpyPlane 5. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
+  - Original-Superwaffen zeigen einen Kreis nur, wenn `SW.Range=` oder `SW.RangeIndicator=` gesetzt ist. Die Wirkung bleibt dabei unverändert (Ion Cannon/Nuke: über die Sprengköpfe, z.B. `CellSpread=`); den Wert also passend zur echten Wirkung wählen.
+  - `SW.RangeIndicator=` – Radius des Kreises in Zellen, nur Anzeige (überschreibt den automatischen Wert; z.B. Lightning Storm mit `Lightning.DarknessRange=`).
+  - `SW.ShowRange=no` – keinen Kreis zeigen (Standard `yes`).
+  - `SW.RangeIndicatorColor=R,G,B` – Farbe (Standard: Hausfarbe des Spielers).
 - `SW.Animation=` – Animation (Eintrag aus `[Animations]`), die beim Auslösen auf der Zielzelle abgespielt wird (wie in Ares). Sie steht auf dem Boden bzw. der Brücke der Zelle; ob sie einmal oder in Schleife läuft, regelt die Animation selbst (`LoopCount=` usw.). Gegner sehen sie nur auf aufgedecktem Gebiet. Mit `AltPalette=yes` erscheint sie in der Hausfarbe des Besitzers. Gilt für alle neuen Typen und wird nur gespielt, wenn die Superwaffe tatsächlich auslöst.
 - `SW.AnimationHeight=` – Höhe der Animation über dem Boden in Leptons (Standard 0; 104 entspricht etwa einer Höhenstufe).
 - `SW.AnimationVisibility=` – wer die Animation sieht und hört (wie in Ares): `all` (Standard), `owner` (nur der Spieler, der die Superwaffe einsetzt), `allies` (er und seine Verbündeten), `enemies` (nur die Gegner). Zuschauer sehen sie immer. Die Animation existiert trotzdem auf allen Rechnern, ausgeblendet werden nur Zeichnen und Sounds (`Report=`, `StopSound=`, `ExpireSound=`), daher kein Desync. Folge-Animationen (`Next=`, `StartAnims=` usw.) übernehmen die Einschränkung nicht.
@@ -398,6 +404,65 @@ Prüfpunkte:
 5. `Lightning.DrawBolt=yes` ohne `Lightning.Bolts=` → gezackte, flackernde Blitze wie beim Ion Storm; `Lightning.BoltColor1/2=` ändern → andere Farbe.
 6. `Lightning.Darkness=0.4` → das Gebiet wird beim Abfeuern langsam dunkel und nach dem Sturm langsam wieder hell, ohne vorher aufzuleuchten; Speichern/Laden mitten im Sturm → die Abdunklung ist danach wieder da.
 7. `Lightning.CloudDelay=10`, `Lightning.CloudCount=2` → deutlich mehr Wolken über dem Gebiet, schon während der Abdunklung.
+
+### `Type=GeneticMutator`
+
+Verwandelt die Infanterie im Bereich um das Ziel in einen anderen Infanterietyp (Genetic Mutator aus Yuri's Revenge). Die alte Infanterie verschwindet ohne Tod (kein Todesanimation, kein Abschuss), die neue steht an derselben Stelle mit derselben Blickrichtung.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `SW.Range=` | 1.5 | Radius in Zellen (= 3×3 Zellen wie in YR). |
+| `Mutate.Into=` | – | Infanterietyp(en), die entstehen (Pflicht; fehlt er, passiert nichts und es gibt eine Warnung im Log). Liste möglich, z.B. `MUTANT,MWMN,MUTANT3`: jede Infanterie wird zufällig zu einem davon (synchroner Zufall, im Mehrspieler auf allen Rechnern gleich). Einen Typ mehrfach eintragen = höhere Wahrscheinlichkeit. |
+| `Mutate.KeepOwner=` | no | `no`: die neue Infanterie gehört dem feuernden Haus (wie YR). `yes`: sie behält das Haus des Opfers. |
+| `SW.AffectsHouse=` | all | wessen Infanterie: `all`, `owner`, `allies` (mit eigenem Haus), `enemies`. |
+| `Mutate.IgnoreCyborg=` | no | `yes`: Cyborgs (`Cyborg=yes`) bleiben unverändert. |
+| `Mutate.Ignore=` | – | Liste von Infanterietypen, die nicht verwandelt werden. |
+| `Mutate.Animation=` | – | Animation an jeder verwandelten Infanterie (Besitzer = neues Haus). |
+| `Mutate.Damage=` | 0 | Schaden an allem außer Infanterie im Bereich (Fahrzeuge, Gebäude); 0 = keiner (wie YR mit `MutateExplosion=no`). Gilt auch für `SW.AffectsHouse=`. |
+| `Mutate.Warhead=` | `[CombatDamage] C4Warhead=` | Sprengkopf für `Mutate.Damage=` (Panzerungs-Werte `Verses=` zählen). |
+
+- Mehrere Soldaten in einer Zelle werden alle verwandelt: Erst kommen alle Opfer vom Feld, dann werden die neuen gesetzt. Bleibt in der Zelle Infanterie eines anderen Hauses stehen (z.B. über `Mutate.Ignore=`), wird die neue Infanterie zunächst für das Haus des Opfers gesetzt und dann übergeben.
+- Nur Infanterie am Boden; Infanterie in Gebäuden oder Transportern ist nicht betroffen. Infanterie, die schon einer der `Mutate.Into=`-Typen ist, bleibt unverändert.
+- Ton/Effekt am Ziel über `SW.Animation=` (wie bei den anderen Typen).
+- KI: zielt auf die größte Gruppe gegnerischer Infanterie, die sie verwandeln kann (mindestens 3 im Bereich).
+
+Test (`MUTANT` durch einen vorhandenen Infanterietyp ersetzen, falls nötig):
+```ini
+[SuperWeaponTypes]
+14=GeneticMutatorSpecial
+
+[GeneticMutatorSpecial]
+Name=Genetic Mutator
+Type=GeneticMutator
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=1.5
+Mutate.Into=MUTANT
+Mutate.KeepOwner=no
+SW.AffectsHouse=all
+Mutate.IgnoreCyborg=yes
+;Mutate.Ignore=E1,E2
+;Mutate.Animation=
+Mutate.Damage=0               ; z.B. 100 für Schaden an Fahrzeugen
+;Mutate.Warhead=
+IsPowered=true
+RechargeTime=1
+SidebarImage=IonIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=GeneticMutatorSpecial
+```
+
+Prüfpunkte:
+1. Auf eine Gruppe gegnerischer Infanterie → sie wird zu `MUTANT` und gehört dir; Einheiten am Rand des 3×3-Bereichs bleiben, wie sie sind.
+   Mit `Mutate.Into=MUTANT,MWMN` → gemischt, jede Infanterie zufällig zu einem der beiden.
+2. `Mutate.KeepOwner=yes` → die Mutanten bleiben beim Gegner.
+3. `Mutate.IgnoreCyborg=yes` → Cyborgs im Bereich bleiben unverändert; `Mutate.Ignore=E1` → E1 bleibt.
+4. `SW.AffectsHouse=enemies` → eigene Infanterie im Bereich bleibt.
+5. Speichern/Laden danach → die Mutanten sind normale Einheiten und bleiben erhalten.
+6. Mehrere Soldaten in einer Zelle → alle werden verwandelt (im Log `GeneticMutator: x of y infantry mutated.`).
+7. `Mutate.Damage=100` → Fahrzeuge und Gebäude im Bereich nehmen Schaden, Infanterie wird nur verwandelt.
 
 ## Funktionsweise
 

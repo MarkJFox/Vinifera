@@ -21,6 +21,7 @@ class BSurface;
 class AnimTypeClass;
 class AircraftTypeClass;
 class TechnoTypeClass;
+class InfantryTypeClass;
 class WeaponTypeClass;
 class WarheadTypeClass;
 
@@ -107,6 +108,24 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          *  default.
          */
         double Range;
+
+        /**
+         *  Aftermath: Range circle drawn around the cursor while the local
+         *  player targets with this super weapon. Display only, it never
+         *  changes the effect. "SW.ShowRange=" switches it off,
+         *  "SW.RangeIndicator=" sets the drawn radius in cells (0 = the
+         *  effect range of a new type, or SW.Range= for original types),
+         *  "SW.RangeIndicatorColor=" the color (default: house color).
+         */
+        bool ShowRange;
+        double RangeIndicator;
+        bool IsRangeIndicatorColorSet;
+        RGBClass RangeIndicatorColor;
+
+        /**
+         *  The radius in cells of the range circle, 0 if none is drawn.
+         */
+        double Indicator_Range() const;
 
         /**
          *  Aftermath: Type=PsychicReveal - game frames between two rings when
@@ -242,4 +261,26 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          */
         int LightningCloudDelay;
         int LightningCloudCount;
+
+        /**
+         *  Aftermath: Type=GeneticMutator (Yuri's Revenge) - the infantry types
+         *  the infantry in the area turns into (one picked at random each), whether the new infantry keeps
+         *  the victim's house instead of joining the firing house, infantry
+         *  types and cyborgs that are not affected, and an animation played
+         *  on each mutated infantry ("Mutate.Into=", "Mutate.KeepOwner=",
+         *  "Mutate.Ignore=", "Mutate.IgnoreCyborg=", "Mutate.Animation=").
+         */
+        TypeList<InfantryTypeClass *> MutateInto;
+        bool MutateKeepOwner;
+        TypeList<InfantryTypeClass *> MutateIgnore;
+        bool MutateIgnoreCyborg;
+        const AnimTypeClass *MutateAnimation;
+
+        /**
+         *  Aftermath: Type=GeneticMutator - damage dealt to everything except
+         *  infantry in the area, and its warhead ("Mutate.Damage=",
+         *  "Mutate.Warhead=", default [CombatDamage] C4Warhead=).
+         */
+        int MutateDamage;
+        const WarheadTypeClass *MutateWarhead;
 };

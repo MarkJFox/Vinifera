@@ -65,6 +65,7 @@ public:
     void Draw_Templated_Text();
 
     void Render_Post();
+    void Draw_Super_Weapon_Range_Indicator();
     void Flag_Cell(CellClass& cell);
 
     void Beacon_Mode_Control(int control);
