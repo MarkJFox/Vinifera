@@ -110,6 +110,15 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     ForceShieldUnits(false),
     ForceShieldAnimation(nullptr),
     ForceShieldSound(VOC_NONE),
+    DominatorDelay(0),
+    DominatorFirstAnim(nullptr),
+    DominatorFirstAnimHeight(0),
+    DominatorSecondAnim(nullptr),
+    DominatorRipple(true),
+    DominatorDamage(0),
+    DominatorWarhead(nullptr),
+    DominatorCapture(true),
+    DominatorCaptureBuildings(false),
     MutateWarhead(nullptr)
 {
     SuperWeaponTypeExtensions.Add(this);
@@ -220,6 +229,9 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateAnimation, "MutateAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateWarhead, "MutateWarhead");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ForceShieldAnimation, "ForceShieldAnimation");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorFirstAnim, "DominatorFirstAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorSecondAnim, "DominatorSecondAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorWarhead, "DominatorWarhead");
 
     /**
      *  Fetch the cameo image surface if it exists.
@@ -326,6 +338,10 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(ForceShieldPowerOutage);
     crc(ForceShieldAllies);
     crc(ForceShieldUnits);
+    crc(DominatorDelay);
+    crc(DominatorDamage);
+    crc(DominatorCapture);
+    crc(DominatorCaptureBuildings);
 }
 
 
@@ -488,6 +504,16 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     ForceShieldUnits = ini.Get_Bool(ini_name, "ForceShield.Units", ForceShieldUnits);
     ForceShieldAnimation = TGet_Class(ini, ini_name, "ForceShield.Animation", const_cast<AnimTypeClass *>(ForceShieldAnimation));
     ForceShieldSound = ini.Get_VocType(ini_name, "ForceShield.Sound", ForceShieldSound);
+
+    DominatorDelay = ini.Get_Int(ini_name, "Dominator.Delay", DominatorDelay);
+    DominatorFirstAnim = TGet_Class(ini, ini_name, "Dominator.FirstAnim", const_cast<AnimTypeClass *>(DominatorFirstAnim));
+    DominatorFirstAnimHeight = ini.Get_Int(ini_name, "Dominator.FirstAnimHeight", DominatorFirstAnimHeight);
+    DominatorSecondAnim = TGet_Class(ini, ini_name, "Dominator.SecondAnim", const_cast<AnimTypeClass *>(DominatorSecondAnim));
+    DominatorRipple = ini.Get_Bool(ini_name, "Dominator.Ripple", DominatorRipple);
+    DominatorDamage = ini.Get_Int(ini_name, "Dominator.Damage", DominatorDamage);
+    DominatorWarhead = TGet_Class(ini, ini_name, "Dominator.Warhead", const_cast<WarheadTypeClass *>(DominatorWarhead));
+    DominatorCapture = ini.Get_Bool(ini_name, "Dominator.Capture", DominatorCapture);
+    DominatorCaptureBuildings = ini.Get_Bool(ini_name, "Dominator.CaptureBuildings", DominatorCaptureBuildings);
     MutateWarhead = TGet_Class(ini, ini_name, "Mutate.Warhead", const_cast<WarheadTypeClass *>(MutateWarhead));
 
     IsInitialized = true;

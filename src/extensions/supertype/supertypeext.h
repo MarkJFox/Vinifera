@@ -298,5 +298,26 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         bool ForceShieldUnits;
         const AnimTypeClass *ForceShieldAnimation;
         VocType ForceShieldSound;
+
+        /**
+         *  Aftermath: Type=PsychicDominator (Yuri's Revenge) - frames from
+         *  firing to the effect, animation shown when fired (at a height in
+         *  leptons) and at the effect, the Ion Cannon ripple at the effect,
+         *  damage and warhead for everything in the area, whether units are
+         *  captured, whether buildings are captured too
+         *  ("Dominator.Delay=", "Dominator.FirstAnim=",
+         *  "Dominator.FirstAnimHeight=", "Dominator.SecondAnim=",
+         *  "Dominator.Ripple=", "Dominator.Damage=", "Dominator.Warhead=",
+         *  "Dominator.Capture=", "Dominator.CaptureBuildings=").
+         */
+        int DominatorDelay;
+        const AnimTypeClass *DominatorFirstAnim;
+        int DominatorFirstAnimHeight;
+        const AnimTypeClass *DominatorSecondAnim;
+        bool DominatorRipple;
+        int DominatorDamage;
+        const WarheadTypeClass *DominatorWarhead;
+        bool DominatorCapture;
+        bool DominatorCaptureBuildings;
         const WarheadTypeClass *MutateWarhead;
 };

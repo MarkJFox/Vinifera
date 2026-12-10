@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 
 - `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Wirkt nur bei neuen Typen; ohne Angabe gilt der Standard des Typs. Bei Original-Superwaffen (Ion Cannon, Nuke, …) ändert der Schlüssel nichts an der Wirkung, er legt dort nur den Reichweitenkreis fest (siehe unten).
 - **Reichweitenkreis** (wie RA2/YR): Solange der Spieler mit der Superwaffe zielt, zeigt eine Ellipse um die Zelle unter dem Mauszeiger, welche Zellen die Wirkung erreicht. Gleiche Darstellung wie der Waffenkreis der Verteidigungsgebäude. Nur lokale Anzeige, kein Einfluss auf Wirkung oder Mehrspieler-Sync.
-  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain und GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicReveal 3, SpyPlane 5. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
+  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain und GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
   - Original-Superwaffen zeigen einen Kreis nur, wenn `SW.Range=` oder `SW.RangeIndicator=` gesetzt ist. Die Wirkung bleibt dabei unverändert (Ion Cannon/Nuke: über die Sprengköpfe, z.B. `CellSpread=`); den Wert also passend zur echten Wirkung wählen.
   - `SW.RangeIndicator=` – Radius des Kreises in Zellen, nur Anzeige (überschreibt den automatischen Wert; z.B. Lightning Storm mit `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – keinen Kreis zeigen (Standard `yes`).
@@ -475,7 +475,7 @@ Schützt die eigenen Gebäude im Bereich um das Ziel kurz vor jedem Schaden (For
 | `ForceShield.PowerOutage=` | 1000 | Stromausfall des Besitzers in Frames, beginnt sofort (YR `ForceShieldBlackoutDuration=`); 0 = keiner. |
 | `ForceShield.Units=` | no | `yes`: auch Einheiten im Bereich schützen (YR: nur Gebäude). |
 | `ForceShield.Allies=` | no | `yes`: auch Gebäude (und mit `ForceShield.Units=yes` Einheiten) von Verbündeten schützen. |
-| `ForceShield.Animation=` | – | Animation an jedem geschützten Objekt (YR `ForceShieldInvokeAnim=`). |
+| `ForceShield.Animation=` | – | Animation an jedem geschützten Objekt (YR `ForceShieldInvokeAnim=`). Eine einzelne Hauptanimation an der Zielzelle über das allgemeine `SW.Animation=` (mit `SW.AnimationHeight=`, `SW.AnimationVisibility=`). |
 | `ForceShield.Sound=` | – | Ton am Ziel. |
 
 - Einfärbung: `[AudioVisual] ForceShieldTint=Rot,Grün,Blau` in Prozent (0–200) wie `IronCurtainTint=`, z.B. `ForceShieldTint=60,60,170` für Blau. Ohne Angabe gilt `IronCurtainTint=`.
@@ -521,6 +521,64 @@ Prüfpunkte:
 4. `ForceShield.Units=yes` → auch Einheiten werden geschützt; `ForceShield.Allies=yes` → auch Gebäude von Verbündeten.
 5. Speichern/Laden während Schutz und Ausfall → beides läuft weiter und endet richtig.
 6. KI-Gegner mit der Superwaffe angreifen → er schützt die angegriffenen Gebäude.
+
+### `Type=PsychicDominator`
+
+Übernimmt alle Einheiten im Bereich um das Ziel dauerhaft (Psychic Dominator aus Yuri's Revenge). Optional nimmt vorher alles im Bereich Schaden; was dabei stirbt, wird nicht übernommen. Übernommene Einheiten behalten Gesundheit und Veteranenstatus.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `SW.Range=` | 3 | Radius in Zellen. Gebäude zählen, wenn eine ihrer Zellen im Bereich liegt. |
+| `SW.AffectsHouse=` | all | wen Schaden und Übernahme treffen: `all`, `owner`, `allies`, `enemies`. Eigene Objekte werden nie „übernommen“, nehmen bei `all` aber Schaden. |
+| `Dominator.Delay=` | 0 | Frames vom Abfeuern bis zur Wirkung (Zeit für `Dominator.FirstAnim=`). |
+| `Dominator.FirstAnim=` | – | Animation beim Abfeuern über dem Ziel. |
+| `Dominator.FirstAnimHeight=` | 0 | Höhe dieser Animation in Leptons über dem Boden. |
+| `Dominator.SecondAnim=` | – | Animation am Ziel, wenn die Wirkung eintritt. |
+| `Dominator.Ripple=` | yes | Wellen-Effekt der Ionenkanone am Ziel, wenn die Wirkung eintritt – nur die Welle, ohne Einschlag und Schaden der Ionenkanone. Wie bei der Ionenkanone wackeln Fahrzeuge in der Welle und Einheiten können kurz ausweichen. |
+| `Dominator.Damage=` | 0 | Schaden an allem im Bereich; 0 = keiner. |
+| `Dominator.Warhead=` | `[CombatDamage] C4Warhead=` | Sprengkopf für `Dominator.Damage=`. |
+| `Dominator.Capture=` | yes | `no`: nur Schaden, keine Übernahme. |
+| `Dominator.CaptureBuildings=` | no | `yes`: auch Gebäude übernehmen (YR: nur Einheiten und Infanterie). |
+
+- Neuer Schlüssel am Technotyp: `ImmuneToPsionics=yes` – wird vom Psychic Dominator nicht übernommen (wie in YR); Schaden nimmt er trotzdem.
+- Fliegende Flugzeuge sind nicht betroffen.
+- Übernommene Objekte wechseln über `TechnoClass::Captured` den Besitzer, wie bei der Trigger-Aktion „Change House“.
+- KI: zielt auf die größte Gruppe gegnerischer Objekte, die sie übernehmen kann (mindestens 3 im Bereich).
+
+Test:
+```ini
+[SuperWeaponTypes]
+16=PsychicDominatorSpecial
+
+[PsychicDominatorSpecial]
+Name=Psychic Dominator
+Type=PsychicDominator
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=3
+Dominator.Delay=30
+;Dominator.FirstAnim=
+;Dominator.FirstAnimHeight=0
+;Dominator.SecondAnim=
+Dominator.Ripple=yes
+Dominator.Damage=50
+Dominator.Capture=yes
+Dominator.CaptureBuildings=no
+IsPowered=true
+RechargeTime=1
+SidebarImage=IonIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=PsychicDominatorSpecial
+```
+
+Prüfpunkte:
+1. Auf eine Gruppe gegnerischer Einheiten → nach 2 Sekunden Welleneffekt, alle nehmen Schaden und gehören danach dir (Hausfarbe wechselt, sie lassen sich steuern).
+2. Gebäude im Bereich nehmen Schaden, bleiben aber beim Gegner; mit `Dominator.CaptureBuildings=yes` werden auch sie übernommen.
+3. Einen Einheitentyp mit `ImmuneToPsionics=yes` in den Bereich stellen → er bleibt beim Gegner.
+4. `Dominator.Capture=no` → nur Schaden.
+5. Speichern/Laden während `Dominator.Delay=` läuft → die Wirkung tritt nach dem Laden ein.
 
 ## Funktionsweise
 

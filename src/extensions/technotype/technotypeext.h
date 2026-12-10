@@ -95,6 +95,12 @@ public:
     bool IsImmuneToEMP;
 
     /**
+     *  Aftermath: Is this object immune to psionic effects (Type=PsychicDominator
+     *  super weapon captures it not)? As "ImmuneToPsionics=" in Yuri's Revenge.
+     */
+    bool IsImmuneToPsionics;
+
+    /**
      *  Can this object acquire targets that are within its weapons range
      *  and attack them automatically?
      */

@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; cursor when the target is invalid (default: EMP
 
 - `SW.Range=` – range of the effect in cells (floating point, as in Ares). Affects new types only; without a value the type's default applies. On original super weapons (Ion Cannon, Nuke, …) the key does not change the effect, it only sets the range circle there (see below).
 - **Range circle** (as in RA2/YR): while the player targets with the super weapon, an ellipse around the cell under the mouse shows which cells the effect reaches. Same look as the weapon range circle of the defenses. Local display only, no influence on the effect or multiplayer sync.
-  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain and GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
+  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain and GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
   - Original super weapons show a circle only if `SW.Range=` or `SW.RangeIndicator=` is set. Their effect stays unchanged (Ion Cannon/Nuke: through their warheads, e.g. `CellSpread=`), so pick a value that matches the real effect.
   - `SW.RangeIndicator=` – radius of the circle in cells, display only (overrides the automatic value; e.g. a Lightning Storm with `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – show no circle (default `yes`).
@@ -475,7 +475,7 @@ Protects the own buildings in the area around the target from all damage for a s
 | `ForceShield.PowerOutage=` | 1000 | Power outage of the owner in frames, starts right away (YR `ForceShieldBlackoutDuration=`); 0 = none. |
 | `ForceShield.Units=` | no | `yes`: protect units in the area too (YR: buildings only). |
 | `ForceShield.Allies=` | no | `yes`: protect allied buildings too (and with `ForceShield.Units=yes` allied units). |
-| `ForceShield.Animation=` | – | Animation on each protected object (YR `ForceShieldInvokeAnim=`). |
+| `ForceShield.Animation=` | – | Animation on each protected object (YR `ForceShieldInvokeAnim=`). A single main animation at the target cell comes from the general `SW.Animation=` (with `SW.AnimationHeight=`, `SW.AnimationVisibility=`). |
 | `ForceShield.Sound=` | – | Sound at the target. |
 
 - Tint: `[AudioVisual] ForceShieldTint=red,green,blue` in percent (0–200) like `IronCurtainTint=`, e.g. `ForceShieldTint=60,60,170` for blue. Without it, `IronCurtainTint=` applies.
@@ -521,6 +521,64 @@ Check points:
 4. `ForceShield.Units=yes` → units are protected too; `ForceShield.Allies=yes` → allied buildings too.
 5. Save/load during protection and outage → both continue and end correctly.
 6. Attack an AI opponent that has the super weapon → it protects the attacked buildings.
+
+### `Type=PsychicDominator`
+
+Takes over all units in the area around the target for good (Psychic Dominator from Yuri's Revenge). Optionally everything in the area takes damage first; whatever dies is not taken over. Captured units keep their health and veterancy.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SW.Range=` | 3 | Radius in cells. Buildings count if one of their cells is in the area. |
+| `SW.AffectsHouse=` | all | Whom damage and capture affect: `all`, `owner`, `allies`, `enemies`. Own objects are never "captured", but with `all` they take damage. |
+| `Dominator.Delay=` | 0 | Frames from firing to the effect (time for `Dominator.FirstAnim=`). |
+| `Dominator.FirstAnim=` | – | Animation above the target when fired. |
+| `Dominator.FirstAnimHeight=` | 0 | Height of that animation in leptons above the ground. |
+| `Dominator.SecondAnim=` | – | Animation at the target when the effect happens. |
+| `Dominator.Ripple=` | yes | Ion Cannon ripple at the target when the effect happens – the ripple only, without the Ion Cannon blast and damage. As with the Ion Cannon, vehicles in the ripple wobble and units may briefly scatter. |
+| `Dominator.Damage=` | 0 | Damage to everything in the area; 0 = none. |
+| `Dominator.Warhead=` | `[CombatDamage] C4Warhead=` | Warhead for `Dominator.Damage=`. |
+| `Dominator.Capture=` | yes | `no`: damage only, no capture. |
+| `Dominator.CaptureBuildings=` | no | `yes`: capture buildings too (YR: only units and infantry). |
+
+- New key on techno types: `ImmuneToPsionics=yes` – not captured by the Psychic Dominator (as in YR); it still takes damage.
+- Flying aircraft are not affected.
+- Captured objects change owner through `TechnoClass::Captured`, as with the trigger action "Change House".
+- AI: targets the largest group of enemy objects it can capture (at least 3 in the area).
+
+Test:
+```ini
+[SuperWeaponTypes]
+16=PsychicDominatorSpecial
+
+[PsychicDominatorSpecial]
+Name=Psychic Dominator
+Type=PsychicDominator
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=3
+Dominator.Delay=30
+;Dominator.FirstAnim=
+;Dominator.FirstAnimHeight=0
+;Dominator.SecondAnim=
+Dominator.Ripple=yes
+Dominator.Damage=50
+Dominator.Capture=yes
+Dominator.CaptureBuildings=no
+IsPowered=true
+RechargeTime=1
+SidebarImage=IonIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=PsychicDominatorSpecial
+```
+
+Check points:
+1. Fire at a group of enemy units → after 2 seconds a ripple, all take damage and then belong to you (house color changes, they can be controlled).
+2. Buildings in the area take damage but stay with the enemy; with `Dominator.CaptureBuildings=yes` they are captured too.
+3. Put a unit type with `ImmuneToPsionics=yes` in the area → it stays with the enemy.
+4. `Dominator.Capture=no` → damage only.
+5. Save/load while `Dominator.Delay=` runs → the effect happens after loading.
 
 ## How It Works
 

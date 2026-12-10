@@ -52,6 +52,7 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     UncloakSound(VOC_NONE),
     IsShakeScreen(false),
     IsImmuneToEMP(false),
+    IsImmuneToPsionics(false),
     IsCanPassiveAcquire(true),
     IsCanRetaliate(true),
     IsLegalTargetComputer(true),
@@ -268,6 +269,7 @@ void TechnoTypeClassExtension::Object_CRC(CRCEngine &crc) const
 {
     crc(IsShakeScreen);
     crc(IsImmuneToEMP);
+    crc(IsImmuneToPsionics);
     crc(ShakePixelYHi);
     crc(ShakePixelYLo);
     crc(ShakePixelXHi);
@@ -398,6 +400,7 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     UncloakSound = ini.Get_VocType(ini_name, "UncloakSound", UncloakSound);
     IsShakeScreen = ini.Get_Bool(ini_name, "CanShakeScreen", IsShakeScreen);
     IsImmuneToEMP = ini.Get_Bool(ini_name, "ImmuneToEMP", IsImmuneToEMP);
+    IsImmuneToPsionics = ini.Get_Bool(ini_name, "ImmuneToPsionics", IsImmuneToPsionics);
     IsCanPassiveAcquire = ini.Get_Bool(ini_name, "CanPassiveAcquire", IsCanPassiveAcquire);
     IsCanRetaliate = ini.Get_Bool(ini_name, "CanRetaliate", IsCanRetaliate);
     IsLegalTargetComputer = ini.Get_Bool(ini_name, "AILegalTarget", IsLegalTargetComputer);
