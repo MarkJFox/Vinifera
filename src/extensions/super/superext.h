@@ -114,4 +114,48 @@ SuperClassExtension final : public AbstractClassExtension
         bool IsChronoPending;
         bool IsChronoKeepCharge;
         bool IsChronoCancelSent;
+
+        /**
+         *  Aftermath: Type=VeinBloom - the vein fields of this super weapon
+         *  (several when it recharges faster than a field withers) and the
+         *  vein cells they placed. Only cells that were not solid veins
+         *  before belong to a field, so veins of the map or of a veinhole
+         *  monster are never removed. Saved after the raw data; the
+         *  vectors are used up to the counts.
+         */
+        enum VeinPhaseType : char {
+            VEIN_PHASE_GROW,
+            VEIN_PHASE_HOLD,
+            VEIN_PHASE_SHRINK,
+        };
+
+        struct VeinFieldStruct {
+            short X;
+            short Y;
+            short ID;
+            VeinPhaseType Phase;
+            char Pad;
+            int Ring;
+            int MaxRing;
+            long NextFrame;
+
+            bool operator==(const VeinFieldStruct &that) const { return ID == that.ID; }
+            bool operator!=(const VeinFieldStruct &that) const { return ID != that.ID; }
+        };
+
+        struct VeinCellStruct {
+            short X;
+            short Y;
+            short Ring;
+            short Field;
+
+            bool operator==(const VeinCellStruct &that) const { return X == that.X && Y == that.Y && Field == that.Field; }
+            bool operator!=(const VeinCellStruct &that) const { return !(*this == that); }
+        };
+
+        int VeinFieldCount;
+        int VeinCellCount;
+        short VeinNextFieldID;
+        VectorClass<VeinFieldStruct> VeinFields;
+        VectorClass<VeinCellStruct> VeinCells;
 };

@@ -10,6 +10,7 @@
 #include "always.h"
 
 #include "supertypeext.h"
+#include <algorithm>
 
 #include "bsurface.h"
 #include "ccini.h"
@@ -127,7 +128,13 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     ChronoBlastAnim(nullptr),
     ChronoBlastDestAnim(nullptr),
     ChronoSinkAnim(nullptr),
-    MutateWarhead(nullptr)
+    MutateWarhead(nullptr),
+    VeinGrowDelay(3),
+    VeinDuration(900),
+    VeinShrinkDelay(3),
+    VeinOnBuildings(false),
+    VeinDamage(-1),
+    VeinWarhead(nullptr)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -236,6 +243,7 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(MutateIgnore, "MutateIgnore");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateAnimation, "MutateAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateWarhead, "MutateWarhead");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinWarhead, "VeinWarhead");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ForceShieldAnimation, "ForceShieldAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorFirstAnim, "DominatorFirstAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorSecondAnim, "DominatorSecondAnim");
@@ -358,6 +366,11 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(DominatorCaptureBuildings);
     crc(ChronoKillInfantry);
     crc(ChronoKillUnwarpable);
+    crc(VeinGrowDelay);
+    crc(VeinDuration);
+    crc(VeinShrinkDelay);
+    crc(VeinOnBuildings);
+    crc(VeinDamage);
 }
 
 
@@ -540,6 +553,13 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     ChronoBlastDestAnim = TGet_Class(ini, ini_name, "Chrono.BlastDestAnim", const_cast<AnimTypeClass *>(ChronoBlastDestAnim));
     ChronoSinkAnim = TGet_Class(ini, ini_name, "Chrono.SinkAnim", const_cast<AnimTypeClass *>(ChronoSinkAnim));
     MutateWarhead = TGet_Class(ini, ini_name, "Mutate.Warhead", const_cast<WarheadTypeClass *>(MutateWarhead));
+
+    VeinGrowDelay = std::max(0, ini.Get_Int(ini_name, "Veins.GrowDelay", VeinGrowDelay));
+    VeinDuration = std::max(0, ini.Get_Int(ini_name, "Veins.Duration", VeinDuration));
+    VeinShrinkDelay = std::max(0, ini.Get_Int(ini_name, "Veins.ShrinkDelay", VeinShrinkDelay));
+    VeinOnBuildings = ini.Get_Bool(ini_name, "Veins.OnBuildings", VeinOnBuildings);
+    VeinDamage = ini.Get_Int(ini_name, "Veins.Damage", VeinDamage);
+    VeinWarhead = TGet_Class(ini, ini_name, "Veins.Warhead", const_cast<WarheadTypeClass *>(VeinWarhead));
 
     IsInitialized = true;
     

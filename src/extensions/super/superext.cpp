@@ -16,6 +16,7 @@
 #include "lightsource.h"
 #include "tibsun_globals.h"
 #include "wwcrc.h"
+#include "vinifera_saveload.h"
 
 
 /**
@@ -46,7 +47,12 @@ SuperClassExtension::SuperClassExtension(const SuperClass *this_ptr) :
     ChronoSource(0, 0),
     IsChronoPending(false),
     IsChronoKeepCharge(false),
-    IsChronoCancelSent(false)
+    IsChronoCancelSent(false),
+    VeinFieldCount(0),
+    VeinCellCount(0),
+    VeinNextFieldID(0),
+    VeinFields(),
+    VeinCells()
 {
     SuperExtensions.Add(this);
 }
@@ -126,6 +132,9 @@ HRESULT SuperClassExtension::Load(IStream *pStm)
      */
     IsChronoCancelSent = false;
 
+    Load_Primitive_Vector(pStm, VeinFields);
+    Load_Primitive_Vector(pStm, VeinCells);
+
     return hr;
 }
 
@@ -141,6 +150,9 @@ HRESULT SuperClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     if (FAILED(hr)) {
         return hr;
     }
+
+    Save_Primitive_Vector(pStm, VeinFields);
+    Save_Primitive_Vector(pStm, VeinCells);
 
     return hr;
 }
@@ -174,4 +186,6 @@ void SuperClassExtension::Object_CRC(CRCEngine &crc) const
     crc(LightningEnd);
     crc(LightningPendingCount);
     crc(IsChronoPending);
+    crc(VeinFieldCount);
+    crc(VeinCellCount);
 }

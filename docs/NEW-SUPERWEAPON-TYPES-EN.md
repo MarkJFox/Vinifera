@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; cursor when the target is invalid (default: EMP
 
 - `SW.Range=` – range of the effect in cells (floating point, as in Ares). Affects new types only; without a value the type's default applies. On original super weapons (Ion Cannon, Nuke, …) the key does not change the effect, it only sets the range circle there (see below).
 - **Range circle** (as in RA2/YR): while the player targets with the super weapon, an ellipse around the cell under the mouse shows which cells the effect reaches. Same look as the weapon range circle of the defenses. Local display only, no influence on the effect or multiplayer sync.
-  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain, GeneticMutator and ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
+  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain, GeneticMutator and ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3. ParaDrop and ParaBomb have no area of effect and show no circle.
   - Original super weapons show a circle only if `SW.Range=` or `SW.RangeIndicator=` is set. Their effect stays unchanged (Ion Cannon/Nuke: through their warheads, e.g. `CellSpread=`), so pick a value that matches the real effect.
   - `SW.RangeIndicator=` – radius of the circle in cells, display only (overrides the automatic value; e.g. a Lightning Storm with `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – show no circle (default `yes`).
@@ -655,6 +655,69 @@ Check points:
 7. Destroy/sell the Chronosphere building while the destination is chosen → the placement animation disappears, targeting mode ends.
 8. Save/load between the two clicks → after loading the targeting mode is gone, the area is dropped and the Chronosphere is still ready.
 
+### `Type=VeinBloom`
+
+Grows a field of Tiberian Sun veins around the target, ring by ring from the centre to `SW.Range=`. The field stays for `Veins.Duration=` frames and then withers from the outside in. There is no veinhole monster: the veins attack with the game's own vein logic (animation `[General] VeinAttack=`, damage every second frame to everything standing in a solid vein cell).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SW.Range=` | 3 | Radius of the field in cells. |
+| `Veins.GrowDelay=` | 3 | Frames per ring while growing; 0 = the whole field at once. |
+| `Veins.Duration=` | 900 | Frames the finished field stays (900 = about 1 minute at normal game speed). |
+| `Veins.ShrinkDelay=` | 3 | Frames per ring while withering from the outside in; 0 = all at once. |
+| `Veins.OnBuildings=` | no | `yes`: veins also grow under buildings and attack them. `no`: cells with buildings stay clear. |
+| `Veins.Damage=` | -1 | Damage per hit in this field; -1 = `[General] VeinDamage=`. |
+| `Veins.Warhead=` | `[CombatDamage] VeinholeWarhead=` | Warhead of the hits in this field. |
+| `SW.AffectsHouse=` | all | who the field attacks: `all`, `owner`, `allies` (including the owner), `enemies`. Spared units show the attack animation but take no damage. |
+
+- `Veins.Damage=`, `Veins.Warhead=` and `SW.AffectsHouse=` apply only to veins of this field. Veins of the map and of the veinhole monster keep `VeinDamage=` and `VeinholeWarhead=`.
+- The game decides where veins may grow, as for the veinhole monster: not on water, rock, ice or beach, not next to such terrain, not on or next to other overlays (Tiberium, walls, bridges) and not on steep slopes. The field is therefore often ragged. Gentle slopes get slope veins without damage.
+- Cells that already had solid veins (map, veinhole monster, another field) do not belong to the field and stay when it withers.
+- Veins are terrain `Weeds` (`[Weeds]` in rules.ini): slower to cross, impassable for ships, not buildable.
+- A weed eater can harvest the field; harvested cells are skipped when it withers.
+- If the super weapon recharges faster than a field stays, several fields run at the same time.
+- Kills by the veins are credited to no one (as with normal veins).
+- Sound/effect at the target through `SW.Animation=` (as with the other types).
+- AI: like the Multi Missile and Chemical Missile, it targets the enemy building with the highest threat (cloaked buildings rated at random).
+
+Test:
+```ini
+[SuperWeaponTypes]
+18=VeinBloomSpecial
+
+[VeinBloomSpecial]
+Name=Vein Bloom
+Type=VeinBloom
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=3
+Veins.GrowDelay=3
+Veins.Duration=900
+Veins.ShrinkDelay=3
+Veins.OnBuildings=no
+Veins.Damage=-1                ; e.g. 10 for more damage than normal veins
+;Veins.Warhead=
+SW.AffectsHouse=enemies
+IsPowered=true
+RechargeTime=1
+SidebarImage=IonIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=VeinBloomSpecial
+```
+
+Checkpoints:
+1. On open ground → the veins visibly grow ring by ring, stay for about a minute and then wither from the outside in; in the end the thin edge pieces are gone too.
+2. On enemy vehicles and infantry → they are attacked at once; so is anyone driving into the field.
+3. `SW.AffectsHouse=enemies` → own units in the field take no damage.
+4. `Veins.Damage=10` → units in the field die faster than on normal map veins; normal veins do the same damage as before.
+5. Next to a base → cells with buildings stay clear. With `Veins.OnBuildings=yes` veins grow under the buildings and damage them.
+6. Field over existing map veins → after withering the map veins are still there.
+7. Near water, cliffs or Tiberium → gaps remain there.
+8. Save/load while the field grows or stays → it carries on normally afterwards and disappears.
+9. `Veins.GrowDelay=0`, `Veins.ShrinkDelay=0` → the field appears and disappears all at once.
+
 ## How It Works
 
 | Place | Address | Behavior |
@@ -666,6 +729,7 @@ Check points:
 | `HouseClass::Super_Weapon_Handler` | hook `0x004BD2E7` (after the prologue, EDI = house) | runs every frame for every house: calls `Update()` for each of the house's super weapons with an active effect (`SuperClassExtension::IsEffectActive`), regardless of whether the super weapon is still present. |
 | `UnitClass::AI` | hooks `0x0064E23D`, `0x0064E299` (sinking step) | remember the position before the sinking step and scale its movement with `SinkingSpeed=`; the remainder per axis stays in `UnitClassExtension::SinkRemainder` for the next frame. |
 | `TechnoClass` rocking AI (`0x00638790`) | hook `0x006387EB` | tilts sinking objects forwards by 0.03 rad × `SinkingSpeed=` per frame instead of 0.03 rad (up to 45°). |
+| `AnimClass::AI` | existing replacement `0x00414E80` | vein attack animation in a cell of a VeinBloom field → `VeinBloomSuperWeaponType::Vein_Attack_AI` with the field's `Veins.Damage=`, `Veins.Warhead=` and `SW.AffectsHouse=`; otherwise the original `AnimClass::Vein_Attack_AI` (`0x004166C0`). The field itself uses the game's `CellClass::Place_Veins` (`0x0045B760`) and `CellClass::Redraw_Veins` (`0x0045B200`). |
 | `SuperClass::Discharged` | hook `0x0060BAC3` (after the call to `Place`) | if the click was only a targeting step (`SuperClassExtension::IsChronoKeepCharge`, e.g. the ChronoSphere's first click or its cancel), it jumps to the epilogue `0x0060BAFA`: `IsReady` stays, no recharge. |
 | Super weapon aircraft (`SuperWeaponAircraft`) | in hook `0x004BD2E7` | `Launch` creates the aircraft at the map edge, optionally loads cargo (paradrop) and spreads it over the aircraft; from the target on, one passenger jumps every `ParaDrop.Delay` frames (aircraft type, default 5), alternating left/right of the flight path (`ObjectClass::Paradrop`). `Launch` (loaners, state in `AircraftClassExtension`: super weapon, stage, target, exit cell). `Update` steers them every frame: keep the course, call `NewSuperWeaponType::Aircraft_Arrived` at the target, then fly to the exit cell and `Delete_Me` there. Basis for Spy Plane, Paradrop and Parabombs. |
 | `BulletClass::AI` | hook `0x00444707` (after `ObjectClass::AI`) | projectile on a parachute (`IsFalling`, e.g. a parabomb) → skip the rest of the bullet logic so it only sinks on the parachute instead of falling with its own ballistics. After landing, a `Dropping=yes` projectile explodes. |
@@ -690,7 +754,7 @@ Sidebar, network event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Dis
 
 ## Save Games
 
-`NewType`, `Range` and `RevealDelay` live in `SuperWeaponTypeClassExtension`, the effect state in `SuperClassExtension`. Both are saved with the binary block of their extension and included in the CRC; a growing circle continues after loading. The save version was raised (`0x210001`), old save games are rejected.
+`NewType`, `Range` and `RevealDelay` live in `SuperWeaponTypeClassExtension`, the effect state in `SuperClassExtension`. Both are saved with the binary block of their extension and included in the CRC; a growing circle continues after loading. The save version was raised (`0x210001`), old save games are rejected. The fields and cells of `Type=VeinBloom` (`VeinFields`, `VeinCells`) are saved as separate lists after the binary block.
 
 ## Open Points
 

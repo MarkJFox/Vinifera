@@ -10,6 +10,7 @@
 #include "always.h"
 
 #include "animext_hooks.h"
+#include "swtype_veinbloom.h"
 
 #include "anim.h"
 #include "animext.h"
@@ -273,7 +274,13 @@ void AnimClassExt::_AI()
     }
     else if (IsActive) {
         if (Class->IsVeins) {
-            Vein_Attack_AI();
+            /**
+             *  Aftermath: veins of a VeinBloom field attack with the values
+             *  of their super weapon.
+             */
+            if (!VeinBloomSuperWeaponType::Vein_Attack_AI(this)) {
+                Vein_Attack_AI();
+            }
         }
 
         if (Class->IsAnimatedTiberium) {

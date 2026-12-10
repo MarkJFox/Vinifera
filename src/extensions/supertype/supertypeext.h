@@ -342,4 +342,21 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         const AnimTypeClass *ChronoBlastDestAnim;
         const AnimTypeClass *ChronoSinkAnim;
         const WarheadTypeClass *MutateWarhead;
+
+        /**
+         *  Aftermath: Type=VeinBloom - frames per ring while the veins grow
+         *  ("Veins.GrowDelay=", 0 = all at once), frames the grown field
+         *  stays ("Veins.Duration="), frames per ring while it withers from
+         *  the outside in ("Veins.ShrinkDelay=", 0 = all at once), may veins
+         *  grow under buildings ("Veins.OnBuildings="), damage and warhead
+         *  of the field's vein attacks ("Veins.Damage=", -1 = [General]
+         *  VeinDamage=; "Veins.Warhead=", default [CombatDamage]
+         *  VeinholeWarhead=). SW.AffectsHouse= picks who the field attacks.
+         */
+        int VeinGrowDelay;
+        int VeinDuration;
+        int VeinShrinkDelay;
+        bool VeinOnBuildings;
+        int VeinDamage;
+        const WarheadTypeClass *VeinWarhead;
 };
