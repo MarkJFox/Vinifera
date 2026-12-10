@@ -101,4 +101,17 @@ SuperClassExtension final : public AbstractClassExtension
          *  storm (Lightning.CloudDelay=).
          */
         long LightningNextCloud;
+
+        /**
+         *  Aftermath: Type=ChronoSphere - the area picked with the first
+         *  click while the destination is chosen (IsChronoPending). The
+         *  super weapon stays charged until the second click.
+         *  IsChronoKeepCharge tells SuperClass::Discharged not to use up the
+         *  charge for the click just handled. IsChronoCancelSent is local to
+         *  the owning client: the cancel event is on its way.
+         */
+        Cell ChronoSource;
+        bool IsChronoPending;
+        bool IsChronoKeepCharge;
+        bool IsChronoCancelSent;
 };

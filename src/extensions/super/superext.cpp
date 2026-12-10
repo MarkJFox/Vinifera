@@ -42,7 +42,11 @@ SuperClassExtension::SuperClassExtension(const SuperClass *this_ptr) :
     LightningActivated(0),
     LightningLight(nullptr),
     LightningLightIntensity(0),
-    LightningNextCloud(0)
+    LightningNextCloud(0),
+    ChronoSource(0, 0),
+    IsChronoPending(false),
+    IsChronoKeepCharge(false),
+    IsChronoCancelSent(false)
 {
     SuperExtensions.Add(this);
 }
@@ -117,6 +121,11 @@ HRESULT SuperClassExtension::Load(IStream *pStm)
     LightningLight = nullptr;
     LightningLightIntensity = 0;
 
+    /**
+     *  The cancel event of a ChronoSphere belongs to the session that sent it.
+     */
+    IsChronoCancelSent = false;
+
     return hr;
 }
 
@@ -164,4 +173,5 @@ void SuperClassExtension::Object_CRC(CRCEngine &crc) const
     crc(LightningStart);
     crc(LightningEnd);
     crc(LightningPendingCount);
+    crc(IsChronoPending);
 }

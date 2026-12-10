@@ -319,5 +319,27 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         const WarheadTypeClass *DominatorWarhead;
         bool DominatorCapture;
         bool DominatorCaptureBuildings;
+
+        /**
+         *  Aftermath: Type=ChronoSphere (Red Alert 2) - the first click picks
+         *  the area, the second the destination. Infantry dies, units that
+         *  cannot stand at the destination are put there anyway (in water
+         *  they sink, elsewhere they are destroyed) or stay
+         *  ("Chrono.KillInfantry=", "Chrono.KillUnwarpable="). Animations: per
+         *  unit on leaving and arriving ("Chrono.WarpOutAnim=",
+         *  "Chrono.WarpInAnim="), at the picked area while the destination
+         *  is chosen ("Chrono.PlacementAnim=", runs until fired or
+         *  cancelled), at area and destination when fired
+         *  ("Chrono.BlastAnim=", "Chrono.BlastDestAnim=") and where a unit
+         *  sinks ("Chrono.SinkAnim=").
+         */
+        bool ChronoKillInfantry;
+        bool ChronoKillUnwarpable;
+        const AnimTypeClass *ChronoWarpOutAnim;
+        const AnimTypeClass *ChronoWarpInAnim;
+        const AnimTypeClass *ChronoPlacementAnim;
+        const AnimTypeClass *ChronoBlastAnim;
+        const AnimTypeClass *ChronoBlastDestAnim;
+        const AnimTypeClass *ChronoSinkAnim;
         const WarheadTypeClass *MutateWarhead;
 };

@@ -1783,6 +1783,87 @@ DEFINE_HOOK(0x00651122, Unit_Class_Try_To_Deploy_AI_Persist_Tag_Patch, 10)
 
 
 /**
+ *  Aftermath: The coordinate of a sinking unit before this frame's sinking
+ *  step (UnitClass::AI, EAX = result of the coordinate call). Used by the
+ *  hook below in the same call.
+ */
+static Coord SinkingBaseCoord;
+
+DEFINE_HOOK(0x0064E23D, _UnitClass_AI_Sinking_Base_Patch, 6)
+{
+    GET(const Coord *, coord, EAX);
+
+    SinkingBaseCoord = *coord;
+
+    return 0;
+}
+
+
+/**
+ *  Aftermath: Slows down (or speeds up) sinking with SinkingSpeed=.
+ *
+ *  UnitClass::AI moves a sinking unit (TechnoClass::IsSinking: broken ice,
+ *  ChronoSphere into water) every frame 9 leptons down and a little in its
+ *  facing, then removes it once it is 400 leptons below ground. The hook
+ *  scales this step before it is applied (the new coordinate is at
+ *  ESP+0x14); the fraction carries over to the next frame, so the movement
+ *  stays smooth and deterministic.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x0064E299, _UnitClass_AI_Sinking_Speed_Patch, 5)
+{
+    GET(UnitClass *, this_ptr, ESI);
+
+    const int percent = RuleExtension->SinkingSpeedPercent;
+    if (percent == 100) {
+        return 0;
+    }
+
+    UnitClassExtension *unit_ext = Extension::Fetch(this_ptr);
+    if (unit_ext == nullptr) {
+        return 0;
+    }
+
+    const int base[3] = { SinkingBaseCoord.X, SinkingBaseCoord.Y, SinkingBaseCoord.Z };
+    const int offset[3] = { 0x14, 0x18, 0x1C };
+
+    for (int axis = 0; axis < 3; ++axis) {
+        const int delta = R->Stack<int>(offset[axis]) - base[axis];
+        unit_ext->SinkRemainder[axis] += delta * percent;
+        const int move = unit_ext->SinkRemainder[axis] / 100;
+        unit_ext->SinkRemainder[axis] -= move * 100;
+        R->Stack<int>(offset[axis], base[axis] + move);
+    }
+
+    return 0;
+}
+
+
+/**
+ *  Aftermath: Tilts sinking vehicles at SinkingSpeed= as well.
+ *
+ *  The rocking AI of TechnoClass (0x00638790) tilts a sinking object
+ *  forwards by 0.03 radians per frame up to 45 degrees, which takes less
+ *  than two seconds. With slower sinking the vehicle would sit tilted on
+ *  the water with its rear in the air; the step is scaled the same way as
+ *  the sinking itself. 0x00638ADA is the function's epilogue.
+ *
+ *  @author: Aftermath
+ */
+static_assert(offsetof(TechnoClass, AngleRotatedForwards) == 0x158, "TechnoClass::AngleRotatedForwards must be at 0x158!");
+
+DEFINE_HOOK(0x006387EB, _TechnoClass_Rocking_AI_Sinking_Tilt_Patch, 6)
+{
+    GET(TechnoClass *, this_ptr, ESI);
+
+    this_ptr->AngleRotatedForwards += 0.03f * float(RuleExtension->SinkingSpeedPercent) / 100.0f;
+
+    return 0x00638ADA;
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void UnitClassExtension_Hooks()

@@ -109,6 +109,7 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     ForceShieldTintRed(-1),
     ForceShieldTintGreen(-1),
     ForceShieldTintBlue(-1),
+    SinkingSpeedPercent(100),
     ComesNearWaypointDistance(CELL_LEPTON_W * 5),
     IsAIDetectDisguise(true),
     IsAIOneHarvesterInSingleplayer(true),
@@ -310,6 +311,7 @@ int RulesClassExtension::Get_Object_Size() const
 void RulesClassExtension::Object_CRC(CRCEngine &crc) const
 {
     crc(IsMPAutoDeployMCV);
+    crc(SinkingSpeedPercent);
     crc(IsMPPrePlacedConYards);
     crc(IsBuildOffAlly);
     crc(IsShowSuperWeaponTimers);
@@ -972,6 +974,9 @@ bool RulesClassExtension::AudioVisual(CCINIClass &ini)
             DEBUG_WARNING("Rules: ForceShieldTint=\"{}\" is not \"red,green,blue\", the value is ignored.\n", tint_buffer);
         }
     }
+
+    const float sinking_speed = ini.Get_Float(AUDIOVISUAL, "SinkingSpeed", SinkingSpeedPercent / 100.0f);
+    SinkingSpeedPercent = std::clamp(int(sinking_speed * 100.0f + 0.5f), 1, 1000);
 
     float harvthrottle = ini.Get_Float(AUDIOVISUAL, "HarvesterUnderAttackThrottleTime");
     if (harvthrottle != 0.0) {

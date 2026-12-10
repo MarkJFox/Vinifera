@@ -35,7 +35,8 @@ UnitClassExtension::UnitClassExtension(const UnitClass *this_ptr) :
     Vinifera::Detach::Listener<BuildingClass>(),
     LastDockedBuilding(nullptr),
     IsWaitingForDock(false),
-    IsPlayerOrdered(false)
+    IsPlayerOrdered(false),
+    SinkRemainder{0, 0, 0}
 {
     UnitExtensions.Add(this);
 }

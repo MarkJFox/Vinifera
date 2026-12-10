@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; cursor when the target is invalid (default: EMP
 
 - `SW.Range=` – range of the effect in cells (floating point, as in Ares). Affects new types only; without a value the type's default applies. On original super weapons (Ion Cannon, Nuke, …) the key does not change the effect, it only sets the range circle there (see below).
 - **Range circle** (as in RA2/YR): while the player targets with the super weapon, an ellipse around the cell under the mouse shows which cells the effect reaches. Same look as the weapon range circle of the defenses. Local display only, no influence on the effect or multiplayer sync.
-  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain and GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
+  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain, GeneticMutator and ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
   - Original super weapons show a circle only if `SW.Range=` or `SW.RangeIndicator=` is set. Their effect stays unchanged (Ion Cannon/Nuke: through their warheads, e.g. `CellSpread=`), so pick a value that matches the real effect.
   - `SW.RangeIndicator=` – radius of the circle in cells, display only (overrides the automatic value; e.g. a Lightning Storm with `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – show no circle (default `yes`).
@@ -580,6 +580,81 @@ Check points:
 4. `Dominator.Capture=no` → damage only.
 5. Save/load while `Dominator.Delay=` runs → the effect happens after loading.
 
+### `Type=ChronoSphere`
+
+Chronosphere from Red Alert 2 with two clicks of the same super weapon: the first click picks the area whose units are teleported; right afterwards the player is in targeting mode and picks the destination with the second click. Only this second click uses up the charge. If the player cancels after the first click (right click, another command, clicking the sidebar icon again), the picked area is forgotten, the charge stays and the Chronosphere can be used again at once. There is no second sidebar icon.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SW.Range=` | 1.5 | Radius of the area in cells (= 3×3 cells as in RA2). The circle shows for both clicks. |
+| `SW.AffectsHouse=` | all | whose units travel along: `all` (as in RA2, enemies too), `owner`, `allies`, `enemies`. |
+| `Chrono.KillInfantry=` | yes | `yes`: infantry in the area dies (as in RA2). `no`: it travels along. |
+| `Chrono.KillUnwarpable=` | yes | `yes`: units whose destination cell cannot carry them are moved there anyway, as in RA2: vehicles in water sink, everything else (infantry in water, ships on land, cliffs) is destroyed. `no`: they stay where they were. |
+| `Chrono.PlacementAnim=` | – | runs at the picked area while the destination is chosen (RA2: `CHRONOAR`). Should loop (`LoopStart=`, `LoopEnd=`, `LoopCount=-1`); if it ends anyway, it restarts. Goes away when fired or cancelled. |
+| `Chrono.BlastAnim=` | – | plays at the area when fired (RA2: `CHRONOFD`), the fade-out animation. |
+| `Chrono.BlastDestAnim=` | – | plays at the destination when fired (RA2: `CHRONOTG`). |
+| `Chrono.WarpOutAnim=` | – | per unit, where it disappears (RA2: `WARPOUT`). |
+| `Chrono.WarpInAnim=` | – | per unit, where it arrives (RA2: `WARPIN`). |
+| `Chrono.SinkAnim=` | last entry of `SplashList=` | splash where a vehicle arrives in water and sinks. |
+
+- Travellers are vehicles (and with `Chrono.KillInfantry=no` infantry) on the ground; not buildings and not flying aircraft.
+- Each unit lands at the same offset from the destination cell as it had from the source cell. If that cell is only occupied, the nearest free cell (up to 2 cells) is used. If a building stands there or the cell is off the map, the unit stays at its origin and dies with `Chrono.KillUnwarpable=yes`.
+- As in RA2 the units are not limboed but lifted off the map, moved and put down again (`Mark`). `Unlimbo` would refuse cells the unit cannot enter. Afterwards the code checks the destination cell like RA2's `TeleportLocomotionClass::Check_Landing`.
+- Sinking uses TS's own breaking-ice mechanic: the vehicle sinks and disappears. `[AudioVisual] SinkingSpeed=` sets how fast (a factor, default 1.0 = original, about 3 seconds; 0.5 = half as fast, so twice as long; 0.33 ≈ 9 seconds). The forward tilt (up to 45°, after about 1.7 seconds in the original) is slowed down by the same factor, so the rear does not hover above the water. It applies to all sinking vehicles, breaking ice included.
+- Teleported units keep health, veterancy, cargo and facing, lose their target and go on guard.
+- `SW.Animation=` plays at the clicked cell on each of the two clicks; for the RA2 look use the `Chrono.*Anim=` keys instead.
+- The AI does not use the Chronosphere.
+- Multiplayer: the picked area is game state. Only the player's computer notices the cancel; it sends it to everyone as an event (`EVENT_SPECIAL_PLACE` without a cell).
+
+Test (animations from RA2/YR if available – otherwise comment the lines out):
+```ini
+[SuperWeaponTypes]
+17=ChronoSphereSpecial
+
+[ChronoSphereSpecial]
+Name=Chronosphere
+Type=ChronoSphere
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=1.5
+SW.AffectsHouse=all
+Chrono.KillInfantry=yes
+Chrono.KillUnwarpable=yes
+Chrono.PlacementAnim=CHRONOAR
+Chrono.BlastAnim=CHRONOFD
+Chrono.BlastDestAnim=CHRONOTG
+Chrono.WarpOutAnim=WARPOUT
+Chrono.WarpInAnim=WARPIN
+;Chrono.SinkAnim=
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=ChronoSphereSpecial
+```
+
+`art.ini` for the placement animation (as in YR):
+```ini
+[CHRONOAR]
+Rate=300
+LoopStart=11
+LoopEnd=17
+LoopCount=-1
+StartSound=ChronosphereSelect
+```
+
+Check points:
+1. First click on your own tanks → `Chrono.PlacementAnim=` runs there, the Chronosphere does **not** recharge, targeting mode is active. Click the destination → the placement animation goes, `Chrono.BlastAnim=`/`Chrono.BlastDestAnim=` play, the tanks appear at the destination in the same formation, the Chronosphere recharges.
+2. Right click after the first click → the placement animation disappears, the Chronosphere is still ready and can be used again at once.
+3. Teleport tanks onto water → they appear on the water (splash) and sink. With `Chrono.KillUnwarpable=no` they stay put.
+4. Teleport ships onto land → they appear there and explode.
+5. Take enemy tanks along (`SW.AffectsHouse=all`), e.g. into your own defenses.
+6. Destination overlaps the source area (short jump) → all units arrive.
+7. Destroy/sell the Chronosphere building while the destination is chosen → the placement animation disappears, targeting mode ends.
+8. Save/load between the two clicks → after loading the targeting mode is gone, the area is dropped and the Chronosphere is still ready.
+
 ## How It Works
 
 | Place | Address | Behavior |
@@ -589,6 +664,9 @@ Check points:
 | `SuperWeaponTypeClass::What_Action` | existing replacement `0x0060D6C0` | new type → `Can_Fire_At` (for `PlayerPtr`) decides between `Action` and `ActionOutOfRange`. |
 | `HouseClass::AI_Super_Weapons` | hook `0x004C9EF8` (before the `switch`) | new type → `AI_Choose_Target`; on `true`, `Discharged` is called with the target. Default: the AI does not fire the type. |
 | `HouseClass::Super_Weapon_Handler` | hook `0x004BD2E7` (after the prologue, EDI = house) | runs every frame for every house: calls `Update()` for each of the house's super weapons with an active effect (`SuperClassExtension::IsEffectActive`), regardless of whether the super weapon is still present. |
+| `UnitClass::AI` | hooks `0x0064E23D`, `0x0064E299` (sinking step) | remember the position before the sinking step and scale its movement with `SinkingSpeed=`; the remainder per axis stays in `UnitClassExtension::SinkRemainder` for the next frame. |
+| `TechnoClass` rocking AI (`0x00638790`) | hook `0x006387EB` | tilts sinking objects forwards by 0.03 rad × `SinkingSpeed=` per frame instead of 0.03 rad (up to 45°). |
+| `SuperClass::Discharged` | hook `0x0060BAC3` (after the call to `Place`) | if the click was only a targeting step (`SuperClassExtension::IsChronoKeepCharge`, e.g. the ChronoSphere's first click or its cancel), it jumps to the epilogue `0x0060BAFA`: `IsReady` stays, no recharge. |
 | Super weapon aircraft (`SuperWeaponAircraft`) | in hook `0x004BD2E7` | `Launch` creates the aircraft at the map edge, optionally loads cargo (paradrop) and spreads it over the aircraft; from the target on, one passenger jumps every `ParaDrop.Delay` frames (aircraft type, default 5), alternating left/right of the flight path (`ObjectClass::Paradrop`). `Launch` (loaners, state in `AircraftClassExtension`: super weapon, stage, target, exit cell). `Update` steers them every frame: keep the course, call `NewSuperWeaponType::Aircraft_Arrived` at the target, then fly to the exit cell and `Delete_Me` there. Basis for Spy Plane, Paradrop and Parabombs. |
 | `BulletClass::AI` | hook `0x00444707` (after `ObjectClass::AI`) | projectile on a parachute (`IsFalling`, e.g. a parabomb) → skip the rest of the bullet logic so it only sinks on the parachute instead of falling with its own ballistics. After landing, a `Dropping=yes` projectile explodes. |
 | `UnitClass::Unit_Blit_Voxel` | hook `0x00651F5E` | vehicles made of several voxels (turret/barrel) are drawn through an intermediate image with the raw cell brightness; the brightness now goes through `TechnoClass::Apparent_Brightness` (Iron Curtain darkening, flashing). |

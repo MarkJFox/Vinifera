@@ -261,6 +261,14 @@ public:
     int ForceShieldTintBlue;
 
     /**
+     *  Aftermath: Speed at which sinking vehicles go down (broken ice,
+     *  ChronoSphere into water), in percent of the original speed
+     *  ("SinkingSpeed=" in [AudioVisual], a factor: 1.0 = original,
+     *  0.5 = half as fast, so sinking takes twice as long).
+     */
+    int SinkingSpeedPercent;
+
+    /**
      *  Distance to consider "close enough" for TEVENT_NEAR_WAYPOINT.
      */
     int ComesNearWaypointDistance;

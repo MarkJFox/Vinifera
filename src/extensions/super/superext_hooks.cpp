@@ -127,6 +127,21 @@ DEFINE_HOOK(0x0060BF80, _SuperClass_Place_NewSuperWeaponType_Patch, 6)
     }
 
     const Cell target = (cell != nullptr) ? *cell : CELL_NONE;
+    SuperWeaponType follow_up = SUPER_NONE;
+
+    SuperClassExtension *super_ext = Extension::Fetch(this_ptr);
+    if (super_ext != nullptr) {
+        super_ext->IsChronoKeepCharge = false;
+    }
+
+    /**
+     *  No target cell: the owner cancels a targeting step that is part of
+     *  the game state. The player's targeting mode is left as it is.
+     */
+    if (target == CELL_NONE && new_type->Cancel_Targeting(this_ptr)) {
+        this_ptr->House->IsRecalcNeeded = true;
+        return 0x0060C6D5;
+    }
 
     /**
      *  Same readiness rule as the original targeted types.
@@ -139,6 +154,10 @@ DEFINE_HOOK(0x0060BF80, _SuperClass_Place_NewSuperWeaponType_Patch, 6)
          */
         if (new_type->Can_Fire_At(this_ptr->Class, this_ptr->House, target, nullptr)) {
             if (new_type->Activate(this_ptr, target, player)) {
+
+                if (player) {
+                    follow_up = new_type->Follow_Up_Targeting(this_ptr);
+                }
 
                 /**
                  *  SW.Animation= plays at the target cell, on the ground
@@ -172,12 +191,36 @@ DEFINE_HOOK(0x0060BF80, _SuperClass_Place_NewSuperWeaponType_Patch, 6)
     }
 
     if (player) {
-        Map.TargettingType = SUPER_NONE;
+        Map.TargettingType = follow_up;
     }
 
     this_ptr->House->IsRecalcNeeded = true;
 
     return 0x0060C6D5;
+}
+
+
+/**
+ *  Aftermath: Keeps the charge of a super weapon whose click was only a step
+ *  of its targeting (the ChronoSphere's area, or its cancel).
+ *
+ *  SuperClass::Discharged has just called Place; next it would clear
+ *  IsReady and recharge or remove the super weapon. 0x0060BAFA is its
+ *  "return true" epilogue.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x0060BAC3, _SuperClass_Discharged_KeepCharge_Patch, 7)
+{
+    GET(SuperClass *, this_ptr, ESI);
+
+    SuperClassExtension *super_ext = Extension::Fetch(this_ptr);
+    if (super_ext != nullptr && super_ext->IsChronoKeepCharge) {
+        super_ext->IsChronoKeepCharge = false;
+        return 0x0060BAFA;
+    }
+
+    return 0;
 }
 
 

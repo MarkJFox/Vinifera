@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 
 - `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Wirkt nur bei neuen Typen; ohne Angabe gilt der Standard des Typs. Bei Original-Superwaffen (Ion Cannon, Nuke, …) ändert der Schlüssel nichts an der Wirkung, er legt dort nur den Reichweitenkreis fest (siehe unten).
 - **Reichweitenkreis** (wie RA2/YR): Solange der Spieler mit der Superwaffe zielt, zeigt eine Ellipse um die Zelle unter dem Mauszeiger, welche Zellen die Wirkung erreicht. Gleiche Darstellung wie der Waffenkreis der Verteidigungsgebäude. Nur lokale Anzeige, kein Einfluss auf Wirkung oder Mehrspieler-Sync.
-  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain und GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
+  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain, GeneticMutator und ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
   - Original-Superwaffen zeigen einen Kreis nur, wenn `SW.Range=` oder `SW.RangeIndicator=` gesetzt ist. Die Wirkung bleibt dabei unverändert (Ion Cannon/Nuke: über die Sprengköpfe, z.B. `CellSpread=`); den Wert also passend zur echten Wirkung wählen.
   - `SW.RangeIndicator=` – Radius des Kreises in Zellen, nur Anzeige (überschreibt den automatischen Wert; z.B. Lightning Storm mit `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – keinen Kreis zeigen (Standard `yes`).
@@ -580,6 +580,81 @@ Prüfpunkte:
 4. `Dominator.Capture=no` → nur Schaden.
 5. Speichern/Laden während `Dominator.Delay=` läuft → die Wirkung tritt nach dem Laden ein.
 
+### `Type=ChronoSphere`
+
+Chronosphäre aus Red Alert 2 mit zwei Klicks derselben Superwaffe: Der erste Klick wählt den Bereich, dessen Einheiten teleportiert werden; danach ist der Spieler sofort im Zielmodus und wählt mit dem zweiten Klick das Ziel. Erst dieser zweite Klick verbraucht die Ladung. Bricht der Spieler nach dem ersten Klick ab (Rechtsklick, anderer Befehl, Sidebar-Icon erneut anklicken), wird der gewählte Bereich vergessen, die Ladung bleibt und die Chronosphäre kann sofort neu eingesetzt werden. Es gibt kein zweites Sidebar-Icon.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `SW.Range=` | 1.5 | Radius des Bereichs in Zellen (= 3×3 Zellen wie in RA2). Der Kreis erscheint bei beiden Klicks. |
+| `SW.AffectsHouse=` | all | wessen Einheiten mitreisen: `all` (wie RA2, auch Gegner), `owner`, `allies`, `enemies`. |
+| `Chrono.KillInfantry=` | yes | `yes`: Infanterie im Bereich stirbt (wie RA2). `no`: sie reist mit. |
+| `Chrono.KillUnwarpable=` | yes | `yes`: Einheiten, deren Zielzelle sie nicht tragen kann, werden wie in RA2 trotzdem dorthin versetzt: Fahrzeuge im Wasser versinken, alles andere (Infanterie im Wasser, Schiffe an Land, Klippen) wird zerstört. `no`: sie bleiben, wo sie waren. |
+| `Chrono.PlacementAnim=` | – | läuft am gewählten Bereich, solange das Ziel gewählt wird (RA2: `CHRONOAR`). Sollte eine Schleife haben (`LoopStart=`, `LoopEnd=`, `LoopCount=-1`); endet sie trotzdem, startet sie neu. Verschwindet beim Abfeuern und beim Abbruch. |
+| `Chrono.BlastAnim=` | – | spielt beim Abfeuern am Bereich (RA2: `CHRONOFD`), die Ausblende-Animation. |
+| `Chrono.BlastDestAnim=` | – | spielt beim Abfeuern am Ziel (RA2: `CHRONOTG`). |
+| `Chrono.WarpOutAnim=` | – | Animation je Einheit, wo sie verschwindet (RA2: `WARPOUT`). |
+| `Chrono.WarpInAnim=` | – | Animation je Einheit, wo sie ankommt (RA2: `WARPIN`). |
+| `Chrono.SinkAnim=` | letzter Eintrag von `SplashList=` | Spritzer, wo ein Fahrzeug im Wasser ankommt und versinkt. |
+
+- Mitreisende sind Fahrzeuge (und mit `Chrono.KillInfantry=no` Infanterie) am Boden; Gebäude und fliegende Flugzeuge nicht.
+- Jede Einheit landet mit demselben Abstand zur Zielzelle wie vorher zur Quellzelle. Ist die Zelle nur besetzt, sucht sie die nächste freie Zelle (bis 2 Zellen). Steht dort ein Gebäude oder liegt sie außerhalb der Karte, bleibt die Einheit am Ursprung und stirbt bei `Chrono.KillUnwarpable=yes`.
+- Die Einheiten werden wie in RA2 nicht in Limbo geschickt, sondern von der Karte gehoben, versetzt und wieder abgesetzt (`Mark`). `Unlimbo` würde Zellen verweigern, die die Einheit nicht befahren kann. Danach prüft der Code wie RA2s `TeleportLocomotionClass::Check_Landing` die Zielzelle.
+- Versinken nutzt die TS-eigene Mechanik von brechendem Eis: das Fahrzeug sinkt ab und verschwindet. Wie schnell, regelt `[AudioVisual] SinkingSpeed=` (Faktor, Standard 1.0 = Original, ca. 3 Sekunden; 0.5 = halb so schnell, also doppelt so lange; 0.33 ≈ 9 Sekunden). Auch das Kippen nach vorne (bis 45°, im Original nach etwa 1,7 Sekunden) wird mit demselben Faktor verlangsamt, damit das Heck nicht über dem Wasser schwebt. Gilt für alle sinkenden Fahrzeuge, auch auf brechendem Eis.
+- Teleportierte Einheiten behalten Gesundheit, Veteranenstatus, Fracht und Blickrichtung, verlieren ihr Ziel und gehen auf Wache.
+- `SW.Animation=` spielt bei jedem der beiden Klicks an der angeklickten Zelle; für RA2-Optik besser die `Chrono.*Anim=`-Schlüssel nutzen.
+- Die KI setzt die Chronosphäre nicht ein.
+- Mehrspieler: Der gewählte Bereich ist Spielzustand. Den Abbruch erkennt nur der Rechner des Spielers; er schickt ihn als Ereignis (`EVENT_SPECIAL_PLACE` ohne Zelle) an alle.
+
+Test (Animationen aus RA2/YR, falls vorhanden – sonst die Zeilen auskommentieren):
+```ini
+[SuperWeaponTypes]
+17=ChronoSphereSpecial
+
+[ChronoSphereSpecial]
+Name=Chronosphere
+Type=ChronoSphere
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=1.5
+SW.AffectsHouse=all
+Chrono.KillInfantry=yes
+Chrono.KillUnwarpable=yes
+Chrono.PlacementAnim=CHRONOAR
+Chrono.BlastAnim=CHRONOFD
+Chrono.BlastDestAnim=CHRONOTG
+Chrono.WarpOutAnim=WARPOUT
+Chrono.WarpInAnim=WARPIN
+;Chrono.SinkAnim=
+IsPowered=true
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=ChronoSphereSpecial
+```
+
+`art.ini` für die Platzierungs-Animation (wie YR):
+```ini
+[CHRONOAR]
+Rate=300
+LoopStart=11
+LoopEnd=17
+LoopCount=-1
+StartSound=ChronosphereSelect
+```
+
+Prüfpunkte:
+1. Ersten Klick auf eigene Panzer → `Chrono.PlacementAnim=` läuft dort, die Chronosphäre lädt **nicht** neu, Zielmodus ist aktiv. Ziel anklicken → Platzierungs-Animation weg, `Chrono.BlastAnim=`/`Chrono.BlastDestAnim=` spielen, die Panzer erscheinen in gleicher Anordnung am Ziel, die Chronosphäre lädt neu.
+2. Nach dem ersten Klick Rechtsklick → Platzierungs-Animation verschwindet, die Chronosphäre ist weiter bereit und kann sofort neu eingesetzt werden.
+3. Panzer auf Wasser teleportieren → sie erscheinen auf dem Wasser (Spritzer) und versinken. Mit `Chrono.KillUnwarpable=no` bleiben sie stehen.
+4. Schiffe an Land teleportieren → sie erscheinen dort und explodieren.
+5. Gegnerische Panzer mitnehmen (`SW.AffectsHouse=all`), z.B. ins eigene Abwehrfeuer.
+6. Zielbereich überlappt den Quellbereich (kurzer Sprung) → alle Einheiten kommen an.
+7. Bauhof der Chronosphäre zerstören/verkaufen, während das Ziel gewählt wird → Platzierungs-Animation verschwindet, Zielmodus endet.
+8. Speichern/Laden zwischen den beiden Klicks → nach dem Laden ist der Zielmodus weg, der Bereich wird verworfen und die Chronosphäre ist weiter bereit.
+
 ## Funktionsweise
 
 | Stelle | Adresse | Verhalten |
@@ -589,6 +664,9 @@ Prüfpunkte:
 | `SuperWeaponTypeClass::What_Action` | bestehender Ersatz `0x0060D6C0` | neuer Typ → `Can_Fire_At` (für `PlayerPtr`) entscheidet zwischen `Action` und `ActionOutOfRange`. |
 | `HouseClass::AI_Super_Weapons` | Hook `0x004C9EF8` (vor dem `switch`) | neuer Typ → `AI_Choose_Target`; bei `true` wird `Discharged` mit dem Ziel aufgerufen. Standard: die KI feuert den Typ nicht. |
 | `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
+| `UnitClass::AI` | Hooks `0x0064E23D`, `0x0064E299` (Sink-Schritt) | merken die Position vor dem Sink-Schritt und skalieren dessen Bewegung mit `SinkingSpeed=`; der Rest pro Achse bleibt in `UnitClassExtension::SinkRemainder` für den nächsten Frame. |
+| `TechnoClass` Schaukel-KI (`0x00638790`) | Hook `0x006387EB` | kippt sinkende Objekte um 0,03 rad × `SinkingSpeed=` pro Frame statt 0,03 rad nach vorne (bis 45°). |
+| `SuperClass::Discharged` | Hook `0x0060BAC3` (nach dem Aufruf von `Place`) | war der Klick nur ein Zielschritt (`SuperClassExtension::IsChronoKeepCharge`, z.B. der erste Klick der ChronoSphere oder ihr Abbruch), springt er zum Epilog `0x0060BAFA`: `IsReady` bleibt, kein Nachladen. |
 | Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
 | `BulletClass::AI` | Hook `0x00444707` (nach `ObjectClass::AI`) | Projektil am Fallschirm (`IsFalling`, z.B. Parabombe) → Rest der Bullet-Logik überspringen, damit es nur am Fallschirm sinkt statt nach eigener Ballistik zu fallen. Nach der Landung explodiert ein `Dropping=yes`-Projektil. |
 | `UnitClass::Unit_Blit_Voxel` | Hook `0x00651F5E` | mehrteilige Voxel-Fahrzeuge (Turm/Rohr) werden über ein Zwischenbild mit der rohen Zellhelligkeit gezeichnet; die Helligkeit läuft jetzt durch `TechnoClass::Apparent_Brightness` (Iron-Curtain-Abdunklung, Aufblinken). |

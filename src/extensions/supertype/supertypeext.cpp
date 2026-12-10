@@ -119,6 +119,14 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     DominatorWarhead(nullptr),
     DominatorCapture(true),
     DominatorCaptureBuildings(false),
+    ChronoKillInfantry(true),
+    ChronoKillUnwarpable(true),
+    ChronoWarpOutAnim(nullptr),
+    ChronoWarpInAnim(nullptr),
+    ChronoPlacementAnim(nullptr),
+    ChronoBlastAnim(nullptr),
+    ChronoBlastDestAnim(nullptr),
+    ChronoSinkAnim(nullptr),
     MutateWarhead(nullptr)
 {
     SuperWeaponTypeExtensions.Add(this);
@@ -232,6 +240,12 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorFirstAnim, "DominatorFirstAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorSecondAnim, "DominatorSecondAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorWarhead, "DominatorWarhead");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ChronoWarpOutAnim, "ChronoWarpOutAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ChronoWarpInAnim, "ChronoWarpInAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ChronoPlacementAnim, "ChronoPlacementAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ChronoBlastAnim, "ChronoBlastAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ChronoBlastDestAnim, "ChronoBlastDestAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ChronoSinkAnim, "ChronoSinkAnim");
 
     /**
      *  Fetch the cameo image surface if it exists.
@@ -342,6 +356,8 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(DominatorDamage);
     crc(DominatorCapture);
     crc(DominatorCaptureBuildings);
+    crc(ChronoKillInfantry);
+    crc(ChronoKillUnwarpable);
 }
 
 
@@ -514,6 +530,15 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     DominatorWarhead = TGet_Class(ini, ini_name, "Dominator.Warhead", const_cast<WarheadTypeClass *>(DominatorWarhead));
     DominatorCapture = ini.Get_Bool(ini_name, "Dominator.Capture", DominatorCapture);
     DominatorCaptureBuildings = ini.Get_Bool(ini_name, "Dominator.CaptureBuildings", DominatorCaptureBuildings);
+
+    ChronoKillInfantry = ini.Get_Bool(ini_name, "Chrono.KillInfantry", ChronoKillInfantry);
+    ChronoKillUnwarpable = ini.Get_Bool(ini_name, "Chrono.KillUnwarpable", ChronoKillUnwarpable);
+    ChronoWarpOutAnim = TGet_Class(ini, ini_name, "Chrono.WarpOutAnim", const_cast<AnimTypeClass *>(ChronoWarpOutAnim));
+    ChronoWarpInAnim = TGet_Class(ini, ini_name, "Chrono.WarpInAnim", const_cast<AnimTypeClass *>(ChronoWarpInAnim));
+    ChronoPlacementAnim = TGet_Class(ini, ini_name, "Chrono.PlacementAnim", const_cast<AnimTypeClass *>(ChronoPlacementAnim));
+    ChronoBlastAnim = TGet_Class(ini, ini_name, "Chrono.BlastAnim", const_cast<AnimTypeClass *>(ChronoBlastAnim));
+    ChronoBlastDestAnim = TGet_Class(ini, ini_name, "Chrono.BlastDestAnim", const_cast<AnimTypeClass *>(ChronoBlastDestAnim));
+    ChronoSinkAnim = TGet_Class(ini, ini_name, "Chrono.SinkAnim", const_cast<AnimTypeClass *>(ChronoSinkAnim));
     MutateWarhead = TGet_Class(ini, ini_name, "Mutate.Warhead", const_cast<WarheadTypeClass *>(MutateWarhead));
 
     IsInitialized = true;

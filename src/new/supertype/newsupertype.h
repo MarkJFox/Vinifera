@@ -104,6 +104,23 @@ class NewSuperWeaponType
         virtual double Indicator_Range(const SuperWeaponTypeClass *type) const { return 0.0; }
 
         /**
+         *  After the local player fired this super weapon: the super weapon
+         *  type index to target with next (e.g. the ChronoSphere asks for its
+         *  destination), SUPER_NONE to leave the targeting mode. Local UI only.
+         */
+        virtual SuperWeaponType Follow_Up_Targeting(SuperClass *super) const { return SUPER_NONE; }
+
+        /**
+         *  SuperClass::Place without a target cell (EVENT_SPECIAL_PLACE with
+         *  CELL_NONE), sent by the owner to cancel a targeting step that is
+         *  already part of the game state (the ChronoSphere's picked area).
+         *  Called on every client in the same order.
+         *
+         *  @return true if handled; the super weapon then keeps its charge.
+         */
+        virtual bool Cancel_Targeting(SuperClass *super) const { return false; }
+
+        /**
          *  An aircraft sent with SuperWeaponAircraft::Launch reached the
          *  target; afterwards it leaves the map. Called on every client in the
          *  same order.

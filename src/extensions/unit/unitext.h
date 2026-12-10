@@ -72,4 +72,10 @@ UnitClassExtension final : public FootClassExtension,
          *  as soon as the harvester is harvesting again.
          */
         bool IsPlayerOrdered;
+
+        /**
+         *  Aftermath: The leftover fraction (in 1/100 leptons) of the sinking
+         *  movement per axis when SinkingSpeed= slows sinking down.
+         */
+        int SinkRemainder[3];
 };
