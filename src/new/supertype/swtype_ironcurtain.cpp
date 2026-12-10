@@ -173,6 +173,7 @@ bool IronCurtainSuperWeaponType::Activate(SuperClass *super, const Cell &cell, b
         TechnoClassExtension *techno_ext = Extension::Fetch(techno);
         if (techno_ext != nullptr) {
             techno_ext->IronCurtainTimer = duration;
+            techno_ext->IsForceShielded = false;
             techno_ext->Iron_Curtain_Drop_Attackers();
         }
     }

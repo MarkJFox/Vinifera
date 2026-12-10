@@ -282,5 +282,21 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
          *  "Mutate.Warhead=", default [CombatDamage] C4Warhead=).
          */
         int MutateDamage;
+
+        /**
+         *  Aftermath: Type=ForceShield (Yuri's Revenge) - protection time in
+         *  frames, power outage of the owner afterwards in frames (0 = none),
+         *  whether allied buildings and units are protected too, an animation
+         *  on each protected object and a sound at the target
+         *  ("ForceShield.Duration=", "ForceShield.PowerOutage=",
+         *  "ForceShield.Allies=", "ForceShield.Units=",
+         *  "ForceShield.Animation=", "ForceShield.Sound=").
+         */
+        int ForceShieldDuration;
+        int ForceShieldPowerOutage;
+        bool ForceShieldAllies;
+        bool ForceShieldUnits;
+        const AnimTypeClass *ForceShieldAnimation;
+        VocType ForceShieldSound;
         const WarheadTypeClass *MutateWarhead;
 };

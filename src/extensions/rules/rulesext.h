@@ -252,6 +252,15 @@ public:
     int IronCurtainTintBlue;
 
     /**
+     *  Aftermath: Color tint of objects under a Force Shield (Type=ForceShield
+     *  super weapon), as IronCurtainTint= ("ForceShieldTint=" in
+     *  [AudioVisual]). -1 = not set, IronCurtainTint= applies.
+     */
+    int ForceShieldTintRed;
+    int ForceShieldTintGreen;
+    int ForceShieldTintBlue;
+
+    /**
      *  Distance to consider "close enough" for TEVENT_NEAR_WAYPOINT.
      */
     int ComesNearWaypointDistance;

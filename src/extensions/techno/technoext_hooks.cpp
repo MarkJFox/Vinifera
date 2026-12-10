@@ -4052,15 +4052,20 @@ static ConvertClass *Iron_Curtain_Converter(const TechnoClass *techno, bool voxe
         return nullptr;
     }
 
-    const int red = RuleExtension->IronCurtainTintRed;
-    const int green = RuleExtension->IronCurtainTintGreen;
-    const int blue = RuleExtension->IronCurtainTintBlue;
-    if (red == 100 && green == 100 && blue == 100) {
+    TechnoClassExtension *techno_ext = Extension::Fetch(const_cast<TechnoClass *>(techno));
+    if (techno_ext == nullptr || !(techno_ext->IronCurtainTimer > 0)) {
         return nullptr;
     }
 
-    TechnoClassExtension *techno_ext = Extension::Fetch(const_cast<TechnoClass *>(techno));
-    if (techno_ext == nullptr || !(techno_ext->IronCurtainTimer > 0)) {
+    int red = RuleExtension->IronCurtainTintRed;
+    int green = RuleExtension->IronCurtainTintGreen;
+    int blue = RuleExtension->IronCurtainTintBlue;
+    if (techno_ext->IsForceShielded && RuleExtension->ForceShieldTintRed >= 0) {
+        red = RuleExtension->ForceShieldTintRed;
+        green = RuleExtension->ForceShieldTintGreen;
+        blue = RuleExtension->ForceShieldTintBlue;
+    }
+    if (red == 100 && green == 100 && blue == 100) {
         return nullptr;
     }
 

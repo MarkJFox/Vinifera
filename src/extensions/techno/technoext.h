@@ -131,6 +131,12 @@ class TechnoClassExtension : public RadioClassExtension,
          *  The countdown until the object's Iron Curtain effect fades away.
          */
         CDTimerClass<FrameTimerClass> IronCurtainTimer;
+
+        /**
+         *  Aftermath: The running IronCurtainTimer comes from a Force Shield
+         *  (Type=ForceShield super weapon): drawn with ForceShieldTint=.
+         */
+        bool IsForceShielded;
 };
 
 

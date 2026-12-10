@@ -106,6 +106,9 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     IronCurtainTintRed(100),
     IronCurtainTintGreen(100),
     IronCurtainTintBlue(100),
+    ForceShieldTintRed(-1),
+    ForceShieldTintGreen(-1),
+    ForceShieldTintBlue(-1),
     ComesNearWaypointDistance(CELL_LEPTON_W * 5),
     IsAIDetectDisguise(true),
     IsAIOneHarvesterInSingleplayer(true),
@@ -954,6 +957,19 @@ bool RulesClassExtension::AudioVisual(CCINIClass &ini)
             IronCurtainTintBlue = std::clamp(blue, 0, 200);
         } else {
             DEBUG_WARNING("Rules: IronCurtainTint=\"{}\" is not \"red,green,blue\", the value is ignored.\n", tint_buffer);
+        }
+    }
+
+    if (ini.Get_String(AUDIOVISUAL, "ForceShieldTint", "", tint_buffer, sizeof(tint_buffer)) > 0) {
+        int red = 0;
+        int green = 0;
+        int blue = 0;
+        if (std::sscanf(tint_buffer, "%d,%d,%d", &red, &green, &blue) == 3) {
+            ForceShieldTintRed = std::clamp(red, 0, 200);
+            ForceShieldTintGreen = std::clamp(green, 0, 200);
+            ForceShieldTintBlue = std::clamp(blue, 0, 200);
+        } else {
+            DEBUG_WARNING("Rules: ForceShieldTint=\"{}\" is not \"red,green,blue\", the value is ignored.\n", tint_buffer);
         }
     }
 

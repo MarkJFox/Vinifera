@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 
 - `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Wirkt nur bei neuen Typen; ohne Angabe gilt der Standard des Typs. Bei Original-Superwaffen (Ion Cannon, Nuke, …) ändert der Schlüssel nichts an der Wirkung, er legt dort nur den Reichweitenkreis fest (siehe unten).
 - **Reichweitenkreis** (wie RA2/YR): Solange der Spieler mit der Superwaffe zielt, zeigt eine Ellipse um die Zelle unter dem Mauszeiger, welche Zellen die Wirkung erreicht. Gleiche Darstellung wie der Waffenkreis der Verteidigungsgebäude. Nur lokale Anzeige, kein Einfluss auf Wirkung oder Mehrspieler-Sync.
-  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain und GeneticMutator 1.5, LightningStorm 10, PsychicReveal 3, SpyPlane 5. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
+  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain und GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicReveal 3, SpyPlane 5. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
   - Original-Superwaffen zeigen einen Kreis nur, wenn `SW.Range=` oder `SW.RangeIndicator=` gesetzt ist. Die Wirkung bleibt dabei unverändert (Ion Cannon/Nuke: über die Sprengköpfe, z.B. `CellSpread=`); den Wert also passend zur echten Wirkung wählen.
   - `SW.RangeIndicator=` – Radius des Kreises in Zellen, nur Anzeige (überschreibt den automatischen Wert; z.B. Lightning Storm mit `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – keinen Kreis zeigen (Standard `yes`).
@@ -464,6 +464,64 @@ Prüfpunkte:
 6. Mehrere Soldaten in einer Zelle → alle werden verwandelt (im Log `GeneticMutator: x of y infantry mutated.`).
 7. `Mutate.Damage=100` → Fahrzeuge und Gebäude im Bereich nehmen Schaden, Infanterie wird nur verwandelt.
 
+### `Type=ForceShield`
+
+Schützt die eigenen Gebäude im Bereich um das Ziel kurz vor jedem Schaden (Force Shield aus Yuri's Revenge). Danach fällt beim Besitzer für eine Zeit der Strom aus. Nutzt den Schutz des Iron Curtain (kein Schaden, Pulsieren, Gegner wählen geschützte Objekte nicht als Ziel), aber mit eigener Einfärbung.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `SW.Range=` | 4 | Radius in Zellen. Gebäude zählen, wenn eine ihrer Zellen im Bereich liegt. |
+| `ForceShield.Duration=` | 300 | Schutzdauer in Frames (YR `ForceShieldDuration=`). |
+| `ForceShield.PowerOutage=` | 1000 | Stromausfall des Besitzers in Frames, beginnt sofort (YR `ForceShieldBlackoutDuration=`); 0 = keiner. |
+| `ForceShield.Units=` | no | `yes`: auch Einheiten im Bereich schützen (YR: nur Gebäude). |
+| `ForceShield.Allies=` | no | `yes`: auch Gebäude (und mit `ForceShield.Units=yes` Einheiten) von Verbündeten schützen. |
+| `ForceShield.Animation=` | – | Animation an jedem geschützten Objekt (YR `ForceShieldInvokeAnim=`). |
+| `ForceShield.Sound=` | – | Ton am Ziel. |
+
+- Einfärbung: `[AudioVisual] ForceShieldTint=Rot,Grün,Blau` in Prozent (0–200) wie `IronCurtainTint=`, z.B. `ForceShieldTint=60,60,170` für Blau. Ohne Angabe gilt `IronCurtainTint=`.
+- Stromausfall: Solange er läuft, liefern alle Kraftwerke des Hauses 0 Strom, auch neu gebaute. Danach wird der Strom neu berechnet. Ein weiterer Force Shield verlängert den Ausfall, verkürzt ihn aber nie. Der Ausfall läuft weiter, wenn das Gebäude der Superwaffe zerstört wird.
+- Ein länger laufender Iron Curtain wird durch den Force Shield nicht verkürzt.
+- KI: schützt den Bereich mit den meisten eigenen Gebäuden, die gerade angegriffen werden (mindestens 2, oder ein einzelnes mit höchstens halber Gesundheit). Während ihres Stromausfalls feuert sie keinen weiteren Force Shield.
+
+Test:
+```ini
+[SuperWeaponTypes]
+15=ForceShieldSpecial
+
+[ForceShieldSpecial]
+Name=Force Shield
+Type=ForceShield
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=4
+ForceShield.Duration=300
+ForceShield.PowerOutage=1000
+ForceShield.Units=no
+ForceShield.Allies=no
+;ForceShield.Animation=
+;ForceShield.Sound=
+IsPowered=false
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=ForceShieldSpecial
+
+[AudioVisual]
+ForceShieldTint=60,60,170
+```
+
+`IsPowered=false`, damit die Superwaffe trotz des eigenen Stromausfalls weiter auflädt.
+
+Prüfpunkte:
+1. Auf die eigene Basis → die Gebäude im Kreis werden blau, pulsieren und nehmen etwa 20 Sekunden keinen Schaden; Einheiten im Bereich bleiben verwundbar.
+2. Gleichzeitig fällt der Strom aus (Stromanzeige 0, Radar und strombetriebene Verteidigung aus) und kommt nach etwa 67 Sekunden zurück.
+3. Während des Ausfalls ein Kraftwerk bauen → es liefert erst nach dem Ausfall Strom.
+4. `ForceShield.Units=yes` → auch Einheiten werden geschützt; `ForceShield.Allies=yes` → auch Gebäude von Verbündeten.
+5. Speichern/Laden während Schutz und Ausfall → beides läuft weiter und endet richtig.
+6. KI-Gegner mit der Superwaffe angreifen → er schützt die angegriffenen Gebäude.
+
 ## Funktionsweise
 
 | Stelle | Adresse | Verhalten |
@@ -476,6 +534,7 @@ Prüfpunkte:
 | Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
 | `BulletClass::AI` | Hook `0x00444707` (nach `ObjectClass::AI`) | Projektil am Fallschirm (`IsFalling`, z.B. Parabombe) → Rest der Bullet-Logik überspringen, damit es nur am Fallschirm sinkt statt nach eigener Ballistik zu fallen. Nach der Landung explodiert ein `Dropping=yes`-Projektil. |
 | `UnitClass::Unit_Blit_Voxel` | Hook `0x00651F5E` | mehrteilige Voxel-Fahrzeuge (Turm/Rohr) werden über ein Zwischenbild mit der rohen Zellhelligkeit gezeichnet; die Helligkeit läuft jetzt durch `TechnoClass::Apparent_Brightness` (Iron-Curtain-Abdunklung, Aufblinken). |
+| `HouseClass::Recalc_Power` / `Adjust_Power` | Hooks `0x004C94FC`, `0x004C373E` | Stromausfall des Force Shield (`HouseClassExtension::PowerBlackoutTimer`): solange er läuft, bleibt die Stromleistung 0, auch bei neuen Kraftwerken. Beginn und Ende setzen `RecalcPower`. |
 | Iron-Curtain-Einfärbung | bestehende Palette-Hooks `0x00634F40`, `0x00635D4E`, `0x00636037`, `0x00652108` | Objekt mit laufendem Iron Curtain und `IronCurtainTint=` ≠ 100,100,100 → eingefärbte Farbumrechnung (`CustomPalette::Iron_Curtain_Converter`, je Farbschema bzw. eigener Palette einmal gebaut). |
 | `SuperWeaponTypeClass::From_Action` | Ersatz `0x0060D5F0` | gilt für **alle** Superwaffen: Liefert zuerst die Superwaffe, mit der der Spieler gerade zielt, wenn deren `Action=` passt. Das Original liefert immer die erste Superwaffe mit dieser `Action=`, sodass sich zwei Superwaffen mit gleichem Cursor gegenseitig auslösten. |
 

@@ -58,6 +58,7 @@ HouseClassExtension::HouseClassExtension(const HouseClass *this_ptr) :
     BuildNavalUnit(UNIT_NONE),
     SpawnWaypoint(WAYPOINT_NONE),
     IronCurtainAvailabilityTimer(),
+    PowerBlackoutTimer(),
     IsPauseRepairs(false),
     IsObserver(false),
     IsUnderStartRushThreat(false),
@@ -258,6 +259,7 @@ void HouseClassExtension::Object_CRC(CRCEngine& crc) const
     crc(BuildNavalUnit);
     crc(SpawnWaypoint);
     crc(IronCurtainAvailabilityTimer);
+    crc(PowerBlackoutTimer);
     crc(IsPauseRepairs);
     crc(AdvAIGroundTactic.Tactic);
     crc(AdvAIGroundTactic.SelectionFrame);

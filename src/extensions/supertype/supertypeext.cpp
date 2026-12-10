@@ -104,6 +104,12 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     MutateIgnoreCyborg(false),
     MutateAnimation(nullptr),
     MutateDamage(0),
+    ForceShieldDuration(300),
+    ForceShieldPowerOutage(1000),
+    ForceShieldAllies(false),
+    ForceShieldUnits(false),
+    ForceShieldAnimation(nullptr),
+    ForceShieldSound(VOC_NONE),
     MutateWarhead(nullptr)
 {
     SuperWeaponTypeExtensions.Add(this);
@@ -213,6 +219,7 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(MutateIgnore, "MutateIgnore");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateAnimation, "MutateAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateWarhead, "MutateWarhead");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ForceShieldAnimation, "ForceShieldAnimation");
 
     /**
      *  Fetch the cameo image surface if it exists.
@@ -315,6 +322,10 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(MutateIgnore.Count());
     crc(MutateIgnoreCyborg);
     crc(MutateDamage);
+    crc(ForceShieldDuration);
+    crc(ForceShieldPowerOutage);
+    crc(ForceShieldAllies);
+    crc(ForceShieldUnits);
 }
 
 
@@ -470,6 +481,13 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     MutateIgnoreCyborg = ini.Get_Bool(ini_name, "Mutate.IgnoreCyborg", MutateIgnoreCyborg);
     MutateAnimation = TGet_Class(ini, ini_name, "Mutate.Animation", const_cast<AnimTypeClass *>(MutateAnimation));
     MutateDamage = ini.Get_Int(ini_name, "Mutate.Damage", MutateDamage);
+
+    ForceShieldDuration = ini.Get_Int(ini_name, "ForceShield.Duration", ForceShieldDuration);
+    ForceShieldPowerOutage = ini.Get_Int(ini_name, "ForceShield.PowerOutage", ForceShieldPowerOutage);
+    ForceShieldAllies = ini.Get_Bool(ini_name, "ForceShield.Allies", ForceShieldAllies);
+    ForceShieldUnits = ini.Get_Bool(ini_name, "ForceShield.Units", ForceShieldUnits);
+    ForceShieldAnimation = TGet_Class(ini, ini_name, "ForceShield.Animation", const_cast<AnimTypeClass *>(ForceShieldAnimation));
+    ForceShieldSound = ini.Get_VocType(ini_name, "ForceShield.Sound", ForceShieldSound);
     MutateWarhead = TGet_Class(ini, ini_name, "Mutate.Warhead", const_cast<WarheadTypeClass *>(MutateWarhead));
 
     IsInitialized = true;

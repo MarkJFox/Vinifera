@@ -63,7 +63,8 @@ TechnoClassExtension::TechnoClassExtension(const TechnoClass *this_ptr) :
     BurstResetTimer(),
     LastVeterancy(RANK_NONE),
     IdleWakeAnim(nullptr),
-    IronCurtainTimer()
+    IronCurtainTimer(),
+    IsForceShielded(false)
 {
     for (int i = 0; i < Tiberiums.Count(); i++)
     {
@@ -709,6 +710,7 @@ bool TechnoClassExtension::Iron_Curtain_Me(bool forced)
     }
 
     IronCurtainTimer = RuleExtension->IronCurtainDuration;
+    IsForceShielded = false;
     Static_Sound(RuleExtension->IronCurtainSound, This()->Center_Coord());
     Iron_Curtain_Drop_Attackers();
     return true;

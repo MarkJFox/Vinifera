@@ -21,6 +21,7 @@
 #include "swtype_ironcurtain.h"
 #include "swtype_lightningstorm.h"
 #include "swtype_mutator.h"
+#include "swtype_forceshield.h"
 
 #include <cstring>
 
@@ -50,6 +51,7 @@ std::vector<std::unique_ptr<NewSuperWeaponType>> &NewSuperWeaponType::Registry()
         types.emplace_back(std::make_unique<IronCurtainSuperWeaponType>());     // 4
         types.emplace_back(std::make_unique<LightningStormSuperWeaponType>());  // 5
         types.emplace_back(std::make_unique<GeneticMutatorSuperWeaponType>());  // 6
+        types.emplace_back(std::make_unique<ForceShieldSuperWeaponType>());     // 7
 
         for (const auto &type : types) {
             ASSERT_FATAL_PRINT(!Is_Original_Type_Name(type->Type_Name()), "New super weapon type \"{}\" collides with an original type!", type->Type_Name());

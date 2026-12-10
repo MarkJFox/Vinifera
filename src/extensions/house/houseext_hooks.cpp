@@ -259,6 +259,47 @@ int HouseClassExt::_AI_Building()
 
 
 // Skip only the optional tower entry; the native defense placeholder follows.
+/**
+ *  Aftermath: Power outage of a Force Shield (Type=ForceShield). The full
+ *  power recalculation (HouseClass::Recalc_Power, triggered by RecalcPower)
+ *  sums the power plants; while the outage runs the output stays 0.
+ *  Return 0 replays "mov ecx,[esi+0x1F8]".
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x004C94FC, _HouseClass_Recalc_Power_Blackout_Patch, 6)
+{
+    GET(HouseClass *, this_ptr, ESI);
+
+    const HouseClassExtension *house_ext = Extension::Fetch(this_ptr);
+    if (house_ext != nullptr && house_ext->PowerBlackoutTimer > 0) {
+        this_ptr->Power = 0;
+    }
+
+    return 0;
+}
+
+
+/**
+ *  Aftermath: Power plants finished during a Force Shield power outage add
+ *  nothing (HouseClass::Adjust_Power). Return 0 replays
+ *  "mov [esi+0x1F8],eax" with the new power in EAX.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x004C373E, _HouseClass_Adjust_Power_Blackout_Patch, 6)
+{
+    GET(HouseClass *, this_ptr, ESI);
+
+    const HouseClassExtension *house_ext = Extension::Fetch(this_ptr);
+    if (house_ext != nullptr && house_ext->PowerBlackoutTimer > 0) {
+        R->EAX(0);
+    }
+
+    return 0;
+}
+
+
 DEFINE_HOOK(0x004C64BD, _House_Make_Base_Nodes_Optional_WallTower, 6)
 {
     return Rule->WallTower ? 0 : 0x004C6511;

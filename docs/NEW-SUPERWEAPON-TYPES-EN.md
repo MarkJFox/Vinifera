@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; cursor when the target is invalid (default: EMP
 
 - `SW.Range=` – range of the effect in cells (floating point, as in Ares). Affects new types only; without a value the type's default applies. On original super weapons (Ion Cannon, Nuke, …) the key does not change the effect, it only sets the range circle there (see below).
 - **Range circle** (as in RA2/YR): while the player targets with the super weapon, an ellipse around the cell under the mouse shows which cells the effect reaches. Same look as the weapon range circle of the defenses. Local display only, no influence on the effect or multiplayer sync.
-  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain and GeneticMutator 1.5, LightningStorm 10, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
+  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain and GeneticMutator 1.5, LightningStorm 10, ForceShield 4, PsychicReveal 3, SpyPlane 5. ParaDrop and ParaBomb have no area of effect and show no circle.
   - Original super weapons show a circle only if `SW.Range=` or `SW.RangeIndicator=` is set. Their effect stays unchanged (Ion Cannon/Nuke: through their warheads, e.g. `CellSpread=`), so pick a value that matches the real effect.
   - `SW.RangeIndicator=` – radius of the circle in cells, display only (overrides the automatic value; e.g. a Lightning Storm with `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – show no circle (default `yes`).
@@ -464,6 +464,64 @@ Check points:
 6. Several soldiers in one cell → all are mutated (log: `GeneticMutator: x of y infantry mutated.`).
 7. `Mutate.Damage=100` → vehicles and buildings in the area take damage, infantry is only mutated.
 
+### `Type=ForceShield`
+
+Protects the own buildings in the area around the target from all damage for a short time (Force Shield from Yuri's Revenge). Afterwards the owner suffers a power outage for a while. Uses the Iron Curtain protection (no damage, pulsing, enemies do not pick protected objects as targets), but with its own tint.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `SW.Range=` | 4 | Radius in cells. Buildings count if one of their cells is in the area. |
+| `ForceShield.Duration=` | 300 | Protection time in frames (YR `ForceShieldDuration=`). |
+| `ForceShield.PowerOutage=` | 1000 | Power outage of the owner in frames, starts right away (YR `ForceShieldBlackoutDuration=`); 0 = none. |
+| `ForceShield.Units=` | no | `yes`: protect units in the area too (YR: buildings only). |
+| `ForceShield.Allies=` | no | `yes`: protect allied buildings too (and with `ForceShield.Units=yes` allied units). |
+| `ForceShield.Animation=` | – | Animation on each protected object (YR `ForceShieldInvokeAnim=`). |
+| `ForceShield.Sound=` | – | Sound at the target. |
+
+- Tint: `[AudioVisual] ForceShieldTint=red,green,blue` in percent (0–200) like `IronCurtainTint=`, e.g. `ForceShieldTint=60,60,170` for blue. Without it, `IronCurtainTint=` applies.
+- Power outage: while it runs, all power plants of the house produce 0 power, including newly built ones. Afterwards the power is recalculated. Another Force Shield extends the outage but never shortens it. The outage continues if the super weapon building is destroyed.
+- A longer running Iron Curtain is not cut short by the Force Shield.
+- AI: protects the area with the most own buildings currently under attack (at least 2, or a single one at half health or less). It fires no further Force Shield during its power outage.
+
+Test:
+```ini
+[SuperWeaponTypes]
+15=ForceShieldSpecial
+
+[ForceShieldSpecial]
+Name=Force Shield
+Type=ForceShield
+Action=IonCannon
+ActionOutOfRange=NoMove
+SW.Range=4
+ForceShield.Duration=300
+ForceShield.PowerOutage=1000
+ForceShield.Units=no
+ForceShield.Allies=no
+;ForceShield.Animation=
+;ForceShield.Sound=
+IsPowered=false
+RechargeTime=1
+SidebarImage=PulsIcon
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=ForceShieldSpecial
+
+[AudioVisual]
+ForceShieldTint=60,60,170
+```
+
+`IsPowered=false` so that the super weapon keeps charging despite the owner's own power outage.
+
+Check points:
+1. Fire at your own base → the buildings in the circle turn blue, pulse and take no damage for about 20 seconds; units in the area stay vulnerable.
+2. At the same time the power goes out (power bar 0, radar and powered defenses off) and comes back after about 67 seconds.
+3. Build a power plant during the outage → it only produces power after the outage.
+4. `ForceShield.Units=yes` → units are protected too; `ForceShield.Allies=yes` → allied buildings too.
+5. Save/load during protection and outage → both continue and end correctly.
+6. Attack an AI opponent that has the super weapon → it protects the attacked buildings.
+
 ## How It Works
 
 | Place | Address | Behavior |
@@ -476,6 +534,7 @@ Check points:
 | Super weapon aircraft (`SuperWeaponAircraft`) | in hook `0x004BD2E7` | `Launch` creates the aircraft at the map edge, optionally loads cargo (paradrop) and spreads it over the aircraft; from the target on, one passenger jumps every `ParaDrop.Delay` frames (aircraft type, default 5), alternating left/right of the flight path (`ObjectClass::Paradrop`). `Launch` (loaners, state in `AircraftClassExtension`: super weapon, stage, target, exit cell). `Update` steers them every frame: keep the course, call `NewSuperWeaponType::Aircraft_Arrived` at the target, then fly to the exit cell and `Delete_Me` there. Basis for Spy Plane, Paradrop and Parabombs. |
 | `BulletClass::AI` | hook `0x00444707` (after `ObjectClass::AI`) | projectile on a parachute (`IsFalling`, e.g. a parabomb) → skip the rest of the bullet logic so it only sinks on the parachute instead of falling with its own ballistics. After landing, a `Dropping=yes` projectile explodes. |
 | `UnitClass::Unit_Blit_Voxel` | hook `0x00651F5E` | vehicles made of several voxels (turret/barrel) are drawn through an intermediate image with the raw cell brightness; the brightness now goes through `TechnoClass::Apparent_Brightness` (Iron Curtain darkening, flashing). |
+| `HouseClass::Recalc_Power` / `Adjust_Power` | hooks `0x004C94FC`, `0x004C373E` | Force Shield power outage (`HouseClassExtension::PowerBlackoutTimer`): while it runs the power output stays 0, also for new power plants. Start and end set `RecalcPower`. |
 | Iron Curtain tint | existing palette hooks `0x00634F40`, `0x00635D4E`, `0x00636037`, `0x00652108` | object with a running Iron Curtain and `IronCurtainTint=` ≠ 100,100,100 → tinted color converter (`CustomPalette::Iron_Curtain_Converter`, built once per color scheme or custom palette). |
 | `SuperWeaponTypeClass::From_Action` | replacement `0x0060D5F0` | applies to **all** super weapons: first returns the super weapon the player is currently targeting with, if its `Action=` matches. The original always returns the first super weapon with that `Action=`, so two super weapons with the same cursor triggered each other. |
 

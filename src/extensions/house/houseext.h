@@ -428,6 +428,12 @@ public:
     CDTimerClass<FrameTimerClass> IronCurtainAvailabilityTimer;
 
     /**
+     *  Aftermath: Power outage after a Force Shield (Type=ForceShield super
+     *  weapon): while it runs, the power output of the house is 0.
+     */
+    CDTimerClass<FrameTimerClass> PowerBlackoutTimer;
+
+    /**
      *  Determines whether repairs are paused instead of stopped when this house has insufficient funds.
      */
     bool IsPauseRepairs;
