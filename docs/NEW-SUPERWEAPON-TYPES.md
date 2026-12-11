@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 
 - `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Wirkt nur bei neuen Typen; ohne Angabe gilt der Standard des Typs. Bei Original-Superwaffen (Ion Cannon, Nuke, …) ändert der Schlüssel nichts an der Wirkung, er legt dort nur den Reichweitenkreis fest (siehe unten).
 - **Reichweitenkreis** (wie RA2/YR): Solange der Spieler mit der Superwaffe zielt, zeigt eine Ellipse um die Zelle unter dem Mauszeiger, welche Zellen die Wirkung erreicht. Gleiche Darstellung wie der Waffenkreis der Verteidigungsgebäude. Nur lokale Anzeige, kein Einfluss auf Wirkung oder Mehrspieler-Sync.
-  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain, GeneticMutator und ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
+  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain, GeneticMutator und ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3, EggDrop 2. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
   - Original-Superwaffen zeigen einen Kreis nur, wenn `SW.Range=` oder `SW.RangeIndicator=` gesetzt ist. Die Wirkung bleibt dabei unverändert (Ion Cannon/Nuke: über die Sprengköpfe, z.B. `CellSpread=`); den Wert also passend zur echten Wirkung wählen.
   - `SW.RangeIndicator=` – Radius des Kreises in Zellen, nur Anzeige (überschreibt den automatischen Wert; z.B. Lightning Storm mit `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – keinen Kreis zeigen (Standard `yes`).
@@ -676,6 +676,10 @@ Lässt um das Ziel ein Feld aus Tiberian-Sun-Veins wachsen, Ring für Ring von d
 | `Veins.LaunchAnim=` | – | spielt an der Rampe beim Abfeuern (Rauch, Klappe). |
 | `Veins.LaunchDelay=` | 0 | Frames zwischen `Veins.LaunchAnim=` und dem Start der Rakete. |
 | `Veins.LaunchAngle=` | 70 | Abschusswinkel der Rakete in Grad (20–85). Steiler = höherer Bogen und längerer Flug. |
+| `Veins.Monster=` | no | `yes`: Beim Start des Felds bricht in der Mitte ein Veinhole-Monster aus dem Boden, wenn das Spiel dort eines zulässt (siehe unten). Sonst wächst nur das normale Feld. |
+| `Veins.MonsterDuration=` | 0 | Frames ab dem Ausbruch, nach denen das Monster stirbt, unabhängig davon, was das Ring-Feld gerade tut. Danach ziehen sich seine Veins wie bei einem zerstörten Monster zurück. 0 = es bleibt, bis es zerstört wird; dann hält es auch das Feld am Leben, das es mit seinen Veins versorgt. |
+| `Veins.Field=` | yes | `no`: Ist das Monster entstanden, wächst kein eigenes Ring-Feld, nur die Veins des Monsters. Konnte kein Monster entstehen, wächst das Feld trotzdem. |
+| `Veins.MonsterPrepare=` | no | `yes`: Das Gelände wird für das Monster angepasst. Tiberium, Veins und Weeds auf der 3×3-Fläche werden entfernt, Straße/Pflaster und raues Gelände werden akzeptiert. Hänge und unebenes Gelände werden mit der Krater-Verformung des Spiels eingeebnet (Rampen zur Umgebung). Auf der untersten Ebene wird die Fläche angehoben, sodass die Grube einen Rand bekommt. Nicht möglich bei Wasser, Fels, Strand, Eis, Schienen, Tunnel, Klippen sowie Gebäuden, Brücken oder Overlays direkt daneben. Scheitert es, kommen entfernte Overlays zurück; bereits eingeebnetes Gelände bleibt eingeebnet. |
 
 - **Herkunft:** Ohne `WeaponType=` reißt der Boden am Ziel auf (`Veins.ImpactAnim=`) und die Veins wachsen aus dem Kern (`Veins.CoreAnim=`). Mit `WeaponType=` fliegt die Rakete in einem berechneten ballistischen Bogen von der Rampe genau ins Ziel (Abschusswinkel `Veins.LaunchAngle=`). Das Projektil muss ballistisch sein: `ROT=0` (bzw. nicht gesetzt) und `Arcing=yes`. Ein Projektil mit `ROT=` (z.B. `ChemMissile`) lenkt selbst, verschwindet dabei nach kurzer Zeit und landet nicht zuverlässig. Ohne `Arcing=yes` steigt die Rakete nur senkrecht auf und fällt auf die Rampe zurück. In beiden Fällen steht eine Warnung im Log. Das Feld entsteht dort, wo die Rakete explodiert. Wird die Rampe während `Veins.LaunchDelay=` zerstört oder geht die Rakete verloren, entsteht kein Feld; die Ladung ist verbraucht.
 - `SW.Animation=` spielt wie bei allen Typen sofort beim Abfeuern am Ziel; mit Rakete daher besser leer lassen und `Veins.ImpactAnim=` nutzen.
@@ -688,6 +692,17 @@ Lässt um das Ziel ein Feld aus Tiberian-Sun-Veins wachsen, Ring für Ring von d
 - Abschüsse durch die Veins zählen für niemanden (wie bei normalen Veins).
 - Ton/Effekt am Ziel über `SW.Animation=` (wie bei den anderen Typen).
 - KI: zielt wie bei Multi Missile und Chemical Missile auf das gegnerische Gebäude mit der höchsten Bedrohung (getarnte Gebäude zufällig bewertet).
+- **Sound:** Der `Report=` der Waffe spielt beim Raketenstart an der Rampe. Alle weiteren Sounds hängen an den Animationen: `Report=` in der art.ini, `StartSound=`/`ExpireSound=` in der rules.ini.
+- **Veinhole-Monster (`Veins.Monster=yes`):** Das Monster entsteht wie beim Laden einer Karte, mit der Prüfung des Spiels (`VeinholeMonsterClass::Can_Monster_Go_Here`). Es braucht eine 3×3-Fläche um die Einschlagzelle, die
+  - ganz aus Gelände `Clear` besteht: **kein Pflaster/Straße, kein Wasser, kein Strand, kein Fels, kein Tiberium, keine Veins, kein raues Gelände** (mit `Veins.MonsterPrepare=yes` auch Straße, raues Gelände, Tiberium, Veins und Weeds),
+  - flach ist (keine Rampen, alle Zellen auf gleicher Höhe) und **nicht auf der untersten Höhenstufe** liegt (mit `Veins.MonsterPrepare=yes` wird beides hergestellt, wenn das Gelände es zulässt),
+  - weniger als 3 Zellen von keinem anderen Monster entfernt ist,
+  - mit dem 5×5-Umfeld ganz auf der Karte liegt,
+  - keine Gebäude, Bäume, Mauern oder andere Overlays enthält (mit `Veins.MonsterPrepare=yes` dürfen Tiberium, Veins und Weeds dort liegen).
+
+  Fahrzeuge und Infanterie, die `SW.AffectsHouse=` trifft, werden im 3×3 vom Ausbruch zerstört. Steht dort eine Einheit, die verschont wird, entsteht kein Monster. Scheitert eine Bedingung, ändert sich nichts am Boden: Es wächst nur das normale Feld (auch bei `Veins.Field=no`), und im Log steht `VeinBloom: ... no veinhole monster can go to X,Y (height H): <Grund>`.
+- Beim Entstehen senkt das Spiel die 3×3-Fläche um eine Höhenstufe zu einer Grube ab, wie das Original es außerhalb des Kartenstarts tut. Das bleibt auch nach dem Tod des Monsters so. Wachstum und Rückzug des Monsters laufen über die globalen Werte `VeinholeGrowthRate=`, `VeinholeShrinkRate=` und `MaxVeinholeGrowth=`, die Stärke über `[VEINTREE] Strength=`. Das Monster gehört keinem Haus; seine Veins und Gaswolken treffen alle. Veins des Monsters zählen nicht zum Feld, `Veins.Damage=`/`Veins.Warhead=`/`SW.AffectsHouse=` gelten für sie nicht.
+- Mit Monster bleibt `Veins.CoreAnim=` stehen, bis Feld und Monster weg sind; wird das Monster vorher zerstört, endet der Kern dann.
 
 Test:
 ```ini
@@ -710,6 +725,10 @@ SW.AffectsHouse=enemies
 ;Veins.ImpactAnim=            ; z.B. ein Erdausbruch
 ;Veins.CoreAnim=              ; Vein-Kern mit Schleife
 ;Veins.CoreEndAnim=
+;Veins.Monster=yes            ; Veinhole-Monster in der Mitte (wenn das Gelände es zulässt)
+;Veins.MonsterDuration=900    ; 0 = bleibt, bis es zerstört wird
+;Veins.Field=no               ; nur das Monster, kein Ring-Feld
+;Veins.MonsterPrepare=yes    ; Tiberium/Pflaster/raues Gelände für das Monster räumen
 WeaponType=VeinLauncher       ; weglassen = kein Raketenstart, das Feld startet am Ziel
 ;Veins.LaunchAnim=
 Veins.LaunchDelay=15
@@ -753,6 +772,96 @@ Prüfpunkte:
 11. Rampe zerstören, bevor die Rakete startet → kein Feld.
 12. Speichern/Laden, während die Rakete fliegt → nach dem Laden entsteht das Feld beim Einschlag.
 13. `Veins.CoreAnim=`/`Veins.CoreEndAnim=` → der Kern läuft, bis das Feld weg ist, dann spielt die End-Animation.
+14. `Report=` der VeinLauncher-Waffe → beim Raketenstart ist der Sound an der Rampe zu hören.
+15. `Veins.Monster=yes` auf flaches, freies Gelände (nicht die unterste Ebene) → die Fläche sinkt zur Grube ab, das Monster erscheint, wächst und greift an. Gegnerische Einheiten auf der 3×3-Fläche sind zerstört.
+16. `Veins.Monster=yes` auf Pflaster, Wasser, einen Hang, die unterste Ebene oder neben ein anderes Monster → kein Monster, keine Grube, nur das normale Feld; Hinweis im Log.
+16a. `Veins.MonsterPrepare=yes` auf Pflaster, in ein Tiberiumfeld, auf einen Hang oder die unterste Ebene → Tiberium verschwindet, die Fläche wird eingeebnet (bzw. angehoben), die Grube entsteht, das Monster erscheint. Scheitert es, nennt das Log den Grund.
+17. `Veins.MonsterDuration=900` → etwa eine Minute nach dem Ausbruch stirbt das Monster (Log: `veinhole monster at X,Y killed`), seine Veins ziehen sich zurück und das Ring-Feld schrumpft zu Ende. Mit `Veins.Field=no` wächst nur das Monster.
+18. Monster vorher zerstören → seine Veins ziehen sich zurück, der Kern endet.
+19. Speichern/Laden mit lebendem Monster → es wächst weiter und stirbt zur geplanten Zeit.
+
+### `Type=EggDrop`
+
+Wirft Infanterie in Kapseln („Eiern“) rund um das Ziel ab, wie das DropPod von Tiberian Sun, aber mit eigenen Einheiten, eigener Ei-Grafik und eigenen Effekten je Superwaffe. Das Ei ist das Projektil der Superwaffen-Waffe: Es erscheint hoch über seiner Zelle, fällt schräg vom oberen Bildschirmrand herunter und platzt beim Aufschlag; dort steht dann die Infanterie. Das originale DropPod (`Type=DropPod`) bleibt unverändert.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `Pod.Types=` | – | mögliche Infanterie, durch Kommas getrennt. Jedes Ei zieht zufällig einen Eintrag; ein mehrfach eingetragener Typ wird entsprechend öfter gezogen. Nur Infanterie; andere Typen werden mit Warnung übersprungen. |
+| `Pod.Minimum=` | 3 | kleinste Anzahl Eier pro Einsatz. |
+| `Pod.Maximum=` | 5 | größte Anzahl Eier pro Einsatz; die Anzahl wird pro Einsatz zufällig dazwischen gewählt. |
+| `SW.Range=` | 2 | Radius in Zellen, in dem die Eier landen. Das erste Ei landet genau auf dem Ziel, die übrigen auf zufälligen, möglichst verschiedenen Zellen im Radius. |
+| `WeaponType=` | – | Pflicht. `Projectile=` der Waffe ist das Ei (Grafik über `Image=`), `Speed=` bestimmt die Fallgeschwindigkeit, `Damage=` und `Warhead=` den Schaden beim Aufschlag in der Landezelle (`Damage=0` = kein Schaden). `Report=` spielt dort, wo ein Ei am Himmel erscheint. |
+| `SW.AffectsHouse=` | all | wen der Aufschlag-Schaden trifft: `all`, `owner`, `allies` (mit eigenem Haus), `enemies`. |
+| `Pod.Height=` | 2000 | Starthöhe über dem Boden in Leptonen (256 = eine Zellbreite). |
+| `Pod.Angle=` | 60 | Fallwinkel in Grad (20–90); 90 = senkrecht. Liegt der schräge Startpunkt außerhalb der Karte, fällt das Ei senkrecht. |
+| `Pod.Delay=` | 5 | Frames zwischen zwei Eiern; 0 = alle gleichzeitig. |
+| `Pod.AtmosphereEntry=` | `[AudioVisual] AtmosphereEntry=` | spielt dort, wo ein Ei am Himmel erscheint (Eintritt in die Atmosphäre). Nicht gesetzt = die Animation der DropPods; `none` = keine. |
+| `Pod.ImpactAnim=` | – | spielt beim Aufschlag (das Ei platzt). |
+| `Pod.MarkAnim=` | – | bleibt am Landepunkt liegen, z.B. Schalenreste. |
+| `Pod.Veterancy=` | elite | Rang der Infanterie: `rookie`, `veteran`, `elite`. |
+
+- Das Projektil muss ballistisch sein: `Arcing=yes` und kein `ROT=`, sonst steht eine Warnung im Log und das Ei landet nicht richtig.
+- Das Projektil selbst macht keinen Schaden; der Sprengkopf der Waffe zeigt aber seine Explosions-Animation (`AnimList=`). Wer nur `Pod.ImpactAnim=` sehen will, nimmt einen Sprengkopf ohne `AnimList=`.
+- Ist die Landezelle belegt oder unpassierbar, steigt die Infanterie in der nächsten freien Zelle aus. Gibt es keine, ist das Ei verloren (wie beim DropPod).
+- Eigene Infanterie wartet nach der Landung auf Befehle; die Infanterie der KI geht auf die Jagd (`Hunt`).
+- KI: wirft auf eine freie Zelle nahe dem Zentrum der gegnerischen Basis.
+
+Test:
+```ini
+[SuperWeaponTypes]
+19=EggDropSpecial
+
+[EggDropSpecial]
+Name=Egg Drop
+Type=EggDrop
+Action=DropPod
+SW.Range=2
+WeaponType=EggDropper
+Pod.Types=E1,E1,E2,MEDIC       ; E1 doppelt = doppelt so oft
+Pod.Minimum=3
+Pod.Maximum=5
+Pod.Height=2000
+Pod.Angle=60
+Pod.Delay=5
+;Pod.AtmosphereEntry=         ; Standard: [AudioVisual] AtmosphereEntry=, none = keine
+;Pod.ImpactAnim=              ; das Ei platzt
+;Pod.MarkAnim=                ; Schalenreste, z.B. DROPPOD
+Pod.Veterancy=elite
+SW.AffectsHouse=enemies
+IsPowered=true
+RechargeTime=1
+SidebarImage=PODSICON
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=EggDropSpecial   ; beim Test GAHPAD
+
+[Weapons]
+; ... vorhandene Einträge, EggDropper anhängen
+
+[EggDropper]
+Damage=50
+ROF=1
+Range=30
+Projectile=EggPod
+Speed=75
+Warhead=HE
+
+[EggPod]
+Arcing=yes
+High=yes
+Image=MISLCHEM       ; Ei-Grafik (SHP oder Voxel)
+```
+
+Prüfpunkte:
+1. Ziel auf freies Gelände → 3 bis 5 Eier fallen nacheinander schräg von oben, platzen beim Aufschlag, auf jeder Landezelle steht ein Infanterist (Elite).
+2. `Pod.Types=` mit verschiedenen Einträgen → bei mehreren Einsätzen tauchen alle Typen auf, doppelte Einträge häufiger.
+3. Ziel mitten in gegnerische Infanterie mit `SW.AffectsHouse=enemies` → Gegner in der Landezelle nehmen Schaden, eigene Einheiten nicht.
+4. Ziel auf ein Gebäude oder Wasser → die Infanterie steigt in der nächsten freien Zelle aus.
+5. `Pod.Angle=90` → die Eier fallen senkrecht. `Pod.Delay=0` → alle gleichzeitig.
+6. Speichern/Laden, während Eier fallen → nach dem Laden landen sie und die Infanterie erscheint.
+7. Das normale DropPod (`Type=DropPod`) funktioniert unverändert.
+8. Ohne `Pod.AtmosphereEntry=` → am Startpunkt jedes Eis spielt die Eintritts-Animation der DropPods. Mit eigener Animation → diese; mit `none` → keine.
 
 ## Funktionsweise
 
@@ -765,8 +874,9 @@ Prüfpunkte:
 | `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
 | `UnitClass::AI` | Hooks `0x0064E23D`, `0x0064E299` (Sink-Schritt) | merken die Position vor dem Sink-Schritt und skalieren dessen Bewegung mit `SinkingSpeed=`; der Rest pro Achse bleibt in `UnitClassExtension::SinkRemainder` für den nächsten Frame. |
 | `TechnoClass` Schaukel-KI (`0x00638790`) | Hook `0x006387EB` | kippt sinkende Objekte um 0,03 rad × `SinkingSpeed=` pro Frame statt 0,03 rad nach vorne (bis 45°). |
-| `BulletClass::Bullet_Explodes` | Hook `0x004463EA` (im Prolog, ESI = Projektil) | Rakete eines VeinBloom-Felds explodiert → das Feld startet am Einschlag (`VeinBloomSuperWeaponType::Bullet_Exploded`). |
+| `BulletClass::Bullet_Explodes` | Hook `0x004463EA` (im Prolog, ESI = Projektil) | Rakete eines VeinBloom-Felds explodiert → das Feld startet am Einschlag (`VeinBloomSuperWeaponType::Bullet_Exploded`). Ei eines EggDrop landet → Effekte, Schaden und Infanterie an der Landezelle (`EggDropSuperWeaponType::Bullet_Exploded`). |
 | `AnimClass::AI` | bestehender Ersatz `0x00414E80` | Vein-Angriffs-Animation in einer Zelle eines VeinBloom-Felds → `VeinBloomSuperWeaponType::Vein_Attack_AI` mit `Veins.Damage=`, `Veins.Warhead=` und `SW.AffectsHouse=` des Felds; sonst das Original `AnimClass::Vein_Attack_AI` (`0x004166C0`). Das Feld selbst nutzt `CellClass::Place_Veins` (`0x0045B760`) und `CellClass::Redraw_Veins` (`0x0045B200`) des Spiels. |
+| Veinhole-Monster (`Veins.Monster=yes`) | Aufrufe `0x00661C10` (`Can_Monster_Go_Here`, fastcall), `0x00660C00` (Konstruktor, 0xA4 Bytes über `operator new` des Spiels), `0x006626F0` (`Build_Growth_Queue`), `0x005F9C60` (`Deform_Cell`, fastcall, für `Veins.MonsterPrepare=`) | entsteht wie beim Laden einer Karte: Prüfung, Konstruktor (Grube, Monsterliste, Unlimbo), Overlays `VEINHOLE`/Rand, Vein-Ring im 5×5, dann `Recalc_Attributes`, `Init_Drawer`, Zonen, Radar und Wachstums-Queue. Tod über `Take_Damage` mit `[CombatDamage] C4Warhead=`, danach der normale Rückzug des Spiels. |
 | `SuperClass::Discharged` | Hook `0x0060BAC3` (nach dem Aufruf von `Place`) | war der Klick nur ein Zielschritt (`SuperClassExtension::IsChronoKeepCharge`, z.B. der erste Klick der ChronoSphere oder ihr Abbruch), springt er zum Epilog `0x0060BAFA`: `IsReady` bleibt, kein Nachladen. |
 | Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
 | `BulletClass::AI` | Hook `0x00444707` (nach `ObjectClass::AI`) | Projektil am Fallschirm (`IsFalling`, z.B. Parabombe) → Rest der Bullet-Logik überspringen, damit es nur am Fallschirm sinkt statt nach eigener Ballistik zu fallen. Nach der Landung explodiert ein `Dropping=yes`-Projektil. |
@@ -791,7 +901,7 @@ Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Di
 
 ## Savegame
 
-`NewType`, `Range` und `RevealDelay` liegen in `SuperWeaponTypeClassExtension`, der Effekt-Zustand in `SuperClassExtension`. Beide werden mit dem Binärblock ihrer Extension gespeichert und in den CRC aufgenommen; ein wachsender Kreis läuft nach dem Laden weiter. Die Felder und Zellen von `Type=VeinBloom` (`VeinFields`, `VeinCells`) werden hinter dem Binärblock als eigene Listen gespeichert. Die Save-Version wurde erhöht (`0x210001`), alte Spielstände werden abgelehnt.
+`NewType`, `Range` und `RevealDelay` liegen in `SuperWeaponTypeClassExtension`, der Effekt-Zustand in `SuperClassExtension`. Beide werden mit dem Binärblock ihrer Extension gespeichert und in den CRC aufgenommen; ein wachsender Kreis läuft nach dem Laden weiter. Die Felder und Zellen von `Type=VeinBloom` (`VeinFields`, `VeinCells`) und die Eier von `Type=EggDrop` (`EggPods`) werden hinter dem Binärblock als eigene Listen gespeichert. Die Save-Version wurde erhöht (`0x210002`), alte Spielstände werden abgelehnt.
 
 ## Offene Punkte
 

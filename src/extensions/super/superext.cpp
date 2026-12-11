@@ -52,7 +52,10 @@ SuperClassExtension::SuperClassExtension(const SuperClass *this_ptr) :
     VeinCellCount(0),
     VeinNextFieldID(0),
     VeinFields(),
-    VeinCells()
+    VeinCells(),
+    EggPodCount(0),
+    EggNextID(0),
+    EggPods()
 {
     SuperExtensions.Add(this);
 }
@@ -141,6 +144,14 @@ HRESULT SuperClassExtension::Load(IStream *pStm)
         }
     }
 
+    Load_Primitive_Vector(pStm, EggPods);
+
+    for (int index = 0; index < EggPodCount; ++index) {
+        if (EggPods[index].Bullet != nullptr) {
+            VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(EggPods[index].Bullet, "EggPods.Bullet");
+        }
+    }
+
     return hr;
 }
 
@@ -159,6 +170,7 @@ HRESULT SuperClassExtension::Save(IStream *pStm, BOOL fClearDirty)
 
     Save_Primitive_Vector(pStm, VeinFields);
     Save_Primitive_Vector(pStm, VeinCells);
+    Save_Primitive_Vector(pStm, EggPods);
 
     return hr;
 }
@@ -194,4 +206,5 @@ void SuperClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsChronoPending);
     crc(VeinFieldCount);
     crc(VeinCellCount);
+    crc(EggPodCount);
 }

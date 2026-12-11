@@ -37,9 +37,15 @@
 #include "tibsun_globals.h"
 #include "tibsun_inline.h"
 #include "vinifera_globals.h"
+#include "veinholemonster.h"
+#include "terraintype.h"
+#include "overlaytype.h"
+#include "voc.h"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
+#include <vector>
 #include <cstdio>
 
 
@@ -68,6 +74,63 @@ static void Place_Veins(CellClass *cell)
 static void Redraw_Veins(CellClass *cell)
 {
     reinterpret_cast<void (__thiscall *)(CellClass *)>(0x0045B200)(cell);
+}
+
+
+/**
+ *  The game's allocator (operator new of Tiberian Sun).
+ */
+extern void * __cdecl operator_new(unsigned int size);
+
+
+/**
+ *  VeinholeMonsterClass::Can_Monster_Go_Here - a flat 3x3 of clear ground,
+ *  not at the lowest level, without ramps and away from other monsters.
+ */
+static bool Can_Monster_Go_Here(const Cell &cell)
+{
+    return reinterpret_cast<bool (__fastcall *)(const Cell *)>(0x00661C10)(&cell);
+}
+
+
+/**
+ *  VeinholeMonsterClass::VeinholeMonsterClass(Cell const &) - sinks the 3x3
+ *  into a pit (outside the scenario start), joins the monster list and
+ *  unlimbos the monster.
+ */
+static VeinholeMonsterClass *Construct_Monster(const Cell &cell)
+{
+    void *memory = operator_new(0xA4);
+    if (memory == nullptr) {
+        return nullptr;
+    }
+    reinterpret_cast<void (__thiscall *)(void *, const Cell *)>(0x00660C00)(memory, &cell);
+    return static_cast<VeinholeMonsterClass *>(memory);
+}
+
+
+/**
+ *  VeinholeMonsterClass::Build_Growth_Queue - claims the veins connected to
+ *  the monster and queues where it grows next.
+ */
+static void Build_Growth_Queue(VeinholeMonsterClass *monster)
+{
+    reinterpret_cast<void (__thiscall *)(VeinholeMonsterClass *)>(0x006626F0)(monster);
+}
+
+
+/**
+ *  Plays the weapon's Report= at the coordinate.
+ */
+static void Play_Report(const WeaponTypeClass *weapon, const Coord &coord)
+{
+    if (weapon == nullptr || weapon->Sound.Count() <= 0) {
+        return;
+    }
+    const VocType voc = weapon->Sound[Scen->RandomNumber(0, weapon->Sound.Count() - 1)];
+    if (voc != VOC_NONE) {
+        Static_Sound(voc, coord);
+    }
 }
 
 
@@ -109,6 +172,386 @@ static bool Affects_House(AnimVisibilityType affects, const HouseClass *house, c
         default:
             return true;
     }
+}
+
+
+/**
+ *  Can the overlay be cleared away for a monster (Veins.MonsterPrepare=)?
+ *  Tiberium, veins and weeds; never a wall or a veinhole.
+ */
+static bool Is_Removable_Overlay(OverlayType overlay)
+{
+    if (overlay == OVERLAY_NONE || overlay == OVERLAY_VEINHOLE || overlay == OVERLAY_VEINHOLEBORDER) {
+        return false;
+    }
+    const OverlayTypeClass *type = OverlayTypes[overlay];
+    if (type == nullptr || type->IsWall || type->IsVeinholeMonster) {
+        return false;
+    }
+    return type->IsTiberium || type->IsVeins || type->Land == LAND_WEEDS;
+}
+
+
+/**
+ *  Ground the pit may replace when Veins.MonsterPrepare= is set.
+ */
+static bool Is_Preparable_Land(LandType land)
+{
+    switch (land) {
+        case LAND_CLEAR:
+        case LAND_ROAD:
+        case LAND_ROUGH:
+        case LAND_TIBERIUM:
+        case LAND_WEEDS:
+            return true;
+        default:
+            return false;
+    }
+}
+
+
+/**
+ *  Why the last Spawn_Monster refused (for the log).
+ */
+static const char *SpawnRefusal = "";
+
+
+/**
+ *  Is another veinhole monster closer than 3 cells (the game's limit)?
+ */
+static bool Near_Other_Monster(const Cell &center)
+{
+    for (int index = 0; index < VeinholeMonsters.Count(); ++index) {
+        const VeinholeMonsterClass *monster = VeinholeMonsters[index];
+        if (monster != nullptr && std::abs(center.X - monster->MonsterCell.X) < 3 && std::abs(center.Y - monster->MonsterCell.Y) < 3) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
+/**
+ *  Deform_Cell (0x005F9C60) - raises (+1) or lowers (-1) the corners of the
+ *  cell in the mask (1 = north, 2 = east, 4 = south, 8 = west corner) by one
+ *  level and smooths the ground around it with ramps, as a crater does.
+ *  Without "forced" nothing changes if cliffs, buildings, bridges,
+ *  overlays or the map edge are in the way.
+ */
+static bool Deform_Cell(const Cell &cell, int direction, bool forced, int mask)
+{
+    return reinterpret_cast<bool (__fastcall *)(int, bool, Cell, int)>(0x005F9C60)(direction, forced, cell, mask);
+}
+
+
+/**
+ *  Height in levels of the north corner of the cell (the corner it shares
+ *  with its north, north-west and west neighbours).
+ */
+static int North_Corner_Height(const Cell &cell)
+{
+    /**
+     *  Rise of the north corner per ramp type (RAMP_NONE .. RAMP_DOUBLE_*).
+     */
+    static const int north_corner[21] = { 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 2, 1, 0, 1, 0, 1 };
+
+    const CellClass &cellptr = Map[cell];
+    const int ramp = int(cellptr.Ramp);
+    return int(cellptr.Height) + ((ramp >= 0 && ramp < 21) ? north_corner[ramp] : 0);
+}
+
+
+/**
+ *  Levels the 3x3 around the centre for a monster pit: all 16 corners to
+ *  one height (at least level 1, so the pit fits), with ramps to the
+ *  surroundings. Fails if cliffs, buildings, bridges or overlays are in the
+ *  way; the corners levelled so far stay levelled then.
+ */
+static bool Level_Ground(const Cell &center)
+{
+    int sum = 0;
+    for (int y = -1; y <= 2; ++y) {
+        for (int x = -1; x <= 2; ++x) {
+            sum += North_Corner_Height(Cell(center.X + x, center.Y + y));
+        }
+    }
+    const int target = std::max(1, (sum + 8) / 16);
+
+    for (int pass = 0; pass < 32; ++pass) {
+        bool changed = false;
+        for (int y = -1; y <= 2; ++y) {
+            for (int x = -1; x <= 2; ++x) {
+                const Cell cell(center.X + x, center.Y + y);
+                const int corner = North_Corner_Height(cell);
+                if (corner == target) {
+                    continue;
+                }
+                if (!Deform_Cell(cell, (corner < target) ? 1 : -1, false, 1)) {
+                    return false;
+                }
+                changed = true;
+            }
+        }
+        if (!changed) {
+            break;
+        }
+    }
+
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            const CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+            if (cellptr.Ramp != 0 || cellptr.Height != target) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+
+/**
+ *  Which rule of the game's monster check failed.
+ */
+static const char *Game_Refusal(const Cell &center)
+{
+    if (Near_Other_Monster(center)) {
+        return "another veinhole monster is closer than 3 cells";
+    }
+    if (Map[center].Height < 1) {
+        return "lowest height level";
+    }
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            const CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+            if (cellptr.Land != LAND_CLEAR) {
+                static char buffer[96];
+                std::snprintf(buffer, sizeof(buffer), "ground is not clear (land type %d at %d,%d)", int(cellptr.Land), center.X + x, center.Y + y);
+                return buffer;
+            }
+        }
+    }
+    return "refused by the game";
+}
+
+
+/**
+ *  Lets a veinhole monster erupt at the cell, as the map loader places one:
+ *  the game's checks, the pit, the monster, its overlays and a ring of veins
+ *  it grows from. Vehicles and infantry of SW.AffectsHouse= in the 3x3 are
+ *  destroyed; anything else there (buildings, trees, walls, objects that are
+ *  spared) keeps the monster away. With Veins.MonsterPrepare= tiberium,
+ *  veins and weeds in the 3x3 are cleared and road and rough ground are
+ *  accepted (the pit replaces the ground there anyway), and the 3x3 is
+ *  levelled (raised from the lowest level).
+ *
+ *  @return false if no monster can go there; nothing was changed then
+ *          (except ground that was already levelled).
+ */
+static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExtension *type_ext, const Cell &center)
+{
+    for (int y = -2; y <= 2; ++y) {
+        for (int x = -2; x <= 2; ++x) {
+            if (!Map.In_Radar(Cell(center.X + x, center.Y + y))) {
+                SpawnRefusal = "outside the map"; return false;
+            }
+        }
+    }
+
+    const bool prepare = type_ext->VeinMonsterPrepare;
+    const int height = Map[center].Height;
+
+    if (Near_Other_Monster(center)) {
+        SpawnRefusal = "another veinhole monster is closer than 3 cells"; return false;
+    }
+
+    std::vector<TechnoClass *> victims;
+
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+            if (!prepare && (cellptr.Ramp != 0 || cellptr.Height != height)) {
+                SpawnRefusal = "slope or uneven ground"; return false;
+            }
+            if (cellptr.Cell_Building() != nullptr || cellptr.Cell_Terrain() != nullptr) {
+                SpawnRefusal = "building or tree"; return false;
+            }
+            if (cellptr.Overlay != OVERLAY_NONE && !(prepare && Is_Removable_Overlay(cellptr.Overlay))) {
+                SpawnRefusal = "overlay (wall, tiberium, veins, ...)"; return false;
+            }
+            for (ObjectClass *object = cellptr.Cell_Occupier(); object != nullptr; object = object->Next) {
+                if (!object->Is_Techno()) {
+                    SpawnRefusal = "non-unit object"; return false;
+                }
+                TechnoClass *techno = static_cast<TechnoClass *>(object);
+                if (techno->Strength <= 0) {
+                    continue;
+                }
+                if (!Affects_House(type_ext->AffectsHouse, super->House, techno->House)) {
+                    SpawnRefusal = "spared unit"; return false;
+                }
+                victims.push_back(techno);
+            }
+        }
+    }
+
+    /**
+     *  Prepared ground: clear the overlays, level the 3x3 and take the
+     *  ground as clear for the game's check (the pit lays new ground).
+     *  The overlays come back if it fails; levelled ground stays levelled.
+     */
+    struct SavedCell {
+        OverlayType Overlay;
+        unsigned char OverlayData;
+    } saved[3][3];
+
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+            saved[y + 1][x + 1] = { cellptr.Overlay, cellptr.OverlayData };
+        }
+    }
+
+    const char *refusal = nullptr;
+
+    if (prepare) {
+        for (int y = -1; y <= 1 && refusal == nullptr; ++y) {
+            for (int x = -1; x <= 1; ++x) {
+                CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+                if (cellptr.Overlay != OVERLAY_NONE) {
+                    cellptr.Overlay = OVERLAY_NONE;
+                    cellptr.OverlayData = 0;
+                    cellptr.Recalc_Attributes();
+                }
+                if (!Is_Preparable_Land(cellptr.Land)) {
+                    refusal = "ground cannot be prepared (water, rock, beach, ice, rails, tunnel)";
+                    break;
+                }
+            }
+        }
+
+        if (refusal == nullptr && !Level_Ground(center)) {
+            refusal = "ground cannot be levelled (cliff, building, bridge or overlay nearby)";
+        }
+
+        if (refusal == nullptr) {
+            for (int y = -1; y <= 1; ++y) {
+                for (int x = -1; x <= 1; ++x) {
+                    Map[Cell(center.X + x, center.Y + y)].Land = LAND_CLEAR;
+                }
+            }
+        }
+    }
+
+    /**
+     *  Pavement, water, rock, slopes, the lowest level and the surroundings
+     *  of another monster are refused here.
+     */
+    if (refusal == nullptr && !Can_Monster_Go_Here(center)) {
+        refusal = Game_Refusal(center);
+    }
+
+    if (refusal != nullptr) {
+        if (prepare) {
+            for (int y = -1; y <= 1; ++y) {
+                for (int x = -1; x <= 1; ++x) {
+                    CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+                    const SavedCell &old = saved[y + 1][x + 1];
+                    cellptr.Overlay = old.Overlay;
+                    cellptr.OverlayData = old.OverlayData;
+                    cellptr.Recalc_Attributes();
+                }
+            }
+        }
+        SpawnRefusal = refusal;
+        return false;
+    }
+
+    /**
+     *  The eruption destroys whoever stands on it.
+     */
+    for (TechnoClass *techno : victims) {
+        if (techno->IsActive && techno->Strength > 0) {
+            int damage = techno->Strength;
+            techno->Take_Damage(damage, 0, Rule->C4Warhead, nullptr, true);
+        }
+    }
+
+    VeinholeMonsterClass *monster = Construct_Monster(center);
+    if (monster == nullptr) {
+        SpawnRefusal = "construction failed"; return false;
+    }
+
+    /**
+     *  As the map loader: the monster in the centre, its border around it.
+     */
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+            cellptr.Overlay = (x == 0 && y == 0) ? OVERLAY_VEINHOLE : OVERLAY_VEINHOLEBORDER;
+            cellptr.OverlayData = 0;
+        }
+    }
+
+    /**
+     *  As the map generator: a ring of veins to grow from.
+     */
+    for (int y = -2; y <= 2; ++y) {
+        for (int x = -2; x <= 2; ++x) {
+            CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
+            if (std::abs(x) == 2 || std::abs(y) == 2) {
+                Place_Veins(&cellptr);
+            }
+        }
+    }
+
+    /**
+     *  The pit changed the ground: land, lighting, paths and the radar.
+     */
+    const int refresh = prepare ? 6 : 2;
+    for (int y = -refresh; y <= refresh; ++y) {
+        for (int x = -refresh; x <= refresh; ++x) {
+            const Cell cell(center.X + x, center.Y + y);
+            if (!Map.In_Radar(cell)) {
+                continue;
+            }
+            CellClass &cellptr = Map[cell];
+            cellptr.Recalc_Attributes();
+            cellptr.Init_Drawer();
+            Map.Update_Cell_Zone(cell);
+            Map.Update_Cell_Subzones(cell);
+            Map.Radar_Background(cell);
+        }
+    }
+
+    Build_Growth_Queue(monster);
+
+    Map.Flag_To_Redraw(GS_REDRAW_ALL);
+
+    return true;
+}
+
+
+/**
+ *  The veinhole monster at the cell dies (its veins then wither).
+ */
+static void Kill_Monster(const Cell &cell)
+{
+    VeinholeMonsterClass *monster = VeinholeMonsterClass::Fetch_At(cell);
+    if (monster != nullptr && monster->Strength > 0) {
+        int damage = monster->Strength;
+        const ResultType result = monster->Take_Damage(damage, 0, Rule->C4Warhead, nullptr, true);
+        DEBUG_INFO("VeinBloom: veinhole monster at {},{} killed (result {}, strength {}).\n", cell.X, cell.Y, int(result), monster->Strength);
+    }
+}
+
+
+/**
+ *  Is the monster of the field still alive?
+ */
+static bool Is_Monster_Alive(const Cell &cell)
+{
+    VeinholeMonsterClass *monster = VeinholeMonsterClass::Fetch_At(cell);
+    return monster != nullptr && monster->Strength > 0;
 }
 
 
@@ -383,6 +826,8 @@ static BulletClass *Launch_Missile(SuperClass *super, const SuperWeaponTypeClass
         return nullptr;
     }
 
+    Play_Report(weapon, launch);
+
     return bullet;
 }
 
@@ -399,8 +844,27 @@ static void Start_Growth(SuperClass *super, const SuperWeaponTypeClassExtension 
     field.NextFrame = Frame;
     field.Bullet = nullptr;
 
+    field.IsMonster = false;
+    field.MonsterEnd = 0;
+
     const Coord center = Map[cell].Center_Coord();
     Field_Anim(type_ext->VeinImpactAnim, center, super->House);
+
+    if (type_ext->VeinMonster) {
+        field.IsMonster = Spawn_Monster(super, type_ext, cell);
+        if (field.IsMonster) {
+            if (type_ext->VeinMonsterDuration > 0) {
+                field.MonsterEnd = Frame + type_ext->VeinMonsterDuration;
+            }
+            if (!type_ext->VeinField) {
+                field.Phase = SuperClassExtension::VEIN_PHASE_MONSTER;
+                field.NextFrame = LONG_MAX;
+            }
+        } else {
+            DEBUG_INFO("VeinBloom: \"{}\" - no veinhole monster can go to {},{} (height {}): {}; only the vein field grows.\n", super->Class->Name(), cell.X, cell.Y, int(Map[cell].Height), SpawnRefusal);
+        }
+    }
+
     Field_Anim(type_ext->VeinCoreAnim, center, super->House);
 }
 
@@ -442,6 +906,9 @@ bool VeinBloomSuperWeaponType::Activate(SuperClass *super, const Cell &cell, boo
     field.Y = cell.Y;
     field.ID = ext->VeinNextFieldID++;
     field.Pad = 0;
+    field.IsMonster = false;
+    field.MonsterEnd = 0;
+    field.Pad2[0] = field.Pad2[1] = field.Pad2[2] = 0;
     field.Ring = 0;
     field.MaxRing = int(Range_Of(super->Class) + 0.5);
     field.NextFrame = Frame;
@@ -502,6 +969,26 @@ void VeinBloomSuperWeaponType::Update(SuperClass *super) const
         } else {
 
             /**
+             *  Veins.MonsterDuration= counts from the eruption, whatever the
+             *  field does meanwhile.
+             */
+            if (field.IsMonster && field.MonsterEnd > 0 && Frame >= field.MonsterEnd) {
+                Kill_Monster(Cell(field.X, field.Y));
+                field.IsMonster = false;
+            }
+
+            /**
+             *  A monster destroyed by others is no longer waited for.
+             */
+            if (field.IsMonster && !Is_Monster_Alive(Cell(field.X, field.Y))) {
+                field.IsMonster = false;
+            }
+            if (field.Phase == SuperClassExtension::VEIN_PHASE_MONSTER && !field.IsMonster) {
+                done = true;
+                grown = true;
+            }
+
+            /**
              *  A delay of 0 handles several rings in one frame.
              */
             while (!done && field.Phase != SuperClassExtension::VEIN_PHASE_FLIGHT && Frame >= field.NextFrame) {
@@ -540,10 +1027,21 @@ void VeinBloomSuperWeaponType::Update(SuperClass *super) const
                         field.NextFrame = Frame;
                         break;
 
+                    case SuperClassExtension::VEIN_PHASE_MONSTER:
+                        field.NextFrame = LONG_MAX;
+                        break;
+
                     default:
                         Wither_Ring(ext, field, false);
                         --field.Ring;
-                        if (field.Ring < 0) {
+                        if (field.Ring < 0 && field.IsMonster) {
+
+                            /**
+                             *  The monster outlives the field.
+                             */
+                            field.Phase = SuperClassExtension::VEIN_PHASE_MONSTER;
+                            field.NextFrame = LONG_MAX;
+                        } else if (field.Ring < 0) {
                             done = true;
                             grown = true;
                         } else {
@@ -557,7 +1055,8 @@ void VeinBloomSuperWeaponType::Update(SuperClass *super) const
              *  The core stays while the field is there; restart it if its
              *  animation ended.
              */
-            if (!done && field.Phase <= SuperClassExtension::VEIN_PHASE_SHRINK && type_ext->VeinCoreAnim != nullptr) {
+            const bool has_core = (field.Phase <= SuperClassExtension::VEIN_PHASE_SHRINK || field.Phase == SuperClassExtension::VEIN_PHASE_MONSTER);
+            if (!done && has_core && type_ext->VeinCoreAnim != nullptr) {
                 const Cell center(field.X, field.Y);
                 if (Find_Core_Anim(super, type_ext, center) == nullptr) {
                     Field_Anim(type_ext->VeinCoreAnim, Map[center].Center_Coord(), super->House);

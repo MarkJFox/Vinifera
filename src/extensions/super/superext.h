@@ -133,6 +133,7 @@ SuperClassExtension final : public AbstractClassExtension
             VEIN_PHASE_SHRINK,
             VEIN_PHASE_LAUNCH,      // waits for the launch at the launcher
             VEIN_PHASE_FLIGHT,      // the missile (Bullet) is on its way
+            VEIN_PHASE_MONSTER,     // only the veinhole monster is left, until MonsterEnd
         };
 
         struct VeinFieldStruct {
@@ -145,6 +146,9 @@ SuperClassExtension final : public AbstractClassExtension
             int MaxRing;
             long NextFrame;
             BulletClass *Bullet;
+            long MonsterEnd;        // frame the veinhole monster dies, 0 = it stays
+            bool IsMonster;         // a veinhole monster sits at X/Y
+            char Pad2[3];
 
             bool operator==(const VeinFieldStruct &that) const { return ID == that.ID; }
             bool operator!=(const VeinFieldStruct &that) const { return ID != that.ID; }
@@ -165,4 +169,26 @@ SuperClassExtension final : public AbstractClassExtension
         short VeinNextFieldID;
         VectorClass<VeinFieldStruct> VeinFields;
         VectorClass<VeinCellStruct> VeinCells;
+
+        /**
+         *  Aftermath: Type=EggDrop - the eggs of this super weapon that wait
+         *  for their drop (Bullet is nullptr until DropFrame) or fall. X/Y is
+         *  the cell the egg aims at, Type the index into Pod.Types=. Saved
+         *  after the raw data; the vector is used up to the count.
+         */
+        struct EggPodStruct {
+            BulletClass *Bullet;
+            short X;
+            short Y;
+            short Type;
+            short ID;
+            long DropFrame;
+
+            bool operator==(const EggPodStruct &that) const { return ID == that.ID; }
+            bool operator!=(const EggPodStruct &that) const { return ID != that.ID; }
+        };
+
+        int EggPodCount;
+        short EggNextID;
+        VectorClass<EggPodStruct> EggPods;
 };

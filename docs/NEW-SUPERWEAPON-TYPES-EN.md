@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; cursor when the target is invalid (default: EMP
 
 - `SW.Range=` – range of the effect in cells (floating point, as in Ares). Affects new types only; without a value the type's default applies. On original super weapons (Ion Cannon, Nuke, …) the key does not change the effect, it only sets the range circle there (see below).
 - **Range circle** (as in RA2/YR): while the player targets with the super weapon, an ellipse around the cell under the mouse shows which cells the effect reaches. Same look as the weapon range circle of the defenses. Local display only, no influence on the effect or multiplayer sync.
-  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain, GeneticMutator and ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3. ParaDrop and ParaBomb have no area of effect and show no circle.
+  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain, GeneticMutator and ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3, EggDrop 2. ParaDrop and ParaBomb have no area of effect and show no circle.
   - Original super weapons show a circle only if `SW.Range=` or `SW.RangeIndicator=` is set. Their effect stays unchanged (Ion Cannon/Nuke: through their warheads, e.g. `CellSpread=`), so pick a value that matches the real effect.
   - `SW.RangeIndicator=` – radius of the circle in cells, display only (overrides the automatic value; e.g. a Lightning Storm with `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – show no circle (default `yes`).
@@ -676,6 +676,10 @@ Grows a field of Tiberian Sun veins around the target, ring by ring from the cen
 | `Veins.LaunchAnim=` | – | plays at the launcher when firing (smoke, hatch). |
 | `Veins.LaunchDelay=` | 0 | Frames between `Veins.LaunchAnim=` and the missile launch. |
 | `Veins.LaunchAngle=` | 70 | Launch angle of the missile in degrees (20–85). Steeper = higher arc and longer flight. |
+| `Veins.Monster=` | no | `yes`: when the field starts, a veinhole monster erupts at the centre if the game allows one there (see below). Otherwise only the normal field grows. |
+| `Veins.MonsterDuration=` | 0 | frames from the eruption after which the monster dies, whatever the ring field is doing. Its veins then wither as with a destroyed monster. 0 = it stays until destroyed; it then also keeps alive the field it feeds with its veins. |
+| `Veins.Field=` | yes | `no`: if the monster appeared, no ring field of its own grows, only the monster's veins. If no monster could appear, the field grows anyway. |
+| `Veins.MonsterPrepare=` | no | `yes`: the ground is adapted for the monster. Tiberium, veins and weeds on the 3×3 area are removed, and road/pavement and rough ground are accepted. Slopes and uneven ground are levelled with the game's crater deformation (ramps to the surroundings). On the lowest level the area is raised, so the pit gets a rim. Not possible on water, rock, beach, ice, rails, tunnels or cliffs, or with buildings, bridges or overlays right next to it. If it fails, removed overlays come back; ground that was already levelled stays levelled. |
 
 - **Origin:** Without `WeaponType=` the ground breaks open at the target (`Veins.ImpactAnim=`) and the veins grow out of the core (`Veins.CoreAnim=`). With `WeaponType=` the missile flies a computed ballistic arc from the launcher exactly onto the target (launch angle `Veins.LaunchAngle=`). The projectile must be ballistic: `ROT=0` (or not set) and `Arcing=yes`. A projectile with `ROT=` (e.g. `ChemMissile`) steers on its own, disappears after a short time and does not land reliably. Without `Arcing=yes` the missile only rises straight up and falls back onto the launcher. In both cases the log shows a warning. The field starts where the missile explodes. If the launcher is destroyed during `Veins.LaunchDelay=` or the missile is lost, no field starts; the charge is used up.
 - `SW.Animation=` plays at the target as soon as the super weapon is fired, as with all types; with a missile better leave it empty and use `Veins.ImpactAnim=`.
@@ -688,6 +692,17 @@ Grows a field of Tiberian Sun veins around the target, ring by ring from the cen
 - Kills by the veins are credited to no one (as with normal veins).
 - Sound/effect at the target through `SW.Animation=` (as with the other types).
 - AI: like the Multi Missile and Chemical Missile, it targets the enemy building with the highest threat (cloaked buildings rated at random).
+- **Sound:** the weapon's `Report=` plays at the launcher when the missile starts. All other sounds belong to the animations: `Report=` in art.ini, `StartSound=`/`ExpireSound=` in rules.ini.
+- **Veinhole monster (`Veins.Monster=yes`):** the monster is created as when a map is loaded, with the game's own check (`VeinholeMonsterClass::Can_Monster_Go_Here`). It needs a 3×3 area around the impact cell that
+  - consists entirely of `Clear` terrain: **no pavement/road, no water, no beach, no rock, no Tiberium, no veins, no rough ground** (with `Veins.MonsterPrepare=yes` also road, rough ground, Tiberium, veins and weeds),
+  - is flat (no ramps, all cells at the same height) and is **not on the lowest height level** (with `Veins.MonsterPrepare=yes` both are made so if the ground allows it),
+  - is at least 3 cells away from any other monster,
+  - lies entirely on the map together with its 5×5 surroundings,
+  - contains no buildings, trees, walls or other overlays (with `Veins.MonsterPrepare=yes` Tiberium, veins and weeds may lie there).
+
+  Vehicles and infantry hit by `SW.AffectsHouse=` in the 3×3 are destroyed by the eruption. If a spared unit stands there, no monster appears. If any condition fails, the ground is left unchanged: only the normal field grows (even with `Veins.Field=no`), and the log shows `VeinBloom: ... no veinhole monster can go to X,Y (height H): <reason>`.
+- When the monster appears, the game sinks the 3×3 area by one height level into a pit, as the original does outside the scenario start. It stays that way after the monster dies. Growth and withering of the monster use the global `VeinholeGrowthRate=`, `VeinholeShrinkRate=` and `MaxVeinholeGrowth=`, its strength `[VEINTREE] Strength=`. The monster belongs to no house; its veins and gas clouds hit everyone. The monster's veins are not part of the field; `Veins.Damage=`/`Veins.Warhead=`/`SW.AffectsHouse=` do not apply to them.
+- With a monster, `Veins.CoreAnim=` stays until both the field and the monster are gone; if the monster is destroyed earlier, the core ends then.
 
 Test:
 ```ini
@@ -710,6 +725,10 @@ SW.AffectsHouse=enemies
 ;Veins.ImpactAnim=            ; e.g. an eruption
 ;Veins.CoreAnim=              ; looping vein core
 ;Veins.CoreEndAnim=
+;Veins.Monster=yes            ; veinhole monster in the centre (if the ground allows it)
+;Veins.MonsterDuration=900    ; 0 = stays until destroyed
+;Veins.Field=no               ; only the monster, no ring field
+;Veins.MonsterPrepare=yes    ; clear Tiberium/pavement/rough ground for the monster
 WeaponType=VeinLauncher       ; leave out = no missile, the field starts at the target
 ;Veins.LaunchAnim=
 Veins.LaunchDelay=15
@@ -753,6 +772,96 @@ Checkpoints:
 11. Destroy the launcher before the missile starts → no field.
 12. Save/load while the missile flies → after loading the field starts on impact.
 13. `Veins.CoreAnim=`/`Veins.CoreEndAnim=` → the core runs until the field is gone, then the end animation plays.
+14. `Report=` of the VeinLauncher weapon → the sound is heard at the launcher when the missile starts.
+15. `Veins.Monster=yes` on flat, free ground (not the lowest level) → the area sinks into a pit, the monster appears, grows and attacks. Enemy units on the 3×3 area are destroyed.
+16. `Veins.Monster=yes` on pavement, water, a slope, the lowest level or next to another monster → no monster, no pit, only the normal field; note in the log.
+16a. `Veins.MonsterPrepare=yes` on pavement, into a Tiberium field, on a slope or on the lowest level → the Tiberium disappears, the area is levelled (or raised), the pit forms, the monster appears. If it fails, the log gives the reason.
+17. `Veins.MonsterDuration=900` → about a minute after the eruption the monster dies (log: `veinhole monster at X,Y killed`), its veins wither and the ring field shrinks to the end. With `Veins.Field=no` only the monster grows.
+18. Destroy the monster earlier → its veins wither, the core ends.
+19. Save/load with a living monster → it keeps growing and dies at the planned time.
+
+### `Type=EggDrop`
+
+Drops infantry in pods ("eggs") around the target, like the drop pods of Tiberian Sun but with its own units, egg graphic and effects per super weapon. The egg is the projectile of the super weapon's weapon: it appears high above its cell, falls at an angle from the top of the screen and bursts on impact; the infantry stands there afterwards. The original drop pod (`Type=DropPod`) is unchanged.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Pod.Types=` | – | possible infantry, comma separated. Each egg picks an entry at random; a type listed several times is picked that much more often. Infantry only; other types are skipped with a warning. |
+| `Pod.Minimum=` | 3 | smallest number of eggs per strike. |
+| `Pod.Maximum=` | 5 | largest number of eggs per strike; the number is picked at random in between for each strike. |
+| `SW.Range=` | 2 | radius in cells the eggs land in. The first egg lands exactly on the target, the others on random cells in the radius, different ones where possible. |
+| `WeaponType=` | – | required. The weapon's `Projectile=` is the egg (graphic via `Image=`), `Speed=` sets the falling speed, `Damage=` and `Warhead=` the impact damage in the landing cell (`Damage=0` = no damage). `Report=` plays where an egg appears in the sky. |
+| `SW.AffectsHouse=` | all | who the impact damage hits: `all`, `owner`, `allies` (including the owner), `enemies`. |
+| `Pod.Height=` | 2000 | start height above the ground in leptons (256 = one cell width). |
+| `Pod.Angle=` | 60 | falling angle in degrees (20–90); 90 = straight down. If the slanted start lies off the map, the egg falls straight down. |
+| `Pod.Delay=` | 5 | frames between two eggs; 0 = all at once. |
+| `Pod.AtmosphereEntry=` | `[AudioVisual] AtmosphereEntry=` | plays where an egg appears in the sky (atmosphere entry). Not set = the animation of the drop pods; `none` = none. |
+| `Pod.ImpactAnim=` | – | plays on impact (the egg bursts). |
+| `Pod.MarkAnim=` | – | stays at the landing point, e.g. shell remains. |
+| `Pod.Veterancy=` | elite | rank of the infantry: `rookie`, `veteran`, `elite`. |
+
+- The projectile must be ballistic: `Arcing=yes` and no `ROT=`; otherwise the log shows a warning and the egg does not land properly.
+- The projectile itself does no damage, but the weapon's warhead still shows its explosion animation (`AnimList=`). To see only `Pod.ImpactAnim=`, use a warhead without `AnimList=`.
+- If the landing cell is occupied or impassable, the infantry gets out in the nearest free cell. If there is none, the egg is lost (as with the drop pod).
+- The player's infantry waits for orders after landing; the AI's infantry goes hunting (`Hunt`).
+- AI: drops onto a free cell near the centre of the enemy base.
+
+Test:
+```ini
+[SuperWeaponTypes]
+19=EggDropSpecial
+
+[EggDropSpecial]
+Name=Egg Drop
+Type=EggDrop
+Action=DropPod
+SW.Range=2
+WeaponType=EggDropper
+Pod.Types=E1,E1,E2,MEDIC       ; E1 twice = picked twice as often
+Pod.Minimum=3
+Pod.Maximum=5
+Pod.Height=2000
+Pod.Angle=60
+Pod.Delay=5
+;Pod.AtmosphereEntry=         ; default: [AudioVisual] AtmosphereEntry=, none = none
+;Pod.ImpactAnim=              ; the egg bursts
+;Pod.MarkAnim=                ; shell remains, e.g. DROPPOD
+Pod.Veterancy=elite
+SW.AffectsHouse=enemies
+IsPowered=true
+RechargeTime=1
+SidebarImage=PODSICON
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=EggDropSpecial   ; GAHPAD for the test
+
+[Weapons]
+; ... existing entries, append EggDropper
+
+[EggDropper]
+Damage=50
+ROF=1
+Range=30
+Projectile=EggPod
+Speed=75
+Warhead=HE
+
+[EggPod]
+Arcing=yes
+High=yes
+Image=MISLCHEM       ; egg graphic (SHP or voxel)
+```
+
+Checkpoints:
+1. Target open ground → 3 to 5 eggs fall one after another at an angle from above, burst on impact, and an (elite) infantryman stands on each landing cell.
+2. `Pod.Types=` with different entries → over several strikes all types appear, double entries more often.
+3. Target into enemy infantry with `SW.AffectsHouse=enemies` → enemies in the landing cell take damage, own units do not.
+4. Target a building or water → the infantry gets out in the nearest free cell.
+5. `Pod.Angle=90` → the eggs fall straight down. `Pod.Delay=0` → all at once.
+6. Save/load while eggs fall → after loading they land and the infantry appears.
+7. The normal drop pod (`Type=DropPod`) works as before.
+8. Without `Pod.AtmosphereEntry=` → the drop pods' entry animation plays where each egg starts. With an own animation → that one; with `none` → none.
 
 ## How It Works
 
@@ -765,8 +874,9 @@ Checkpoints:
 | `HouseClass::Super_Weapon_Handler` | hook `0x004BD2E7` (after the prologue, EDI = house) | runs every frame for every house: calls `Update()` for each of the house's super weapons with an active effect (`SuperClassExtension::IsEffectActive`), regardless of whether the super weapon is still present. |
 | `UnitClass::AI` | hooks `0x0064E23D`, `0x0064E299` (sinking step) | remember the position before the sinking step and scale its movement with `SinkingSpeed=`; the remainder per axis stays in `UnitClassExtension::SinkRemainder` for the next frame. |
 | `TechnoClass` rocking AI (`0x00638790`) | hook `0x006387EB` | tilts sinking objects forwards by 0.03 rad × `SinkingSpeed=` per frame instead of 0.03 rad (up to 45°). |
-| `BulletClass::Bullet_Explodes` | hook `0x004463EA` (in the prologue, ESI = projectile) | missile of a VeinBloom field explodes → the field starts at the impact (`VeinBloomSuperWeaponType::Bullet_Exploded`). |
+| `BulletClass::Bullet_Explodes` | hook `0x004463EA` (in the prologue, ESI = projectile) | missile of a VeinBloom field explodes → the field starts at the impact (`VeinBloomSuperWeaponType::Bullet_Exploded`). Egg of an EggDrop lands → effects, damage and infantry at the landing cell (`EggDropSuperWeaponType::Bullet_Exploded`). |
 | `AnimClass::AI` | existing replacement `0x00414E80` | vein attack animation in a cell of a VeinBloom field → `VeinBloomSuperWeaponType::Vein_Attack_AI` with the field's `Veins.Damage=`, `Veins.Warhead=` and `SW.AffectsHouse=`; otherwise the original `AnimClass::Vein_Attack_AI` (`0x004166C0`). The field itself uses the game's `CellClass::Place_Veins` (`0x0045B760`) and `CellClass::Redraw_Veins` (`0x0045B200`). |
+| Veinhole monster (`Veins.Monster=yes`) | calls `0x00661C10` (`Can_Monster_Go_Here`, fastcall), `0x00660C00` (constructor, 0xA4 bytes from the game's `operator new`), `0x006626F0` (`Build_Growth_Queue`), `0x005F9C60` (`Deform_Cell`, fastcall, for `Veins.MonsterPrepare=`) | created as when a map is loaded: check, constructor (pit, monster list, unlimbo), overlays `VEINHOLE`/border, vein ring in the 5×5, then `Recalc_Attributes`, `Init_Drawer`, zones, radar and growth queue. Death via `Take_Damage` with `[CombatDamage] C4Warhead=`, then the game's normal withering. |
 | `SuperClass::Discharged` | hook `0x0060BAC3` (after the call to `Place`) | if the click was only a targeting step (`SuperClassExtension::IsChronoKeepCharge`, e.g. the ChronoSphere's first click or its cancel), it jumps to the epilogue `0x0060BAFA`: `IsReady` stays, no recharge. |
 | Super weapon aircraft (`SuperWeaponAircraft`) | in hook `0x004BD2E7` | `Launch` creates the aircraft at the map edge, optionally loads cargo (paradrop) and spreads it over the aircraft; from the target on, one passenger jumps every `ParaDrop.Delay` frames (aircraft type, default 5), alternating left/right of the flight path (`ObjectClass::Paradrop`). `Launch` (loaners, state in `AircraftClassExtension`: super weapon, stage, target, exit cell). `Update` steers them every frame: keep the course, call `NewSuperWeaponType::Aircraft_Arrived` at the target, then fly to the exit cell and `Delete_Me` there. Basis for Spy Plane, Paradrop and Parabombs. |
 | `BulletClass::AI` | hook `0x00444707` (after `ObjectClass::AI`) | projectile on a parachute (`IsFalling`, e.g. a parabomb) → skip the rest of the bullet logic so it only sinks on the parachute instead of falling with its own ballistics. After landing, a `Dropping=yes` projectile explodes. |
@@ -791,7 +901,7 @@ Sidebar, network event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Dis
 
 ## Save Games
 
-`NewType`, `Range` and `RevealDelay` live in `SuperWeaponTypeClassExtension`, the effect state in `SuperClassExtension`. Both are saved with the binary block of their extension and included in the CRC; a growing circle continues after loading. The save version was raised (`0x210001`), old save games are rejected. The fields and cells of `Type=VeinBloom` (`VeinFields`, `VeinCells`) are saved as separate lists after the binary block.
+`NewType`, `Range` and `RevealDelay` live in `SuperWeaponTypeClassExtension`, the effect state in `SuperClassExtension`. Both are saved with the binary block of their extension and included in the CRC; a growing circle continues after loading. The save version was raised (`0x210002`), old save games are rejected. The fields and cells of `Type=VeinBloom` (`VeinFields`, `VeinCells`) and the eggs of `Type=EggDrop` (`EggPods`) are saved as separate lists after the binary block.
 
 ## Open Points
 

@@ -140,7 +140,22 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     VeinImpactAnim(nullptr),
     VeinLaunchAnim(nullptr),
     VeinLaunchDelay(0),
-    VeinLaunchAngle(70)
+    VeinLaunchAngle(70),
+    VeinMonster(false),
+    VeinMonsterDuration(0),
+    VeinField(true),
+    VeinMonsterPrepare(false),
+    PodTypes(),
+    PodMinimum(3),
+    PodMaximum(5),
+    PodHeight(2000),
+    PodAngle(60),
+    PodDelay(5),
+    PodVeterancy(2),
+    PodImpactAnim(nullptr),
+    PodMarkAnim(nullptr),
+    PodEntryAnim(nullptr),
+    IsPodEntryRule(true)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -163,6 +178,7 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const NoInitClass &
     LightningSounds(noinit),
     MutateInto(noinit),
     MutateIgnore(noinit),
+    PodTypes(noinit),
     LightningBoltColor1(noinit),
     RangeIndicatorColor(noinit),
     LightningBoltColor2(noinit),
@@ -217,6 +233,7 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     LightningSounds.Clear();
     MutateInto.Clear();
     MutateIgnore.Clear();
+    PodTypes.Clear();
 
     HRESULT hr = AbstractTypeClassExtension::Load(pStm);
     if (FAILED(hr)) {
@@ -236,6 +253,7 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     LightningSounds.Load_Self(pStm);
     MutateInto.Load_Self(pStm);
     MutateIgnore.Load_Self(pStm);
+    PodTypes.Load_Self(pStm);
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaDropAircraft, "ParaDropAircraft");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ParaDropTypes, "ParaDropTypes");
@@ -254,6 +272,10 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinCoreEndAnim, "VeinCoreEndAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinImpactAnim, "VeinImpactAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinLaunchAnim, "VeinLaunchAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(PodTypes, "PodTypes");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(PodImpactAnim, "PodImpactAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(PodMarkAnim, "PodMarkAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(PodEntryAnim, "PodEntryAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ForceShieldAnimation, "ForceShieldAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorFirstAnim, "DominatorFirstAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorSecondAnim, "DominatorSecondAnim");
@@ -302,6 +324,7 @@ HRESULT SuperWeaponTypeClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     LightningSounds.Save_Self(pStm);
     MutateInto.Save_Self(pStm);
     MutateIgnore.Save_Self(pStm);
+    PodTypes.Save_Self(pStm);
 
     return hr;
 }
@@ -383,6 +406,18 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(VeinDamage);
     crc(VeinLaunchDelay);
     crc(VeinLaunchAngle);
+    crc(VeinMonster);
+    crc(VeinMonsterDuration);
+    crc(VeinField);
+    crc(VeinMonsterPrepare);
+    crc(PodTypes.Count());
+    crc(PodMinimum);
+    crc(PodMaximum);
+    crc(PodHeight);
+    crc(PodAngle);
+    crc(PodDelay);
+    crc(PodVeterancy);
+    crc(IsPodEntryRule);
 }
 
 
@@ -578,6 +613,38 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     VeinLaunchAnim = TGet_Class(ini, ini_name, "Veins.LaunchAnim", const_cast<AnimTypeClass *>(VeinLaunchAnim));
     VeinLaunchDelay = std::max(0, ini.Get_Int(ini_name, "Veins.LaunchDelay", VeinLaunchDelay));
     VeinLaunchAngle = std::clamp(ini.Get_Int(ini_name, "Veins.LaunchAngle", VeinLaunchAngle), 20, 85);
+    VeinMonster = ini.Get_Bool(ini_name, "Veins.Monster", VeinMonster);
+    VeinMonsterDuration = std::max(0, ini.Get_Int(ini_name, "Veins.MonsterDuration", VeinMonsterDuration));
+    VeinField = ini.Get_Bool(ini_name, "Veins.Field", VeinField);
+    VeinMonsterPrepare = ini.Get_Bool(ini_name, "Veins.MonsterPrepare", VeinMonsterPrepare);
+
+    PodTypes = ParaDropSuperWeaponType::Read_Types(ini, ini_name, "Pod.Types", PodTypes);
+    PodMinimum = std::max(0, ini.Get_Int(ini_name, "Pod.Minimum", PodMinimum));
+    PodMaximum = std::max(PodMinimum, ini.Get_Int(ini_name, "Pod.Maximum", PodMaximum));
+    PodHeight = std::max(int(CELL_LEPTON_W), ini.Get_Int(ini_name, "Pod.Height", PodHeight));
+    PodAngle = std::clamp(ini.Get_Int(ini_name, "Pod.Angle", PodAngle), 20, 90);
+    PodDelay = std::max(0, ini.Get_Int(ini_name, "Pod.Delay", PodDelay));
+    PodImpactAnim = TGet_Class(ini, ini_name, "Pod.ImpactAnim", const_cast<AnimTypeClass *>(PodImpactAnim));
+    PodMarkAnim = TGet_Class(ini, ini_name, "Pod.MarkAnim", const_cast<AnimTypeClass *>(PodMarkAnim));
+
+    char entry_buffer[64];
+    if (ini.Get_String(ini_name, "Pod.AtmosphereEntry", "", entry_buffer, sizeof(entry_buffer)) > 0) {
+        IsPodEntryRule = false;
+        PodEntryAnim = !strcasecmp(entry_buffer, "none") ? nullptr : AnimTypeClass::Find_Or_Make(entry_buffer);
+    }
+
+    char veterancy_buffer[32];
+    if (ini.Get_String(ini_name, "Pod.Veterancy", "", veterancy_buffer, sizeof(veterancy_buffer)) > 0) {
+        if (!strcasecmp(veterancy_buffer, "rookie")) {
+            PodVeterancy = 0;
+        } else if (!strcasecmp(veterancy_buffer, "veteran")) {
+            PodVeterancy = 1;
+        } else if (!strcasecmp(veterancy_buffer, "elite")) {
+            PodVeterancy = 2;
+        } else {
+            DEBUG_WARNING("SuperWeaponType \"{}\": unknown Pod.Veterancy=\"{}\" (rookie, veteran or elite), the value is ignored.\n", ini_name, veterancy_buffer);
+        }
+    }
 
     IsInitialized = true;
     

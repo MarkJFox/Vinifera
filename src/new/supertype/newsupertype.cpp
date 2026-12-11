@@ -25,6 +25,7 @@
 #include "swtype_dominator.h"
 #include "swtype_chrono.h"
 #include "swtype_veinbloom.h"
+#include "swtype_eggdrop.h"
 
 #include <cstring>
 
@@ -58,6 +59,7 @@ std::vector<std::unique_ptr<NewSuperWeaponType>> &NewSuperWeaponType::Registry()
         types.emplace_back(std::make_unique<PsychicDominatorSuperWeaponType>()); // 8
         types.emplace_back(std::make_unique<ChronoSphereSuperWeaponType>());     // 9
         types.emplace_back(std::make_unique<VeinBloomSuperWeaponType>());        // 10
+        types.emplace_back(std::make_unique<EggDropSuperWeaponType>());          // 11
 
         for (const auto &type : types) {
             ASSERT_FATAL_PRINT(!Is_Original_Type_Name(type->Type_Name()), "New super weapon type \"{}\" collides with an original type!", type->Type_Name());

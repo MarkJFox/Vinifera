@@ -2021,7 +2021,8 @@ unsigned Extension::Get_Save_Version_Number()
     // AF-0009U adds Advanced AI tactic, team and house production state.
     // Aftermath spectator UI adds the observer clock and side tile art.
     // Aftermath new super weapon types add the Type= index to the SW type extension.
-    unsigned version = 0x210001;
+    // Aftermath VeinBloom and EggDrop save their field and egg lists after the SW extension.
+    unsigned version = 0x210002;
 
     /**
      *  For debug builds, offset the save file version.

@@ -30,6 +30,7 @@
 #include "warheadtype.h"
 #include "warheadtypeext.h"
 #include "swtype_veinbloom.h"
+#include "swtype_eggdrop.h"
 
 
 /**
@@ -177,7 +178,8 @@ DEFINE_HOOK(0x00444707, _BulletClass_AI_Parachute_Patch, 5)
 
 
 /**
- *  A VeinBloom missile starts its vein field where it explodes. Sits in the
+ *  A VeinBloom missile starts its vein field where it explodes, an EggDrop
+ *  egg hatches its infantry where it lands. Sits in the
  *  prologue of BulletClass::Bullet_Explodes after the bullet's coordinate
  *  was fetched (ESI = this).
  *
@@ -189,6 +191,7 @@ DEFINE_HOOK(0x004463EA, _BulletClass_Bullet_Explodes_VeinBloom_Patch, 6)
     GET(unsigned, coord_x, EDX);
 
     VeinBloomSuperWeaponType::Bullet_Exploded(this_ptr);
+    EggDropSuperWeaponType::Bullet_Exploded(this_ptr);
 
     /**
      *  Stolen bytes.

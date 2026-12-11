@@ -377,4 +377,48 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         const AnimTypeClass *VeinLaunchAnim;
         int VeinLaunchDelay;
         int VeinLaunchAngle;
+
+        /**
+         *  Aftermath: Type=VeinBloom - a veinhole monster appears at the
+         *  centre when the field starts ("Veins.Monster="), if the game lets
+         *  one go there. It dies after "Veins.MonsterDuration=" frames (0 =
+         *  it stays until destroyed). "Veins.Field=no" leaves out the ring
+         *  field when the monster appeared.
+         */
+        bool VeinMonster;
+        int VeinMonsterDuration;
+        bool VeinField;
+
+        /**
+         *  Clears the ground for the monster: tiberium, veins and weeds are
+         *  removed and road, rough ground and tiberium ground are accepted.
+         */
+        bool VeinMonsterPrepare;
+
+        /**
+         *  Aftermath: Type=EggDrop - infantry falls in pods ("eggs") around
+         *  the target. Each egg carries one infantry picked at random from
+         *  "Pod.Types=" (an entry listed twice is picked twice as often);
+         *  "Pod.Minimum=" to "Pod.Maximum=" eggs per strike. The egg is the
+         *  projectile of the super weapon's WeaponType=; it starts
+         *  "Pod.Height=" leptons above the ground and comes down at
+         *  "Pod.Angle=" degrees, one egg every "Pod.Delay=" frames.
+         *  "Pod.ImpactAnim=" and "Pod.MarkAnim=" play where an egg lands;
+         *  the weapon's Damage= and Warhead= hit SW.AffectsHouse= there.
+         *  "Pod.Veterancy=" (0 rookie, 1 veteran, 2 elite) for the infantry.
+         *  "Pod.AtmosphereEntry=" plays where an egg starts; not set, the
+         *  [AudioVisual] AtmosphereEntry= of the drop pods (IsPodEntryRule),
+         *  "none" for no animation.
+         */
+        TypeList<TechnoTypeClass *> PodTypes;
+        int PodMinimum;
+        int PodMaximum;
+        int PodHeight;
+        int PodAngle;
+        int PodDelay;
+        int PodVeterancy;
+        const AnimTypeClass *PodImpactAnim;
+        const AnimTypeClass *PodMarkAnim;
+        const AnimTypeClass *PodEntryAnim;
+        bool IsPodEntryRule;
 };
