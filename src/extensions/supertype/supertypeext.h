@@ -359,4 +359,22 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         bool VeinOnBuildings;
         int VeinDamage;
         const WarheadTypeClass *VeinWarhead;
+
+        /**
+         *  Aftermath: Type=VeinBloom - where the veins come from. A core
+         *  animation stays at the centre while the field exists
+         *  ("Veins.CoreAnim=", looped), "Veins.CoreEndAnim=" plays when the
+         *  field is gone and "Veins.ImpactAnim=" when it starts. With the
+         *  super weapon's WeaponType= the field comes by missile from the
+         *  building that grants the super weapon: "Veins.LaunchAnim=" plays
+         *  there, the missile starts "Veins.LaunchDelay=" frames later and
+         *  the field starts where it explodes. The missile flies a computed
+         *  ballistic arc, launched at "Veins.LaunchAngle=" degrees.
+         */
+        const AnimTypeClass *VeinCoreAnim;
+        const AnimTypeClass *VeinCoreEndAnim;
+        const AnimTypeClass *VeinImpactAnim;
+        const AnimTypeClass *VeinLaunchAnim;
+        int VeinLaunchDelay;
+        int VeinLaunchAngle;
 };

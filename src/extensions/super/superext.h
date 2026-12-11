@@ -14,6 +14,9 @@
 #include "supertype.h"
 
 
+class BulletClass;
+
+
 class HouseClass;
 class LightSourceClass;
 
@@ -121,12 +124,15 @@ SuperClassExtension final : public AbstractClassExtension
          *  vein cells they placed. Only cells that were not solid veins
          *  before belong to a field, so veins of the map or of a veinhole
          *  monster are never removed. Saved after the raw data; the
-         *  vectors are used up to the counts.
+         *  vectors are used up to the counts. X/Y of a field is the target
+         *  until the missile explodes, then the impact cell.
          */
         enum VeinPhaseType : char {
             VEIN_PHASE_GROW,
             VEIN_PHASE_HOLD,
             VEIN_PHASE_SHRINK,
+            VEIN_PHASE_LAUNCH,      // waits for the launch at the launcher
+            VEIN_PHASE_FLIGHT,      // the missile (Bullet) is on its way
         };
 
         struct VeinFieldStruct {
@@ -138,6 +144,7 @@ SuperClassExtension final : public AbstractClassExtension
             int Ring;
             int MaxRing;
             long NextFrame;
+            BulletClass *Bullet;
 
             bool operator==(const VeinFieldStruct &that) const { return ID == that.ID; }
             bool operator!=(const VeinFieldStruct &that) const { return ID != that.ID; }

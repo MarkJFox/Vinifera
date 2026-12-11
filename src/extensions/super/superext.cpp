@@ -135,6 +135,12 @@ HRESULT SuperClassExtension::Load(IStream *pStm)
     Load_Primitive_Vector(pStm, VeinFields);
     Load_Primitive_Vector(pStm, VeinCells);
 
+    for (int index = 0; index < VeinFieldCount; ++index) {
+        if (VeinFields[index].Bullet != nullptr) {
+            VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinFields[index].Bullet, "VeinFields.Bullet");
+        }
+    }
+
     return hr;
 }
 

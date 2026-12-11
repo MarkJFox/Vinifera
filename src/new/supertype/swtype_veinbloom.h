@@ -4,7 +4,8 @@
  *  @brief  New super weapon type "VeinBloom": grows a field of Tiberian Sun
  *          veins around the target ring by ring, keeps it for a while and
  *          lets it wither from the outside in. No veinhole monster is
- *          involved; the veins attack with the game's own vein logic.
+ *          involved; the veins attack with the game's own vein logic. The
+ *          field starts at the target or comes by missile from a launcher.
  *
  *  SPDX-License-Identifier: GPL-3.0-or-later
  *  Copyright (c) 2020-2026 Vinifera contributors
@@ -16,6 +17,7 @@
 
 
 class AnimClass;
+class BulletClass;
 
 
 class VeinBloomSuperWeaponType final : public NewSuperWeaponType
@@ -43,4 +45,10 @@ class VeinBloomSuperWeaponType final : public NewSuperWeaponType
          *          attack then runs.
          */
         static bool Vein_Attack_AI(AnimClass *anim);
+
+        /**
+         *  Called from BulletClass::Bullet_Explodes: a missile of a VeinBloom
+         *  field starts the field where it explodes.
+         */
+        static void Bullet_Exploded(BulletClass *bullet);
 };

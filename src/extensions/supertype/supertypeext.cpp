@@ -134,7 +134,13 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     VeinShrinkDelay(3),
     VeinOnBuildings(false),
     VeinDamage(-1),
-    VeinWarhead(nullptr)
+    VeinWarhead(nullptr),
+    VeinCoreAnim(nullptr),
+    VeinCoreEndAnim(nullptr),
+    VeinImpactAnim(nullptr),
+    VeinLaunchAnim(nullptr),
+    VeinLaunchDelay(0),
+    VeinLaunchAngle(70)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -244,6 +250,10 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateAnimation, "MutateAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MutateWarhead, "MutateWarhead");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinWarhead, "VeinWarhead");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinCoreAnim, "VeinCoreAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinCoreEndAnim, "VeinCoreEndAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinImpactAnim, "VeinImpactAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinLaunchAnim, "VeinLaunchAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ForceShieldAnimation, "ForceShieldAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorFirstAnim, "DominatorFirstAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorSecondAnim, "DominatorSecondAnim");
@@ -371,6 +381,8 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(VeinShrinkDelay);
     crc(VeinOnBuildings);
     crc(VeinDamage);
+    crc(VeinLaunchDelay);
+    crc(VeinLaunchAngle);
 }
 
 
@@ -560,6 +572,12 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     VeinOnBuildings = ini.Get_Bool(ini_name, "Veins.OnBuildings", VeinOnBuildings);
     VeinDamage = ini.Get_Int(ini_name, "Veins.Damage", VeinDamage);
     VeinWarhead = TGet_Class(ini, ini_name, "Veins.Warhead", const_cast<WarheadTypeClass *>(VeinWarhead));
+    VeinCoreAnim = TGet_Class(ini, ini_name, "Veins.CoreAnim", const_cast<AnimTypeClass *>(VeinCoreAnim));
+    VeinCoreEndAnim = TGet_Class(ini, ini_name, "Veins.CoreEndAnim", const_cast<AnimTypeClass *>(VeinCoreEndAnim));
+    VeinImpactAnim = TGet_Class(ini, ini_name, "Veins.ImpactAnim", const_cast<AnimTypeClass *>(VeinImpactAnim));
+    VeinLaunchAnim = TGet_Class(ini, ini_name, "Veins.LaunchAnim", const_cast<AnimTypeClass *>(VeinLaunchAnim));
+    VeinLaunchDelay = std::max(0, ini.Get_Int(ini_name, "Veins.LaunchDelay", VeinLaunchDelay));
+    VeinLaunchAngle = std::clamp(ini.Get_Int(ini_name, "Veins.LaunchAngle", VeinLaunchAngle), 20, 85);
 
     IsInitialized = true;
     

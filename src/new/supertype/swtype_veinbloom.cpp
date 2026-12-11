@@ -4,7 +4,8 @@
  *  @brief  New super weapon type "VeinBloom": grows a field of Tiberian Sun
  *          veins around the target ring by ring, keeps it for a while and
  *          lets it wither from the outside in. No veinhole monster is
- *          involved; the veins attack with the game's own vein logic.
+ *          involved; the veins attack with the game's own vein logic. The
+ *          field starts at the target or comes by missile from a launcher.
  *
  *  SPDX-License-Identifier: GPL-3.0-or-later
  *  Copyright (c) 2020-2026 Vinifera contributors
@@ -13,6 +14,11 @@
 #include "swtype_veinbloom.h"
 
 #include "anim.h"
+#include "animtype.h"
+#include "bullet.h"
+#include "bullettype.h"
+#include "buildingtype.h"
+#include "weapontype.h"
 #include "building.h"
 #include "cell.h"
 #include "debughandler.h"
@@ -34,6 +40,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 
 /**
@@ -241,6 +248,163 @@ static void Wither_Ring(SuperClassExtension *ext, const SuperClassExtension::Vei
 }
 
 
+static AnimClass *Field_Anim(const AnimTypeClass *type, const Coord &coord, const HouseClass *house)
+{
+    if (type == nullptr) {
+        return nullptr;
+    }
+    AnimClass *anim = new AnimClass(type, coord);
+    if (anim != nullptr && house != nullptr) {
+        anim->OwnerHouse = HousesType(house->ID);
+    }
+    return anim;
+}
+
+
+/**
+ *  The core animation of the field, or nullptr.
+ */
+static AnimClass *Find_Core_Anim(const SuperClass *super, const SuperWeaponTypeClassExtension *type_ext, const Cell &center)
+{
+    if (type_ext->VeinCoreAnim == nullptr) {
+        return nullptr;
+    }
+
+    for (int index = 0; index < Anims.Count(); ++index) {
+        AnimClass *anim = Anims[index];
+        if (anim == nullptr || anim->IsToDelete || anim->Class != type_ext->VeinCoreAnim) {
+            continue;
+        }
+        if (anim->OwnerHouse != HousesType(super->House->ID)) {
+            continue;
+        }
+        if (anim->Center_Coord().As_Cell() == center) {
+            return anim;
+        }
+    }
+    return nullptr;
+}
+
+
+/**
+ *  The building of the house that grants the super weapon (the launcher of
+ *  its missile), or nullptr.
+ */
+static BuildingClass *Find_Launcher(const SuperClass *super)
+{
+    const SuperWeaponType type = super->Class->HeapID;
+
+    for (int index = 0; index < Buildings.Count(); ++index) {
+        BuildingClass *building = Buildings[index];
+        if (building == nullptr || building->House != super->House || building->IsInLimbo || !building->IsActive || building->Strength <= 0) {
+            continue;
+        }
+        if (building->Class->SuperWeapon == type || building->Class->SuperWeapon2 == type) {
+            return building;
+        }
+    }
+    return nullptr;
+}
+
+
+/**
+ *  Fires the missile of the field from the launcher at the field's target.
+ *
+ *  The missile flies a ballistic arc (projectile without ROT=, e.g.
+ *  Arcing=yes) that is computed here so that it lands exactly on the
+ *  target: up at Veins.LaunchAngle= and down onto the field. The game's
+ *  homing flight (ROT=) steers its own way and is not used.
+ */
+static BulletClass *Launch_Missile(SuperClass *super, const SuperWeaponTypeClassExtension *type_ext, BuildingClass *launcher, const Cell &target)
+{
+    const WeaponTypeClass *weapon = super->Class->Weapon;
+    if (weapon == nullptr || weapon->Bullet == nullptr) {
+        return nullptr;
+    }
+
+    if (weapon->Bullet->ROT > 0 || !weapon->Bullet->IsArcing) {
+        DEBUG_WARNING("VeinBloom: Projectile \"{}\" of \"{}\" is not ballistic; it needs Arcing=yes and no ROT=.\n", weapon->Bullet->Name(), super->Class->Name());
+    }
+
+    BulletClass *bullet = BulletClass::Create_Bullet(
+        const_cast<BulletTypeClass *>(weapon->Bullet),
+        &Map[target],
+        launcher,
+        weapon->Attack,
+        const_cast<WarheadTypeClass *>(weapon->WarheadPtr),
+        int(weapon->MaxSpeed),
+        weapon->ProjectileRange,
+        true);
+
+    if (bullet == nullptr) {
+        return nullptr;
+    }
+
+    bullet->Limbo();
+
+    /**
+     *  As the silo: 5/8 of a cell north of the centre.
+     */
+    Coord launch = launcher->Center_Coord();
+    launch.Y -= 5 * CELL_LEPTON_H / 8;
+
+    const Coord impact = Map[target].Center_Coord();
+    const double dx = double(impact.X - launch.X);
+    const double dy = double(impact.Y - launch.Y);
+    const double dh = double(impact.Z - launch.Z);
+    const double distance = std::sqrt(dx * dx + dy * dy);
+    const double gravity = (Rule->Gravity > 0) ? double(Rule->Gravity) : 3.0;
+    const double angle = double(type_ext->VeinLaunchAngle) * 3.14159265358979 / 180.0;
+
+    /**
+     *  Flight time from the launch angle, then the exact start velocity for
+     *  the game's flight step (velocity.Z -= gravity, position += velocity):
+     *  after "frames" steps the missile is at the target.
+     */
+    const double climb = std::max(distance * std::tan(angle) - dh, double(CELL_LEPTON_W));
+    const int frames = std::max(8, int(std::sqrt(2.0 * climb / gravity) + 0.5));
+
+    TVelocity3D velocity;
+    velocity.field_88 = dx / frames;
+    velocity.field_90 = dy / frames;
+    velocity.field_98 = (dh + gravity * frames * (frames + 1) / 2.0) / frames;
+
+    {
+        char vb_log[512];
+        std::snprintf(vb_log, sizeof(vb_log), "VeinBloom: Launch \"%s\" (ROT=%d, Arcing=%d) from %d,%d,%d to %d,%d,%d: distance %d, %d frames, gravity %d, velocity %.1f,%.1f,%.1f.\n",
+        weapon->Bullet->Name(), int(weapon->Bullet->ROT), int(weapon->Bullet->IsArcing),
+        launch.X, launch.Y, launch.Z, impact.X, impact.Y, impact.Z,
+        int(distance), frames, int(gravity), velocity.field_88, velocity.field_90, velocity.field_98);
+        DEBUG_INFO("{}", vb_log);
+    }
+
+    if (!bullet->Unlimbo(launch, velocity)) {
+        delete bullet;
+        return nullptr;
+    }
+
+    return bullet;
+}
+
+
+/**
+ *  The field starts to grow at the cell.
+ */
+static void Start_Growth(SuperClass *super, const SuperWeaponTypeClassExtension *type_ext, SuperClassExtension::VeinFieldStruct &field, const Cell &cell)
+{
+    field.X = cell.X;
+    field.Y = cell.Y;
+    field.Phase = SuperClassExtension::VEIN_PHASE_GROW;
+    field.Ring = 0;
+    field.NextFrame = Frame;
+    field.Bullet = nullptr;
+
+    const Coord center = Map[cell].Center_Coord();
+    Field_Anim(type_ext->VeinImpactAnim, center, super->House);
+    Field_Anim(type_ext->VeinCoreAnim, center, super->House);
+}
+
+
 /**
  *  The target must be a cell on the visible part of the map.
  *
@@ -264,7 +428,8 @@ bool VeinBloomSuperWeaponType::Activate(SuperClass *super, const Cell &cell, boo
     }
 
     SuperClassExtension *ext = Extension::Fetch(super);
-    if (ext == nullptr) {
+    const SuperWeaponTypeClassExtension *type_ext = Extension::Fetch(super->Class);
+    if (ext == nullptr || type_ext == nullptr) {
         return false;
     }
 
@@ -276,16 +441,29 @@ bool VeinBloomSuperWeaponType::Activate(SuperClass *super, const Cell &cell, boo
     field.X = cell.X;
     field.Y = cell.Y;
     field.ID = ext->VeinNextFieldID++;
-    field.Phase = SuperClassExtension::VEIN_PHASE_GROW;
     field.Pad = 0;
     field.Ring = 0;
     field.MaxRing = int(Range_Of(super->Class) + 0.5);
     field.NextFrame = Frame;
+    field.Bullet = nullptr;
 
     ext->IsEffectActive = true;
 
     /**
-     *  The first ring right away.
+     *  With WeaponType= the field comes by missile from the launcher;
+     *  without a launcher (or weapon) it starts at the target.
+     */
+    BuildingClass *launcher = (super->Class->Weapon != nullptr) ? Find_Launcher(super) : nullptr;
+    if (launcher != nullptr) {
+        field.Phase = SuperClassExtension::VEIN_PHASE_LAUNCH;
+        field.NextFrame = Frame + type_ext->VeinLaunchDelay;
+        Field_Anim(type_ext->VeinLaunchAnim, launcher->Center_Coord(), super->House);
+    } else {
+        Start_Growth(super, type_ext, field, cell);
+    }
+
+    /**
+     *  The first ring (or the launch) right away.
      */
     Update(super);
 
@@ -310,45 +488,95 @@ void VeinBloomSuperWeaponType::Update(SuperClass *super) const
     while (index < ext->VeinFieldCount) {
         SuperClassExtension::VeinFieldStruct &field = ext->VeinFields[index];
         bool done = false;
+        bool grown = false;
 
-        /**
-         *  A delay of 0 handles several rings in one frame.
-         */
-        while (!done && Frame >= field.NextFrame) {
-            switch (field.Phase) {
+        if (field.Phase == SuperClassExtension::VEIN_PHASE_FLIGHT) {
 
-                case SuperClassExtension::VEIN_PHASE_GROW:
-                    Grow_Ring(super, ext, type_ext, field);
-                    ++field.Ring;
-                    if (field.Ring > field.MaxRing) {
-                        field.Phase = SuperClassExtension::VEIN_PHASE_HOLD;
-                        field.NextFrame = Frame + type_ext->VeinDuration;
-                    } else {
-                        field.NextFrame = Frame + type_ext->VeinGrowDelay;
+            /**
+             *  The missile is gone without exploding: no field.
+             */
+            if (field.Bullet == nullptr || !Bullets.Is_Present(field.Bullet)) {
+                done = true;
+            }
+
+        } else {
+
+            /**
+             *  A delay of 0 handles several rings in one frame.
+             */
+            while (!done && field.Phase != SuperClassExtension::VEIN_PHASE_FLIGHT && Frame >= field.NextFrame) {
+                switch (field.Phase) {
+
+                    case SuperClassExtension::VEIN_PHASE_LAUNCH:
+                    {
+                        /**
+                         *  The launcher may be lost during the launch delay.
+                         */
+                        BuildingClass *launcher = Find_Launcher(super);
+                        BulletClass *bullet = (launcher != nullptr) ? Launch_Missile(super, type_ext, launcher, Cell(field.X, field.Y)) : nullptr;
+                        if (bullet == nullptr) {
+                            done = true;
+                        } else {
+                            field.Phase = SuperClassExtension::VEIN_PHASE_FLIGHT;
+                            field.Bullet = bullet;
+                        }
+                        break;
                     }
-                    break;
 
-                case SuperClassExtension::VEIN_PHASE_HOLD:
-                    field.Phase = SuperClassExtension::VEIN_PHASE_SHRINK;
-                    field.Ring = field.MaxRing;
-                    field.NextFrame = Frame;
-                    break;
+                    case SuperClassExtension::VEIN_PHASE_GROW:
+                        Grow_Ring(super, ext, type_ext, field);
+                        ++field.Ring;
+                        if (field.Ring > field.MaxRing) {
+                            field.Phase = SuperClassExtension::VEIN_PHASE_HOLD;
+                            field.NextFrame = Frame + type_ext->VeinDuration;
+                        } else {
+                            field.NextFrame = Frame + type_ext->VeinGrowDelay;
+                        }
+                        break;
 
-                default:
-                    Wither_Ring(ext, field, false);
-                    --field.Ring;
-                    if (field.Ring < 0) {
-                        done = true;
-                    } else {
-                        field.NextFrame = Frame + type_ext->VeinShrinkDelay;
-                    }
-                    break;
+                    case SuperClassExtension::VEIN_PHASE_HOLD:
+                        field.Phase = SuperClassExtension::VEIN_PHASE_SHRINK;
+                        field.Ring = field.MaxRing;
+                        field.NextFrame = Frame;
+                        break;
+
+                    default:
+                        Wither_Ring(ext, field, false);
+                        --field.Ring;
+                        if (field.Ring < 0) {
+                            done = true;
+                            grown = true;
+                        } else {
+                            field.NextFrame = Frame + type_ext->VeinShrinkDelay;
+                        }
+                        break;
+                }
+            }
+
+            /**
+             *  The core stays while the field is there; restart it if its
+             *  animation ended.
+             */
+            if (!done && field.Phase <= SuperClassExtension::VEIN_PHASE_SHRINK && type_ext->VeinCoreAnim != nullptr) {
+                const Cell center(field.X, field.Y);
+                if (Find_Core_Anim(super, type_ext, center) == nullptr) {
+                    Field_Anim(type_ext->VeinCoreAnim, Map[center].Center_Coord(), super->House);
+                }
             }
         }
 
         if (!done) {
             ++index;
             continue;
+        }
+
+        if (grown) {
+            const Cell center(field.X, field.Y);
+            AnimClass *core = Find_Core_Anim(super, type_ext, center);
+            if (core != nullptr) {
+                core->Delete_Me();
+            }
+            Field_Anim(type_ext->VeinCoreEndAnim, Map[center].Center_Coord(), super->House);
         }
 
         Wither_Ring(ext, field, true);
@@ -479,4 +707,53 @@ bool VeinBloomSuperWeaponType::Vein_Attack_AI(AnimClass *anim)
     }
 
     return true;
+}
+
+
+/**
+ *  A missile of a VeinBloom field exploded: the field starts there.
+ *
+ *  @author: Aftermath
+ */
+void VeinBloomSuperWeaponType::Bullet_Exploded(BulletClass *bullet)
+{
+    if (bullet == nullptr) {
+        return;
+    }
+
+    for (int index = 0; index < SuperExtensions.Count(); ++index) {
+        SuperClassExtension *ext = SuperExtensions[index];
+        if (ext == nullptr || ext->VeinFieldCount <= 0) {
+            continue;
+        }
+
+        for (int field_index = 0; field_index < ext->VeinFieldCount; ++field_index) {
+            SuperClassExtension::VeinFieldStruct &field = ext->VeinFields[field_index];
+            if (field.Phase != SuperClassExtension::VEIN_PHASE_FLIGHT || field.Bullet != bullet) {
+                continue;
+            }
+
+            SuperClass *super = ext->This();
+            const SuperWeaponTypeClassExtension *type_ext = (super != nullptr) ? Extension::Fetch(super->Class) : nullptr;
+            if (type_ext == nullptr) {
+                field.Bullet = nullptr;
+                return;
+            }
+
+            const Coord where = bullet->Get_Coord();
+            {
+        char vb_log[512];
+        std::snprintf(vb_log, sizeof(vb_log), "VeinBloom: Missile exploded at %d,%d,%d (target cell %d,%d).\n", where.X, where.Y, where.Z, field.X, field.Y);
+        DEBUG_INFO("{}", vb_log);
+    }
+
+            Cell cell = where.As_Cell();
+            if (!Map.In_Radar(cell)) {
+                cell = Cell(field.X, field.Y);
+            }
+
+            Start_Growth(super, type_ext, field, cell);
+            return;
+        }
+    }
 }

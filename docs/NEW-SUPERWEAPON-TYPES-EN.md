@@ -669,7 +669,16 @@ Grows a field of Tiberian Sun veins around the target, ring by ring from the cen
 | `Veins.Damage=` | -1 | Damage per hit in this field; -1 = `[General] VeinDamage=`. |
 | `Veins.Warhead=` | `[CombatDamage] VeinholeWarhead=` | Warhead of the hits in this field. |
 | `SW.AffectsHouse=` | all | who the field attacks: `all`, `owner`, `allies` (including the owner), `enemies`. Spared units show the attack animation but take no damage. |
+| `Veins.ImpactAnim=` | – | plays at the centre when the field starts, e.g. an eruption. With a missile only on impact. |
+| `Veins.CoreAnim=` | – | vein core at the centre while the field exists. Should loop (`LoopStart=`, `LoopEnd=`, `LoopCount=-1`); if it ends anyway, it restarts. |
+| `Veins.CoreEndAnim=` | – | plays at the centre when the field is completely gone (the core dies). |
+| `WeaponType=` | – | Original super weapon key. Set → the field comes by missile from the launcher: the owner's building that grants the super weapon (`SuperWeapon=`/`SuperWeapon2=`). Projectile, warhead and impact damage come from the weapon. Without a launcher the field starts at the target directly. |
+| `Veins.LaunchAnim=` | – | plays at the launcher when firing (smoke, hatch). |
+| `Veins.LaunchDelay=` | 0 | Frames between `Veins.LaunchAnim=` and the missile launch. |
+| `Veins.LaunchAngle=` | 70 | Launch angle of the missile in degrees (20–85). Steeper = higher arc and longer flight. |
 
+- **Origin:** Without `WeaponType=` the ground breaks open at the target (`Veins.ImpactAnim=`) and the veins grow out of the core (`Veins.CoreAnim=`). With `WeaponType=` the missile flies a computed ballistic arc from the launcher exactly onto the target (launch angle `Veins.LaunchAngle=`). The projectile must be ballistic: `ROT=0` (or not set) and `Arcing=yes`. A projectile with `ROT=` (e.g. `ChemMissile`) steers on its own, disappears after a short time and does not land reliably. Without `Arcing=yes` the missile only rises straight up and falls back onto the launcher. In both cases the log shows a warning. The field starts where the missile explodes. If the launcher is destroyed during `Veins.LaunchDelay=` or the missile is lost, no field starts; the charge is used up.
+- `SW.Animation=` plays at the target as soon as the super weapon is fired, as with all types; with a missile better leave it empty and use `Veins.ImpactAnim=`.
 - `Veins.Damage=`, `Veins.Warhead=` and `SW.AffectsHouse=` apply only to veins of this field. Veins of the map and of the veinhole monster keep `VeinDamage=` and `VeinholeWarhead=`.
 - The game decides where veins may grow, as for the veinhole monster: not on water, rock, ice or beach, not next to such terrain, not on or next to other overlays (Tiberium, walls, bridges) and not on steep slopes. The field is therefore often ragged. Gentle slopes get slope veins without damage.
 - Cells that already had solid veins (map, veinhole monster, another field) do not belong to the field and stay when it withers.
@@ -698,13 +707,36 @@ Veins.OnBuildings=no
 Veins.Damage=-1                ; e.g. 10 for more damage than normal veins
 ;Veins.Warhead=
 SW.AffectsHouse=enemies
+;Veins.ImpactAnim=            ; e.g. an eruption
+;Veins.CoreAnim=              ; looping vein core
+;Veins.CoreEndAnim=
+WeaponType=VeinLauncher       ; leave out = no missile, the field starts at the target
+;Veins.LaunchAnim=
+Veins.LaunchDelay=15
 IsPowered=true
 RechargeTime=1
 SidebarImage=IonIcon
 ShowTimer=yes
 
 [GAHPAD]
-SuperWeapon2=VeinBloomSpecial
+SuperWeapon2=VeinBloomSpecial ; the launcher (GAHPAD in this test)
+
+[Weapons]
+; ... existing entries, append VeinLauncher
+
+[VeinLauncher]
+Damage=20
+ROF=1
+Range=30
+Projectile=VeinMissile
+Speed=30
+Warhead=HE
+Report=ICBM1
+
+[VeinMissile]
+Arcing=yes
+High=yes
+Image=MISLCHEM       ; or your own pod graphic
 ```
 
 Checkpoints:
@@ -717,6 +749,10 @@ Checkpoints:
 7. Near water, cliffs or Tiberium → gaps remain there.
 8. Save/load while the field grows or stays → it carries on normally afterwards and disappears.
 9. `Veins.GrowDelay=0`, `Veins.ShrinkDelay=0` → the field appears and disappears all at once.
+10. With `WeaponType=VeinLauncher` → `Veins.LaunchAnim=` at the launcher, after `Veins.LaunchDelay=` the missile visibly flies in an arc to the target and explodes there; only then do the veins grow. `Veins.LaunchAngle=85` → almost vertical launch, high arc.
+11. Destroy the launcher before the missile starts → no field.
+12. Save/load while the missile flies → after loading the field starts on impact.
+13. `Veins.CoreAnim=`/`Veins.CoreEndAnim=` → the core runs until the field is gone, then the end animation plays.
 
 ## How It Works
 
@@ -729,6 +765,7 @@ Checkpoints:
 | `HouseClass::Super_Weapon_Handler` | hook `0x004BD2E7` (after the prologue, EDI = house) | runs every frame for every house: calls `Update()` for each of the house's super weapons with an active effect (`SuperClassExtension::IsEffectActive`), regardless of whether the super weapon is still present. |
 | `UnitClass::AI` | hooks `0x0064E23D`, `0x0064E299` (sinking step) | remember the position before the sinking step and scale its movement with `SinkingSpeed=`; the remainder per axis stays in `UnitClassExtension::SinkRemainder` for the next frame. |
 | `TechnoClass` rocking AI (`0x00638790`) | hook `0x006387EB` | tilts sinking objects forwards by 0.03 rad × `SinkingSpeed=` per frame instead of 0.03 rad (up to 45°). |
+| `BulletClass::Bullet_Explodes` | hook `0x004463EA` (in the prologue, ESI = projectile) | missile of a VeinBloom field explodes → the field starts at the impact (`VeinBloomSuperWeaponType::Bullet_Exploded`). |
 | `AnimClass::AI` | existing replacement `0x00414E80` | vein attack animation in a cell of a VeinBloom field → `VeinBloomSuperWeaponType::Vein_Attack_AI` with the field's `Veins.Damage=`, `Veins.Warhead=` and `SW.AffectsHouse=`; otherwise the original `AnimClass::Vein_Attack_AI` (`0x004166C0`). The field itself uses the game's `CellClass::Place_Veins` (`0x0045B760`) and `CellClass::Redraw_Veins` (`0x0045B200`). |
 | `SuperClass::Discharged` | hook `0x0060BAC3` (after the call to `Place`) | if the click was only a targeting step (`SuperClassExtension::IsChronoKeepCharge`, e.g. the ChronoSphere's first click or its cancel), it jumps to the epilogue `0x0060BAFA`: `IsReady` stays, no recharge. |
 | Super weapon aircraft (`SuperWeaponAircraft`) | in hook `0x004BD2E7` | `Launch` creates the aircraft at the map edge, optionally loads cargo (paradrop) and spreads it over the aircraft; from the target on, one passenger jumps every `ParaDrop.Delay` frames (aircraft type, default 5), alternating left/right of the flight path (`ObjectClass::Paradrop`). `Launch` (loaners, state in `AircraftClassExtension`: super weapon, stage, target, exit cell). `Update` steers them every frame: keep the course, call `NewSuperWeaponType::Aircraft_Arrived` at the target, then fly to the exit cell and `Delete_Me` there. Basis for Spy Plane, Paradrop and Parabombs. |
@@ -761,3 +798,4 @@ Sidebar, network event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Dis
 - **A failure costs the charge:** `Discharged` always resets the super weapon after `Place`. If `Can_Fire_At` rejects in the `Place` path (e.g. the target has become invalid in the meantime), the charge is used up. For normal clicks the cursor prevents this. If needed, solve it later through a hook in `Discharged` (`0x0060B8E0`).
 - **Timed effects:** one effect per super weapon is possible (`Update`). For effects with several parallel sequences (e.g. several Lightning Storms of the same super weapon) this state is not enough; then add a list like `SWStateMachine` in Ares.
 - **More helpers** for types (range, inhibitors/designators, affected houses) come with the first types that need them.
+- **VeinBloom by aircraft (option B):** prepared. A drop through `SuperWeaponAircraft` (pod with `Dropping=yes` on a parachute as with ParaBomb) only needs a new start in `Activate`: field in `VEIN_PHASE_FLIGHT` with the dropped projectile; the impact starts the field through `Bullet_Exploded`.

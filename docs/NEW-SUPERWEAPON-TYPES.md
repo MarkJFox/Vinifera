@@ -669,7 +669,16 @@ Lässt um das Ziel ein Feld aus Tiberian-Sun-Veins wachsen, Ring für Ring von d
 | `Veins.Damage=` | -1 | Schaden pro Treffer in diesem Feld; -1 = `[General] VeinDamage=`. |
 | `Veins.Warhead=` | `[CombatDamage] VeinholeWarhead=` | Sprengkopf der Treffer in diesem Feld. |
 | `SW.AffectsHouse=` | all | wen das Feld angreift: `all`, `owner`, `allies` (mit eigenem Haus), `enemies`. Verschonte Einheiten sehen die Angriffs-Animation, nehmen aber keinen Schaden. |
+| `Veins.ImpactAnim=` | – | spielt beim Start des Felds in der Mitte, z.B. ein Erdausbruch. Bei Raketen-Start erst beim Einschlag. |
+| `Veins.CoreAnim=` | – | Vein-Kern in der Mitte, solange das Feld existiert. Sollte eine Schleife haben (`LoopStart=`, `LoopEnd=`, `LoopCount=-1`); endet sie trotzdem, startet sie neu. |
+| `Veins.CoreEndAnim=` | – | spielt in der Mitte, wenn das Feld ganz verschwunden ist (der Kern stirbt). |
+| `WeaponType=` | – | Original-Schlüssel der Superwaffe. Gesetzt → das Feld kommt per Rakete von der Rampe: das Gebäude des Besitzers, das die Superwaffe gewährt (`SuperWeapon=`/`SuperWeapon2=`). Projektil, Sprengkopf und Schaden des Einschlags kommen aus der Waffe. Ohne Rampe startet das Feld direkt am Ziel. |
+| `Veins.LaunchAnim=` | – | spielt an der Rampe beim Abfeuern (Rauch, Klappe). |
+| `Veins.LaunchDelay=` | 0 | Frames zwischen `Veins.LaunchAnim=` und dem Start der Rakete. |
+| `Veins.LaunchAngle=` | 70 | Abschusswinkel der Rakete in Grad (20–85). Steiler = höherer Bogen und längerer Flug. |
 
+- **Herkunft:** Ohne `WeaponType=` reißt der Boden am Ziel auf (`Veins.ImpactAnim=`) und die Veins wachsen aus dem Kern (`Veins.CoreAnim=`). Mit `WeaponType=` fliegt die Rakete in einem berechneten ballistischen Bogen von der Rampe genau ins Ziel (Abschusswinkel `Veins.LaunchAngle=`). Das Projektil muss ballistisch sein: `ROT=0` (bzw. nicht gesetzt) und `Arcing=yes`. Ein Projektil mit `ROT=` (z.B. `ChemMissile`) lenkt selbst, verschwindet dabei nach kurzer Zeit und landet nicht zuverlässig. Ohne `Arcing=yes` steigt die Rakete nur senkrecht auf und fällt auf die Rampe zurück. In beiden Fällen steht eine Warnung im Log. Das Feld entsteht dort, wo die Rakete explodiert. Wird die Rampe während `Veins.LaunchDelay=` zerstört oder geht die Rakete verloren, entsteht kein Feld; die Ladung ist verbraucht.
+- `SW.Animation=` spielt wie bei allen Typen sofort beim Abfeuern am Ziel; mit Rakete daher besser leer lassen und `Veins.ImpactAnim=` nutzen.
 - `Veins.Damage=`, `Veins.Warhead=` und `SW.AffectsHouse=` gelten nur für Veins dieses Felds. Veins der Karte und des Veinhole-Monsters behalten `VeinDamage=` und `VeinholeWarhead=`.
 - Wo Veins wachsen, entscheidet das Spiel wie beim Veinhole-Monster: nicht auf Wasser, Fels, Eis und Strand, nicht neben solchem Gelände, nicht auf oder neben anderen Overlays (Tiberium, Mauern, Brücken) und nicht auf steilen Hängen. Das Feld ist deshalb oft unregelmäßig. Auf flachen Hängen entstehen Hang-Veins ohne Schaden.
 - Zellen, die schon massive Veins hatten (Karte, Veinhole-Monster, ein anderes Feld), gehören nicht zum Feld und bleiben beim Zurückziehen liegen.
@@ -698,13 +707,36 @@ Veins.OnBuildings=no
 Veins.Damage=-1                ; z.B. 10 für mehr Schaden als normale Veins
 ;Veins.Warhead=
 SW.AffectsHouse=enemies
+;Veins.ImpactAnim=            ; z.B. ein Erdausbruch
+;Veins.CoreAnim=              ; Vein-Kern mit Schleife
+;Veins.CoreEndAnim=
+WeaponType=VeinLauncher       ; weglassen = kein Raketenstart, das Feld startet am Ziel
+;Veins.LaunchAnim=
+Veins.LaunchDelay=15
 IsPowered=true
 RechargeTime=1
 SidebarImage=IonIcon
 ShowTimer=yes
 
 [GAHPAD]
-SuperWeapon2=VeinBloomSpecial
+SuperWeapon2=VeinBloomSpecial ; die Rampe (beim Test GAHPAD)
+
+[Weapons]
+; ... vorhandene Einträge, VeinLauncher anhängen
+
+[VeinLauncher]
+Damage=20
+ROF=1
+Range=30
+Projectile=VeinMissile
+Speed=30
+Warhead=HE
+Report=ICBM1
+
+[VeinMissile]
+Arcing=yes
+High=yes
+Image=MISLCHEM       ; oder eine eigene Grafik der Kapsel
 ```
 
 Prüfpunkte:
@@ -717,6 +749,10 @@ Prüfpunkte:
 7. Nahe Wasser, Klippen oder Tiberium → dort bleiben Lücken.
 8. Speichern/Laden, während das Feld wächst oder liegt → danach läuft es normal weiter und verschwindet.
 9. `Veins.GrowDelay=0`, `Veins.ShrinkDelay=0` → das Feld erscheint und verschwindet jeweils auf einmal.
+10. Mit `WeaponType=VeinLauncher` → `Veins.LaunchAnim=` an der Rampe, nach `Veins.LaunchDelay=` fliegt die Rakete sichtbar im Bogen zum Ziel und explodiert dort; erst dann wachsen die Veins. `Veins.LaunchAngle=85` → fast senkrechter Start, hoher Bogen.
+11. Rampe zerstören, bevor die Rakete startet → kein Feld.
+12. Speichern/Laden, während die Rakete fliegt → nach dem Laden entsteht das Feld beim Einschlag.
+13. `Veins.CoreAnim=`/`Veins.CoreEndAnim=` → der Kern läuft, bis das Feld weg ist, dann spielt die End-Animation.
 
 ## Funktionsweise
 
@@ -729,6 +765,7 @@ Prüfpunkte:
 | `HouseClass::Super_Weapon_Handler` | Hook `0x004BD2E7` (nach dem Prolog, EDI = Haus) | läuft jeden Frame für jedes Haus: ruft `Update()` für jede Superwaffe des Hauses mit aktivem Effekt (`SuperClassExtension::IsEffectActive`). Unabhängig davon, ob die Superwaffe noch vorhanden ist. |
 | `UnitClass::AI` | Hooks `0x0064E23D`, `0x0064E299` (Sink-Schritt) | merken die Position vor dem Sink-Schritt und skalieren dessen Bewegung mit `SinkingSpeed=`; der Rest pro Achse bleibt in `UnitClassExtension::SinkRemainder` für den nächsten Frame. |
 | `TechnoClass` Schaukel-KI (`0x00638790`) | Hook `0x006387EB` | kippt sinkende Objekte um 0,03 rad × `SinkingSpeed=` pro Frame statt 0,03 rad nach vorne (bis 45°). |
+| `BulletClass::Bullet_Explodes` | Hook `0x004463EA` (im Prolog, ESI = Projektil) | Rakete eines VeinBloom-Felds explodiert → das Feld startet am Einschlag (`VeinBloomSuperWeaponType::Bullet_Exploded`). |
 | `AnimClass::AI` | bestehender Ersatz `0x00414E80` | Vein-Angriffs-Animation in einer Zelle eines VeinBloom-Felds → `VeinBloomSuperWeaponType::Vein_Attack_AI` mit `Veins.Damage=`, `Veins.Warhead=` und `SW.AffectsHouse=` des Felds; sonst das Original `AnimClass::Vein_Attack_AI` (`0x004166C0`). Das Feld selbst nutzt `CellClass::Place_Veins` (`0x0045B760`) und `CellClass::Redraw_Veins` (`0x0045B200`) des Spiels. |
 | `SuperClass::Discharged` | Hook `0x0060BAC3` (nach dem Aufruf von `Place`) | war der Klick nur ein Zielschritt (`SuperClassExtension::IsChronoKeepCharge`, z.B. der erste Klick der ChronoSphere oder ihr Abbruch), springt er zum Epilog `0x0060BAFA`: `IsReady` bleibt, kein Nachladen. |
 | Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
@@ -761,3 +798,4 @@ Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Di
 - **Fehlschlag kostet die Ladung:** `Discharged` setzt die Superwaffe nach `Place` immer zurück. Lehnt `Can_Fire_At` im `Place`-Pfad ab (z.B. Ziel inzwischen ungültig), ist die Ladung verbraucht. Für normale Klicks verhindert der Cursor das. Falls nötig, später über einen Hook in `Discharged` (`0x0060B8E0`) lösen.
 - **Zeitliche Effekte:** Ein Effekt pro Superwaffe ist möglich (`Update`). Für Effekte mit mehreren gleichzeitigen Abläufen (z.B. mehrere Lightning Storms derselben Superwaffe) reicht dieser Zustand nicht; dann eine Liste wie `SWStateMachine` in Ares nachrüsten.
 - **Weitere Hilfen** für Typen (Reichweite, Inhibitoren/Designatoren, betroffene Häuser) kommen mit den ersten Typen, die sie brauchen.
+- **VeinBloom per Flugzeug (Variante B):** vorbereitet. Ein Abwurf über `SuperWeaponAircraft` (Kapsel mit `Dropping=yes` am Fallschirm wie bei ParaBomb) braucht nur einen neuen Start in `Activate`: Feld in `VEIN_PHASE_FLIGHT` mit dem abgeworfenen Projektil, der Einschlag startet das Feld über `Bullet_Exploded`.
