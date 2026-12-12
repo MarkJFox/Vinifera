@@ -146,9 +146,10 @@ SuperClassExtension final : public AbstractClassExtension
             int MaxRing;
             long NextFrame;
             BulletClass *Bullet;
-            long MonsterEnd;        // frame the veinhole monster dies, 0 = it stays
+            long MonsterEnd;        // frame the veinhole monster dies, 0 = it stays (while pending: frame the wait ends)
             bool IsMonster;         // a veinhole monster sits at X/Y
-            char Pad2[3];
+            bool IsMonsterPending;  // the monster waits for destroyed buildings to leave the 3x3
+            char Pad2[2];
 
             bool operator==(const VeinFieldStruct &that) const { return ID == that.ID; }
             bool operator!=(const VeinFieldStruct &that) const { return ID != that.ID; }

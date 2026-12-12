@@ -145,6 +145,7 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     VeinMonsterDuration(0),
     VeinField(true),
     VeinMonsterPrepare(false),
+    VeinMonsterBuildings(true),
     PodTypes(),
     PodMinimum(3),
     PodMaximum(5),
@@ -410,6 +411,7 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(VeinMonsterDuration);
     crc(VeinField);
     crc(VeinMonsterPrepare);
+    crc(VeinMonsterBuildings);
     crc(PodTypes.Count());
     crc(PodMinimum);
     crc(PodMaximum);
@@ -617,6 +619,7 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     VeinMonsterDuration = std::max(0, ini.Get_Int(ini_name, "Veins.MonsterDuration", VeinMonsterDuration));
     VeinField = ini.Get_Bool(ini_name, "Veins.Field", VeinField);
     VeinMonsterPrepare = ini.Get_Bool(ini_name, "Veins.MonsterPrepare", VeinMonsterPrepare);
+    VeinMonsterBuildings = ini.Get_Bool(ini_name, "Veins.MonsterBuildings", VeinMonsterBuildings);
 
     PodTypes = ParaDropSuperWeaponType::Read_Types(ini, ini_name, "Pod.Types", PodTypes);
     PodMinimum = std::max(0, ini.Get_Int(ini_name, "Pod.Minimum", PodMinimum));

@@ -680,6 +680,7 @@ Grows a field of Tiberian Sun veins around the target, ring by ring from the cen
 | `Veins.MonsterDuration=` | 0 | frames from the eruption after which the monster dies, whatever the ring field is doing. Its veins then wither as with a destroyed monster. 0 = it stays until destroyed; it then also keeps alive the field it feeds with its veins. |
 | `Veins.Field=` | yes | `no`: if the monster appeared, no ring field of its own grows, only the monster's veins. If no monster could appear, the field grows anyway. |
 | `Veins.MonsterPrepare=` | no | `yes`: the ground is adapted for the monster. Tiberium, veins and weeds on the 3×3 area are removed, and road/pavement and rough ground are accepted. Slopes and uneven ground are levelled with the game's crater deformation (ramps to the surroundings). On the lowest level the area is raised, so the pit gets a rim. Not possible on water, rock, beach, ice, rails, tunnels or cliffs, or with buildings, bridges or overlays right next to it. If it fails, removed overlays come back; ground that was already levelled stays levelled. |
+| `Veins.MonsterBuildings=` | yes | `yes`: buildings on the 3×3 area hit by `SW.AffectsHouse=` are destroyed by the eruption like units (entirely, even if only part of them stands on the area). A spared building keeps the monster away. `no`: any building keeps the monster away. With `Veins.MonsterPrepare=yes` the rest of the area is brought to the building's height: the game's deformation does not touch cells with a building, and the building still stands while the ground is levelled. If the area cannot be levelled that way (e.g. a building on the lowest level, where the area must be raised), the buildings are destroyed at once and the monster waits: as soon as they have left the area, it is levelled again and the monster erupts (at most 450 frames of waiting). Meanwhile the normal field grows, even with `Veins.Field=no`; `Veins.MonsterDuration=` only counts from the eruption. |
 
 - **Origin:** Without `WeaponType=` the ground breaks open at the target (`Veins.ImpactAnim=`) and the veins grow out of the core (`Veins.CoreAnim=`). With `WeaponType=` the missile flies a computed ballistic arc from the launcher exactly onto the target (launch angle `Veins.LaunchAngle=`). The projectile must be ballistic: `ROT=0` (or not set) and `Arcing=yes`. A projectile with `ROT=` (e.g. `ChemMissile`) steers on its own, disappears after a short time and does not land reliably. Without `Arcing=yes` the missile only rises straight up and falls back onto the launcher. In both cases the log shows a warning. The field starts where the missile explodes. If the launcher is destroyed during `Veins.LaunchDelay=` or the missile is lost, no field starts; the charge is used up.
 - `SW.Animation=` plays at the target as soon as the super weapon is fired, as with all types; with a missile better leave it empty and use `Veins.ImpactAnim=`.
@@ -698,9 +699,9 @@ Grows a field of Tiberian Sun veins around the target, ring by ring from the cen
   - is flat (no ramps, all cells at the same height) and is **not on the lowest height level** (with `Veins.MonsterPrepare=yes` both are made so if the ground allows it),
   - is at least 3 cells away from any other monster,
   - lies entirely on the map together with its 5×5 surroundings,
-  - contains no buildings, trees, walls or other overlays (with `Veins.MonsterPrepare=yes` Tiberium, veins and weeds may lie there).
+  - contains no trees, walls or other overlays (buildings: see `Veins.MonsterBuildings=`) (with `Veins.MonsterPrepare=yes` Tiberium, veins and weeds may lie there).
 
-  Vehicles and infantry hit by `SW.AffectsHouse=` in the 3×3 are destroyed by the eruption. If a spared unit stands there, no monster appears. If any condition fails, the ground is left unchanged: only the normal field grows (even with `Veins.Field=no`), and the log shows `VeinBloom: ... no veinhole monster can go to X,Y (height H): <reason>`.
+  Vehicles, infantry and (with `Veins.MonsterBuildings=yes`) buildings hit by `SW.AffectsHouse=` in the 3×3 are destroyed by the eruption, with full damage regardless of armour. If something spared stands there, no monster appears. If any condition fails, the ground is left unchanged: only the normal field grows (even with `Veins.Field=no`), and the log shows `VeinBloom: ... no veinhole monster can go to X,Y (height H): <reason>`.
 - When the monster appears, the game sinks the 3×3 area by one height level into a pit, as the original does outside the scenario start. It stays that way after the monster dies. Growth and withering of the monster use the global `VeinholeGrowthRate=`, `VeinholeShrinkRate=` and `MaxVeinholeGrowth=`, its strength `[VEINTREE] Strength=`. The monster belongs to no house; its veins and gas clouds hit everyone. The monster's veins are not part of the field; `Veins.Damage=`/`Veins.Warhead=`/`SW.AffectsHouse=` do not apply to them.
 - With a monster, `Veins.CoreAnim=` stays until both the field and the monster are gone; if the monster is destroyed earlier, the core ends then.
 
@@ -729,6 +730,7 @@ SW.AffectsHouse=enemies
 ;Veins.MonsterDuration=900    ; 0 = stays until destroyed
 ;Veins.Field=no               ; only the monster, no ring field
 ;Veins.MonsterPrepare=yes    ; clear Tiberium/pavement/rough ground for the monster
+;Veins.MonsterBuildings=no   ; buildings keep the monster away instead of being destroyed
 WeaponType=VeinLauncher       ; leave out = no missile, the field starts at the target
 ;Veins.LaunchAnim=
 Veins.LaunchDelay=15

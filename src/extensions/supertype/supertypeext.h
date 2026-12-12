@@ -396,6 +396,12 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         bool VeinMonsterPrepare;
 
         /**
+         *  Buildings in the 3x3 of the monster are destroyed like units
+         *  ("Veins.MonsterBuildings="); with "no" they keep it away.
+         */
+        bool VeinMonsterBuildings;
+
+        /**
          *  Aftermath: Type=EggDrop - infantry falls in pods ("eggs") around
          *  the target. Each egg carries one infantry picked at random from
          *  "Pod.Types=" (an entry listed twice is picked twice as often);

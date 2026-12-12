@@ -264,10 +264,11 @@ static int North_Corner_Height(const Cell &cell)
 /**
  *  Levels the 3x3 around the centre for a monster pit: all 16 corners to
  *  one height (at least level 1, so the pit fits), with ramps to the
- *  surroundings. Fails if cliffs, buildings, bridges or overlays are in the
+ *  surroundings. A building in the 3x3 cannot move, so its ground height
+ *  ("fixed_height", -1 = none) is the target then. Fails if cliffs, buildings, bridges or overlays are in the
  *  way; the corners levelled so far stay levelled then.
  */
-static bool Level_Ground(const Cell &center)
+static bool Level_Ground(const Cell &center, int fixed_height)
 {
     int sum = 0;
     for (int y = -1; y <= 2; ++y) {
@@ -275,7 +276,7 @@ static bool Level_Ground(const Cell &center)
             sum += North_Corner_Height(Cell(center.X + x, center.Y + y));
         }
     }
-    const int target = std::max(1, (sum + 8) / 16);
+    const int target = std::max(1, (fixed_height >= 0) ? fixed_height : (sum + 8) / 16);
 
     for (int pass = 0; pass < 32; ++pass) {
         bool changed = false;
@@ -347,8 +348,12 @@ static const char *Game_Refusal(const Cell &center)
  *  @return false if no monster can go there; nothing was changed then
  *          (except ground that was already levelled).
  */
-static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExtension *type_ext, const Cell &center)
+static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExtension *type_ext, const Cell &center, bool *deferred = nullptr)
 {
+    if (deferred != nullptr) {
+        *deferred = false;
+    }
+
     for (int y = -2; y <= 2; ++y) {
         for (int x = -2; x <= 2; ++x) {
             if (!Map.In_Radar(Cell(center.X + x, center.Y + y))) {
@@ -365,6 +370,7 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
     }
 
     std::vector<TechnoClass *> victims;
+    int building_height = -1;
 
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
@@ -372,8 +378,14 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
             if (!prepare && (cellptr.Ramp != 0 || cellptr.Height != height)) {
                 SpawnRefusal = "slope or uneven ground"; return false;
             }
-            if (cellptr.Cell_Building() != nullptr || cellptr.Cell_Terrain() != nullptr) {
-                SpawnRefusal = "building or tree"; return false;
+            if (cellptr.Cell_Terrain() != nullptr) {
+                SpawnRefusal = "tree or other terrain object"; return false;
+            }
+            if (cellptr.Cell_Building() != nullptr) {
+                if (!type_ext->VeinMonsterBuildings) {
+                    SpawnRefusal = "building (Veins.MonsterBuildings=no)"; return false;
+                }
+                building_height = int(cellptr.Height);
             }
             if (cellptr.Overlay != OVERLAY_NONE && !(prepare && Is_Removable_Overlay(cellptr.Overlay))) {
                 SpawnRefusal = "overlay (wall, tiberium, veins, ...)"; return false;
@@ -387,9 +399,11 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
                     continue;
                 }
                 if (!Affects_House(type_ext->AffectsHouse, super->House, techno->House)) {
-                    SpawnRefusal = "spared unit"; return false;
+                    SpawnRefusal = (techno->What_Am_I() == RTTI_BUILDING) ? "spared building" : "spared unit"; return false;
                 }
-                victims.push_back(techno);
+                if (std::find(victims.begin(), victims.end(), techno) == victims.end()) {
+                    victims.push_back(techno);
+                }
             }
         }
     }
@@ -429,8 +443,18 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
             }
         }
 
-        if (refusal == nullptr && !Level_Ground(center)) {
+        if (refusal == nullptr && !Level_Ground(center, building_height)) {
             refusal = "ground cannot be levelled (cliff, building, bridge or overlay nearby)";
+
+            /**
+             *  The buildings on the area pin the ground (e.g. at the lowest
+             *  level, where the area must be raised). They are doomed
+             *  anyway: destroy them now and try again once they are gone.
+             */
+            if (deferred != nullptr && building_height >= 0) {
+                *deferred = true;
+                refusal = "waiting for the destroyed buildings to leave the area";
+            }
         }
 
         if (refusal == nullptr) {
@@ -463,22 +487,42 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
             }
         }
         SpawnRefusal = refusal;
+
+        if (deferred != nullptr && *deferred) {
+            for (TechnoClass *techno : victims) {
+                if (techno->What_Am_I() == RTTI_BUILDING && techno->IsActive && techno->Strength > 0) {
+                    int damage = techno->Strength;
+                    techno->Take_Damage(damage, 0, Rule->C4Warhead, nullptr, true);
+                }
+            }
+        }
         return false;
     }
 
     /**
-     *  The eruption destroys whoever stands on it.
+     *  The victims die only after the monster stands: their explosions may
+     *  deform the ground (Deform= of the warhead), and the constructor would
+     *  then refuse the cell and leave a half-built monster that crashes the
+     *  growth queue.
      */
-    for (TechnoClass *techno : victims) {
-        if (techno->IsActive && techno->Strength > 0) {
-            int damage = techno->Strength;
-            techno->Take_Damage(damage, 0, Rule->C4Warhead, nullptr, true);
-        }
-    }
-
     VeinholeMonsterClass *monster = Construct_Monster(center);
     if (monster == nullptr) {
         SpawnRefusal = "construction failed"; return false;
+    }
+    bool listed = false;
+    for (int index = 0; index < VeinholeMonsters.Count(); ++index) {
+        if (VeinholeMonsters[index] == monster) {
+            listed = true;
+            break;
+        }
+    }
+    if (!listed) {
+
+        /**
+         *  Refused by the constructor; the half-built object cannot be
+         *  deleted safely and is left alone.
+         */
+        SpawnRefusal = "refused by the monster constructor"; return false;
     }
 
     /**
@@ -489,6 +533,18 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
             CellClass &cellptr = Map[Cell(center.X + x, center.Y + y)];
             cellptr.Overlay = (x == 0 && y == 0) ? OVERLAY_VEINHOLE : OVERLAY_VEINHOLEBORDER;
             cellptr.OverlayData = 0;
+        }
+    }
+
+    /**
+     *  The eruption destroys whoever stands on it, buildings included
+     *  (Veins.MonsterBuildings=). The veinhole overlays keep their
+     *  explosions from deforming the pit.
+     */
+    for (TechnoClass *techno : victims) {
+        if (techno->IsActive && techno->Strength > 0) {
+            int damage = techno->Strength;
+            techno->Take_Damage(damage, 0, Rule->C4Warhead, nullptr, true);
         }
     }
 
@@ -528,6 +584,39 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
     Map.Flag_To_Redraw(GS_REDRAW_ALL);
 
     return true;
+}
+
+
+/**
+ *  Does a building still stand on the 3x3 around the cell?
+ */
+static bool Has_Building(const Cell &center)
+{
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            if (Map[Cell(center.X + x, center.Y + y)].Cell_Building() != nullptr) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+
+/**
+ *  How long a monster waits for destroyed buildings to leave its area.
+ */
+static constexpr long MONSTER_WAIT_FRAMES = 450;
+
+
+/**
+ *  The monster of the field has appeared: its lifetime starts.
+ */
+static void Monster_Appeared(const SuperWeaponTypeClassExtension *type_ext, SuperClassExtension::VeinFieldStruct &field)
+{
+    field.IsMonster = true;
+    field.IsMonsterPending = false;
+    field.MonsterEnd = (type_ext->VeinMonsterDuration > 0) ? Frame + type_ext->VeinMonsterDuration : 0;
 }
 
 
@@ -845,21 +934,29 @@ static void Start_Growth(SuperClass *super, const SuperWeaponTypeClassExtension 
     field.Bullet = nullptr;
 
     field.IsMonster = false;
+    field.IsMonsterPending = false;
     field.MonsterEnd = 0;
 
     const Coord center = Map[cell].Center_Coord();
     Field_Anim(type_ext->VeinImpactAnim, center, super->House);
 
     if (type_ext->VeinMonster) {
-        field.IsMonster = Spawn_Monster(super, type_ext, cell);
-        if (field.IsMonster) {
-            if (type_ext->VeinMonsterDuration > 0) {
-                field.MonsterEnd = Frame + type_ext->VeinMonsterDuration;
-            }
+        bool deferred = false;
+        if (Spawn_Monster(super, type_ext, cell, &deferred)) {
+            Monster_Appeared(type_ext, field);
             if (!type_ext->VeinField) {
                 field.Phase = SuperClassExtension::VEIN_PHASE_MONSTER;
                 field.NextFrame = LONG_MAX;
             }
+        } else if (deferred) {
+
+            /**
+             *  The field grows meanwhile; the monster follows when the
+             *  buildings are gone.
+             */
+            field.IsMonsterPending = true;
+            field.MonsterEnd = Frame + MONSTER_WAIT_FRAMES;
+            DEBUG_INFO("VeinBloom: \"{}\" - veinhole monster at {},{} waits for the destroyed buildings.\n", super->Class->Name(), cell.X, cell.Y);
         } else {
             DEBUG_INFO("VeinBloom: \"{}\" - no veinhole monster can go to {},{} (height {}): {}; only the vein field grows.\n", super->Class->Name(), cell.X, cell.Y, int(Map[cell].Height), SpawnRefusal);
         }
@@ -907,8 +1004,9 @@ bool VeinBloomSuperWeaponType::Activate(SuperClass *super, const Cell &cell, boo
     field.ID = ext->VeinNextFieldID++;
     field.Pad = 0;
     field.IsMonster = false;
+    field.IsMonsterPending = false;
     field.MonsterEnd = 0;
-    field.Pad2[0] = field.Pad2[1] = field.Pad2[2] = 0;
+    field.Pad2[0] = field.Pad2[1] = 0;
     field.Ring = 0;
     field.MaxRing = int(Range_Of(super->Class) + 0.5);
     field.NextFrame = Frame;
@@ -969,6 +1067,26 @@ void VeinBloomSuperWeaponType::Update(SuperClass *super) const
         } else {
 
             /**
+             *  A pending monster erupts once the destroyed buildings are gone.
+             */
+            if (field.IsMonsterPending) {
+                const Cell center(field.X, field.Y);
+                if (!Has_Building(center)) {
+                    if (Spawn_Monster(super, type_ext, center)) {
+                        Monster_Appeared(type_ext, field);
+                    } else {
+                        field.IsMonsterPending = false;
+                        field.MonsterEnd = 0;
+                        DEBUG_INFO("VeinBloom: \"{}\" - no veinhole monster can go to {},{} (height {}): {}.\n", super->Class->Name(), center.X, center.Y, int(Map[center].Height), SpawnRefusal);
+                    }
+                } else if (Frame >= field.MonsterEnd) {
+                    field.IsMonsterPending = false;
+                    field.MonsterEnd = 0;
+                    DEBUG_INFO("VeinBloom: \"{}\" - gave up waiting for the buildings at {},{}.\n", super->Class->Name(), center.X, center.Y);
+                }
+            }
+
+            /**
              *  Veins.MonsterDuration= counts from the eruption, whatever the
              *  field does meanwhile.
              */
@@ -983,7 +1101,7 @@ void VeinBloomSuperWeaponType::Update(SuperClass *super) const
             if (field.IsMonster && !Is_Monster_Alive(Cell(field.X, field.Y))) {
                 field.IsMonster = false;
             }
-            if (field.Phase == SuperClassExtension::VEIN_PHASE_MONSTER && !field.IsMonster) {
+            if (field.Phase == SuperClassExtension::VEIN_PHASE_MONSTER && !field.IsMonster && !field.IsMonsterPending) {
                 done = true;
                 grown = true;
             }
@@ -1034,7 +1152,7 @@ void VeinBloomSuperWeaponType::Update(SuperClass *super) const
                     default:
                         Wither_Ring(ext, field, false);
                         --field.Ring;
-                        if (field.Ring < 0 && field.IsMonster) {
+                        if (field.Ring < 0 && (field.IsMonster || field.IsMonsterPending)) {
 
                             /**
                              *  The monster outlives the field.
