@@ -505,7 +505,28 @@ static bool Spawn_Monster(const SuperClass *super, const SuperWeaponTypeClassExt
      *  then refuse the cell and leave a half-built monster that crashes the
      *  growth queue.
      */
+    /**
+     *  The pit lowers the ground under the victims. As the game's own terrain
+     *  deformation does, they are lifted off their cells first and put down
+     *  again on the new ground: an aircraft left standing above the pit
+     *  counts as flying, leaves its cell without being taken off the cell's
+     *  object list and is added a second time when it lands - the list then
+     *  loops forever and the game hangs.
+     */
+    std::vector<TechnoClass *> lifted;
+    for (TechnoClass *techno : victims) {
+        if (techno->What_Am_I() != RTTI_BUILDING && techno->IsActive && techno->Mark(MARK_UP)) {
+            lifted.push_back(techno);
+        }
+    }
+
     VeinholeMonsterClass *monster = Construct_Monster(center);
+
+    for (TechnoClass *techno : lifted) {
+        techno->Mark(MARK_DOWN);
+        techno->HeightAGL = 0;
+    }
+
     if (monster == nullptr) {
         SpawnRefusal = "construction failed"; return false;
     }
