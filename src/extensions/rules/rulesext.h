@@ -269,6 +269,13 @@ public:
     int SinkingSpeedPercent;
 
     /**
+     *  Aftermath: Animation played where a veinhole monster disappears after
+     *  it was killed ("VeinholeDeathAnim=" in [AudioVisual]). none = no
+     *  animation, the monster vanishes as in the original game.
+     */
+    const AnimTypeClass *VeinholeDeathAnim;
+
+    /**
      *  Distance to consider "close enough" for TEVENT_NEAR_WAYPOINT.
      */
     int ComesNearWaypointDistance;

@@ -14,6 +14,7 @@
 #include "addon.h"
 #include "aircrafttypeext.h"
 #include "animtypeext.h"
+#include "animtype.h"
 #include "armortype.h"
 #include "audio_util.h"
 #include "audio_theme.h"
@@ -110,6 +111,7 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     ForceShieldTintGreen(-1),
     ForceShieldTintBlue(-1),
     SinkingSpeedPercent(100),
+    VeinholeDeathAnim(nullptr),
     ComesNearWaypointDistance(CELL_LEPTON_W * 5),
     IsAIDetectDisguise(true),
     IsAIOneHarvesterInSingleplayer(true),
@@ -266,6 +268,8 @@ HRESULT RulesClassExtension::Load(IStream *pStm)
     
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(IronCurtains, "IronCurtains");
 
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinholeDeathAnim, "VeinholeDeathAnim");
+
     return hr;
 }
 
@@ -312,6 +316,7 @@ void RulesClassExtension::Object_CRC(CRCEngine &crc) const
 {
     crc(IsMPAutoDeployMCV);
     crc(SinkingSpeedPercent);
+    crc(VeinholeDeathAnim != nullptr);
     crc(IsMPPrePlacedConYards);
     crc(IsBuildOffAlly);
     crc(IsShowSuperWeaponTimers);
@@ -977,6 +982,8 @@ bool RulesClassExtension::AudioVisual(CCINIClass &ini)
 
     const float sinking_speed = ini.Get_Float(AUDIOVISUAL, "SinkingSpeed", SinkingSpeedPercent / 100.0f);
     SinkingSpeedPercent = std::clamp(int(sinking_speed * 100.0f + 0.5f), 1, 1000);
+
+    VeinholeDeathAnim = TGet_Class(ini, AUDIOVISUAL, "VeinholeDeathAnim", const_cast<AnimTypeClass *>(VeinholeDeathAnim));
 
     float harvthrottle = ini.Get_Float(AUDIOVISUAL, "HarvesterUnderAttackThrottleTime");
     if (harvthrottle != 0.0) {

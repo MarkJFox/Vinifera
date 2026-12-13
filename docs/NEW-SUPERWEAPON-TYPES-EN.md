@@ -781,6 +781,29 @@ Checkpoints:
 17. `Veins.MonsterDuration=900` → about a minute after the eruption the monster dies (log: `veinhole monster at X,Y killed`), its veins wither and the ring field shrinks to the end. With `Veins.Field=no` only the monster grows.
 18. Destroy the monster earlier → its veins wither, the core ends.
 19. Save/load with a living monster → it keeps growing and dies at the planned time.
+20. `[AudioVisual] VeinholeDeathAnim=` set → a killed monster (map monsters too) plays the animation where it disappears.
+
+#### Veinhole monster death animation
+
+Applies to every veinhole monster, including those placed on the map. In `rules.ini`:
+
+```ini
+[AudioVisual]
+VeinholeDeathAnim=VHDIE   ; none (default) = vanishes without an animation as in the original
+
+[Animations]
+; ... existing entries, append VHDIE
+
+[VHDIE]                   ; in art.ini
+Theater=yes               ; like VEINHOLE: one graphic per theater (VHDIE.TEM, VHDIE.SNO, ...)
+AltPalette=yes            ; unit palette, which the monster is drawn with as well
+YDrawOffset=-49           ; the monster is drawn 49 pixels above its cell
+Layer=ground
+Rate=60
+```
+
+The animation starts at the moment the game takes the monster off the map (after its own dying frames), on its cell at ground height. At the same time the game places the veins around the pit; the animation is drawn on top.
+
 
 ### `Type=EggDrop`
 
@@ -879,6 +902,7 @@ Checkpoints:
 | `BulletClass::Bullet_Explodes` | hook `0x004463EA` (in the prologue, ESI = projectile) | missile of a VeinBloom field explodes → the field starts at the impact (`VeinBloomSuperWeaponType::Bullet_Exploded`). Egg of an EggDrop lands → effects, damage and infantry at the landing cell (`EggDropSuperWeaponType::Bullet_Exploded`). |
 | `AnimClass::AI` | existing replacement `0x00414E80` | vein attack animation in a cell of a VeinBloom field → `VeinBloomSuperWeaponType::Vein_Attack_AI` with the field's `Veins.Damage=`, `Veins.Warhead=` and `SW.AffectsHouse=`; otherwise the original `AnimClass::Vein_Attack_AI` (`0x004166C0`). The field itself uses the game's `CellClass::Place_Veins` (`0x0045B760`) and `CellClass::Redraw_Veins` (`0x0045B200`). |
 | Veinhole monster (`Veins.Monster=yes`) | calls `0x00661C10` (`Can_Monster_Go_Here`, fastcall), `0x00660C00` (constructor, 0xA4 bytes from the game's `operator new`), `0x006626F0` (`Build_Growth_Queue`), `0x005F9C60` (`Deform_Cell`, fastcall, for `Veins.MonsterPrepare=`) | created as when a map is loaded: check, constructor (pit, monster list, unlimbo), overlays `VEINHOLE`/border, vein ring in the 5×5, then `Recalc_Attributes`, `Init_Drawer`, zones, radar and growth queue. Death via `Take_Damage` with `[CombatDamage] C4Warhead=`, then the game's normal withering. |
+| Death animation (`VeinholeDeathAnim=`) | call of `Destroy_Monster` `0x00662DE0` in `VeinholeMonsterClass::AI` at `0x006617E0` redirected | creates the animation on the monster's cell, then the original. |
 | `SuperClass::Discharged` | hook `0x0060BAC3` (after the call to `Place`) | if the click was only a targeting step (`SuperClassExtension::IsChronoKeepCharge`, e.g. the ChronoSphere's first click or its cancel), it jumps to the epilogue `0x0060BAFA`: `IsReady` stays, no recharge. |
 | Super weapon aircraft (`SuperWeaponAircraft`) | in hook `0x004BD2E7` | `Launch` creates the aircraft at the map edge, optionally loads cargo (paradrop) and spreads it over the aircraft; from the target on, one passenger jumps every `ParaDrop.Delay` frames (aircraft type, default 5), alternating left/right of the flight path (`ObjectClass::Paradrop`). `Launch` (loaners, state in `AircraftClassExtension`: super weapon, stage, target, exit cell). `Update` steers them every frame: keep the course, call `NewSuperWeaponType::Aircraft_Arrived` at the target, then fly to the exit cell and `Delete_Me` there. Basis for Spy Plane, Paradrop and Parabombs. |
 | `BulletClass::AI` | hook `0x00444707` (after `ObjectClass::AI`) | projectile on a parachute (`IsFalling`, e.g. a parabomb) → skip the rest of the bullet logic so it only sinks on the parachute instead of falling with its own ballistics. After landing, a `Dropping=yes` projectile explodes. |

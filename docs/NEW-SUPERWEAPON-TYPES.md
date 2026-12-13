@@ -781,6 +781,28 @@ Prüfpunkte:
 17. `Veins.MonsterDuration=900` → etwa eine Minute nach dem Ausbruch stirbt das Monster (Log: `veinhole monster at X,Y killed`), seine Veins ziehen sich zurück und das Ring-Feld schrumpft zu Ende. Mit `Veins.Field=no` wächst nur das Monster.
 18. Monster vorher zerstören → seine Veins ziehen sich zurück, der Kern endet.
 19. Speichern/Laden mit lebendem Monster → es wächst weiter und stirbt zur geplanten Zeit.
+20. `[AudioVisual] VeinholeDeathAnim=` gesetzt → ein getötetes Monster (auch eines der Karte) spielt die Animation, wo es verschwindet.
+
+#### Todes-Animation des Veinhole-Monsters
+
+Gilt für jedes Veinhole-Monster, auch für die der Karte. In der `rules.ini`:
+
+```ini
+[AudioVisual]
+VeinholeDeathAnim=VHDIE   ; none (Standard) = verschwindet ohne Animation wie im Original
+
+[Animations]
+; ... vorhandene Einträge, VHDIE anhängen
+
+[VHDIE]                   ; in der art.ini
+Theater=yes               ; wie VEINHOLE: eigene Grafik je Theater (VHDIE.TEM, VHDIE.SNO, ...)
+AltPalette=yes            ; Einheiten-Palette, mit der auch das Monster gezeichnet wird
+YDrawOffset=-49           ; das Monster wird 49 Pixel über seiner Zelle gezeichnet
+Layer=ground
+Rate=60
+```
+
+Die Animation startet in dem Moment, in dem das Spiel das Monster vom Feld nimmt (nach seinen eigenen Sterbe-Frames), auf seiner Zelle in Bodenhöhe. Gleichzeitig setzt das Spiel die Veins um die Grube; die Animation liegt darüber.
 
 ### `Type=EggDrop`
 
@@ -879,6 +901,7 @@ Prüfpunkte:
 | `BulletClass::Bullet_Explodes` | Hook `0x004463EA` (im Prolog, ESI = Projektil) | Rakete eines VeinBloom-Felds explodiert → das Feld startet am Einschlag (`VeinBloomSuperWeaponType::Bullet_Exploded`). Ei eines EggDrop landet → Effekte, Schaden und Infanterie an der Landezelle (`EggDropSuperWeaponType::Bullet_Exploded`). |
 | `AnimClass::AI` | bestehender Ersatz `0x00414E80` | Vein-Angriffs-Animation in einer Zelle eines VeinBloom-Felds → `VeinBloomSuperWeaponType::Vein_Attack_AI` mit `Veins.Damage=`, `Veins.Warhead=` und `SW.AffectsHouse=` des Felds; sonst das Original `AnimClass::Vein_Attack_AI` (`0x004166C0`). Das Feld selbst nutzt `CellClass::Place_Veins` (`0x0045B760`) und `CellClass::Redraw_Veins` (`0x0045B200`) des Spiels. |
 | Veinhole-Monster (`Veins.Monster=yes`) | Aufrufe `0x00661C10` (`Can_Monster_Go_Here`, fastcall), `0x00660C00` (Konstruktor, 0xA4 Bytes über `operator new` des Spiels), `0x006626F0` (`Build_Growth_Queue`), `0x005F9C60` (`Deform_Cell`, fastcall, für `Veins.MonsterPrepare=`) | entsteht wie beim Laden einer Karte: Prüfung, Konstruktor (Grube, Monsterliste, Unlimbo), Overlays `VEINHOLE`/Rand, Vein-Ring im 5×5, dann `Recalc_Attributes`, `Init_Drawer`, Zonen, Radar und Wachstums-Queue. Tod über `Take_Damage` mit `[CombatDamage] C4Warhead=`, danach der normale Rückzug des Spiels. |
+| Todes-Animation (`VeinholeDeathAnim=`) | Aufruf von `Destroy_Monster` `0x00662DE0` in `VeinholeMonsterClass::AI` bei `0x006617E0` umgeleitet | erzeugt die Animation auf der Zelle des Monsters, dann das Original. |
 | `SuperClass::Discharged` | Hook `0x0060BAC3` (nach dem Aufruf von `Place`) | war der Klick nur ein Zielschritt (`SuperClassExtension::IsChronoKeepCharge`, z.B. der erste Klick der ChronoSphere oder ihr Abbruch), springt er zum Epilog `0x0060BAFA`: `IsReady` bleibt, kein Nachladen. |
 | Superwaffen-Flugzeuge (`SuperWeaponAircraft`) | im Hook `0x004BD2E7` | `Launch` erzeugt die Flugzeuge am Kartenrand, lädt optional Fracht (Paradrop) und verteilt sie auf die Flugzeuge; ab dem Ziel springt alle `ParaDrop.Delay` Frames (Flugzeugtyp, Standard 5) ein Passagier abwechselnd links/rechts der Flugbahn ab (`ObjectClass::Paradrop`). `Launch` (Loaner, Zustand in `AircraftClassExtension`: Superwaffe, Phase, Ziel, Ausflugzelle). `Update` steuert sie jeden Frame: Kurs halten, beim Ziel `NewSuperWeaponType::Aircraft_Arrived` aufrufen, dann zur Ausflugzelle, dort `Delete_Me`. Grundlage für Spy Plane, Paradrop und Parabombs. |
 | `BulletClass::AI` | Hook `0x00444707` (nach `ObjectClass::AI`) | Projektil am Fallschirm (`IsFalling`, z.B. Parabombe) → Rest der Bullet-Logik überspringen, damit es nur am Fallschirm sinkt statt nach eigener Ballistik zu fallen. Nach der Landung explodiert ein `Dropping=yes`-Projektil. |

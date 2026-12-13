@@ -12,6 +12,11 @@
 #include "rulesext_hooks.h"
 
 #include "addon.h"
+#include "anim.h"
+#include "animtype.h"
+#include "cell.h"
+#include "mouse.h"
+#include "veinholemonster.h"
 #include "ccini.h"
 #include "debughandler.h"
 #include "extension_globals.h"
@@ -206,6 +211,34 @@ DEFINE_HOOK(0x004E138B, _Init_Rules_Extended_Class_Patch, 5)
 /**
  *  Main function for patching the hooks.
  */
+/**
+ *  Aftermath: A killed veinhole monster plays VeinholeDeathAnim= ([AudioVisual])
+ *  where it disappears. The animation starts on the same frame the game takes
+ *  the monster off the map (its death throes are over) and is placed on the
+ *  monster's cell at ground height, like the monster itself.
+ */
+class VeinholeMonsterClassFake final : public VeinholeMonsterClass
+{
+public:
+    void _Destroy_Monster();
+};
+
+void VeinholeMonsterClassFake::_Destroy_Monster()
+{
+    const AnimTypeClass *anim = RuleExtension != nullptr ? RuleExtension->VeinholeDeathAnim : nullptr;
+    if (anim != nullptr) {
+        Coord coord = Map[MonsterCell].Center_Coord();
+        coord.Z = Map.Get_Height_GL(coord);
+        new AnimClass(anim, coord);
+    }
+
+    /**
+     *  The original VeinholeMonsterClass::Destroy_Monster.
+     */
+    reinterpret_cast<void (__thiscall *)(VeinholeMonsterClass *)>(0x00662DE0)(this);
+}
+
+
 void RulesClassExtension_Hooks()
 {
     /**
@@ -215,6 +248,11 @@ void RulesClassExtension_Hooks()
 
     Patch_Jump(0x005C6710, &RulesClassExt::_Process);
     Patch_Call(0x0053E408, &RulesClassExt::_Initialize);
+
+    /**
+     *  VeinholeMonsterClass::AI calls Destroy_Monster once the death throes are over.
+     */
+    Patch_Call(0x006617E0, &VeinholeMonsterClassFake::_Destroy_Monster);
 
     /**
      *  Patch the dialog init to use out rules dialog resource.
