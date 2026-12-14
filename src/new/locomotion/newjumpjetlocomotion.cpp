@@ -134,6 +134,21 @@ BuildingClass* NewJumpjetLocomotionClass::Balloon_Factory() const
 }
 
 
+/**
+ *  Aftermath: TechnoClass::Look only reveals the map for a "locked" unit.
+ *  A unit gets locked in FootClass::Per_Cell_Process once it stands in the
+ *  visible map; a jumpjet passes there when it lands (Process_Descent), a
+ *  BalloonHover unit never lands. So the balloon is locked here as soon as
+ *  it is over the visible map, then it looks around.
+ */
+void NewJumpjetLocomotionClass::Balloon_Look()
+{
+    if (!LinkedTo->IsActive || LinkedTo->IsInLimbo) return;
+    if (!LinkedTo->IsLocked && Map.In_Radar(LinkedTo->Get_Cell())) LinkedTo->IsLocked = true;
+    LinkedTo->Look();
+}
+
+
 void NewJumpjetLocomotionClass::Complete_Balloon_Move()
 {
     CurrentSpeed = 0;
@@ -147,6 +162,8 @@ void NewJumpjetLocomotionClass::Complete_Balloon_Move()
     const Cell oldcell = Extension::Fetch(LinkedTo)->Get_Last_Flight_Cell();
     const Cell newcell = LinkedTo->Get_Cell();
     if (oldcell != CELL_NONE && oldcell != newcell) AircraftTracker->Update_Position(LinkedTo, oldcell, newcell);
+    // Aftermath: it never lands, so reveal the map at the destination here.
+    Balloon_Look();
     if (Vinifera_DeveloperMode) DEBUG_INFO("[BALLOON] type={} destination reached; hovering\n", LinkedTo->TClass->Name());
 }
 
@@ -310,6 +327,7 @@ IFACEMETHODIMP_(bool) NewJumpjetLocomotionClass::Process()
     }
 
     if (balloon || Is_Moving() || Is_Moving_Now()) {
+        const Cell look_cell = LinkedTo->Get_Cell();
         Movement_AI();
         if (!LinkedTo->IsActive || (balloon && (LinkedTo->IsInLimbo || LinkedTo->Strength <= 0 ||
             LinkedTo->IsToExplode || LinkedTo->IsFalling || LinkedTo->IsSinking))) {
@@ -345,6 +363,15 @@ IFACEMETHODIMP_(bool) NewJumpjetLocomotionClass::Process()
             case DESCENDING:
                 Process_Descent();
                 break;
+        }
+
+        /**
+         *  Aftermath: A jumpjet reveals the map only when it lands
+         *  (Process_Descent). A BalloonHover unit never lands, so it looks
+         *  around each time it enters a new cell in flight.
+         */
+        if (balloon && LinkedTo->IsActive && LinkedTo->Get_Cell() != look_cell) {
+            Balloon_Look();
         }
 
         if (LinkedTo->IsSelected && LinkedTo->House != PlayerPtr) {
@@ -577,6 +604,7 @@ void NewJumpjetLocomotionClass::Process_Ascent()
                 CurrentState = HOVERING;
                 FlightLevel = JumpjetCruiseHeight;
                 if (!IsMoving) HeadToCoord = COORD_NONE;
+                Balloon_Look();
             }
         } else {
             CurrentState = HOVERING;

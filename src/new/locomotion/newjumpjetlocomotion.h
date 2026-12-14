@@ -78,6 +78,7 @@ NewJumpjetLocomotionClass : public LocomotionClass
         bool Is_Balloon_Hover() const;
         BuildingClass* Balloon_Factory() const;
         void Complete_Balloon_Move();
+        void Balloon_Look();
         void Release_Balloon_Factory(BuildingClass* factory);
 
         /**
