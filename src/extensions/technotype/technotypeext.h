@@ -101,6 +101,11 @@ public:
     bool IsImmuneToPsionics;
 
     /**
+     *  Aftermath: Does radiation not hurt this object ("ImmuneToRadiation=")?
+     */
+    bool IsImmuneToRadiation;
+
+    /**
      *  Can this object acquire targets that are within its weapons range
      *  and attack them automatically?
      */

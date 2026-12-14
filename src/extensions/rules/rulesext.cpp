@@ -51,6 +51,7 @@
 #include "vinifera_saveload.h"
 #include "voxelanimtypeext.h"
 #include "voxelinit.h"
+#include "warheadtype.h"
 #include "warheadtypeext.h"
 #include "weapontype.h"
 #include "weapontypeext.h"
@@ -176,7 +177,17 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     AdvancedAISlaveMinerEnemyDistance(25),
     AdvancedAISlaveMinerMaxTravel(40),
     AdvancedAIMobileRefineryHarvesters(-1),
-    AIVeinPathCost(10.0)
+    AIVeinPathCost(10.0),
+    RadDurationMultiple(1),
+    RadApplicationDelay(16),
+    RadLevelMax(500),
+    RadLevelDelay(90),
+    RadLightDelay(90),
+    RadLevelFactor(0.2),
+    RadLightFactor(0.1),
+    RadTintFactor(1.0),
+    RadColor(0, 255, 0),
+    RadSiteWarhead(nullptr)
 {
     /**
      *  Due to the changes made when addressing issues #632, 633, and 635, we
@@ -227,7 +238,8 @@ RulesClassExtension::RulesClassExtension(const NoInitClass &noinit) :
     IronCurtains(noinit),
     IronCurtainPulseTable(noinit),
     AIHarvestersPerRefinery(noinit),
-    BaseUnit(noinit)
+    BaseUnit(noinit),
+    RadColor(noinit)
 {
 }
 
@@ -273,6 +285,8 @@ HRESULT RulesClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(IronCurtains, "IronCurtains");
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinholeDeathAnim, "VeinholeDeathAnim");
+
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(RadSiteWarhead, "RadSiteWarhead");
 
     return hr;
 }
@@ -386,6 +400,13 @@ void RulesClassExtension::Object_CRC(CRCEngine &crc) const
     crc(AdvancedAIMobileRefineryHarvesters);
     crc(AIVeinPathCost);
     crc(AdvancedAITacticTypes.Count());
+    crc(RadDurationMultiple);
+    crc(RadApplicationDelay);
+    crc(RadLevelMax);
+    crc(RadLevelDelay);
+    crc(RadLightDelay);
+    crc(RadLevelFactor);
+    crc(RadSiteWarhead != nullptr);
 }
 
 
@@ -495,6 +516,12 @@ void RulesClassExtension::Process(CCINIClass &ini)
     This()->CombatDamage(ini);
     This()->AudioVisual(ini);
     This()->SpecialWeapons(ini);
+
+    /**
+     *  Aftermath: Radiation; may make the RadSiteWarhead, so before the
+     *  Verses arrays are resized and the warheads are read again.
+     */
+    Radiation(ini);
 
     /**
      *  Now in case there are yet new warheads, resize the Verses arrays again.
@@ -1024,6 +1051,50 @@ bool RulesClassExtension::CombatDamage(CCINIClass & ini)
     BuildingFlameSpawnBlockFrames = ini.Get_Int(COMBATDAMAGE, "BuildingFlameSpawnBlockFrames", BuildingFlameSpawnBlockFrames);
     IsUseBridgeHealth = ini.Get_Bool(COMBATDAMAGE, "UseBridgeHealth", IsUseBridgeHealth);
     BridgeArmor = ini.Get_ArmorType(COMBATDAMAGE, "BridgeArmor", BridgeArmor);
+
+    return true;
+}
+
+
+/**
+ *  Aftermath: Process the radiation settings ([Radiation], as in Yuri's Revenge).
+ *
+ *  @author: Aftermath
+ */
+bool RulesClassExtension::Radiation(CCINIClass &ini)
+{
+    static char const * const RADIATION = "Radiation";
+
+    /**
+     *  Without the key, use the "RadSite" warhead of Yuri's Revenge if the
+     *  rules define it, but do not make an empty one.
+     */
+    if (RadSiteWarhead == nullptr) {
+        const WarheadType wh = WarheadTypeClass::From_Name("RadSite");
+        if (wh != WARHEAD_NONE) {
+            RadSiteWarhead = Warheads[wh];
+        }
+    }
+
+    if (!ini.Is_Present(RADIATION)) {
+        return false;
+    }
+
+    RadDurationMultiple = ini.Get_Int(RADIATION, "RadDurationMultiple", RadDurationMultiple);
+    RadApplicationDelay = ini.Get_Int(RADIATION, "RadApplicationDelay", RadApplicationDelay);
+    RadLevelMax = ini.Get_Int(RADIATION, "RadLevelMax", RadLevelMax);
+    RadLevelDelay = ini.Get_Int(RADIATION, "RadLevelDelay", RadLevelDelay);
+    RadLightDelay = ini.Get_Int(RADIATION, "RadLightDelay", RadLightDelay);
+    RadLevelFactor = ini.Get_Float(RADIATION, "RadLevelFactor", RadLevelFactor);
+    RadLightFactor = ini.Get_Float(RADIATION, "RadLightFactor", RadLightFactor);
+    RadTintFactor = ini.Get_Float(RADIATION, "RadTintFactor", RadTintFactor);
+    RadColor = ini.Get_RGBColor(RADIATION, "RadColor", RadColor);
+    RadSiteWarhead = TGet_Class(ini, RADIATION, "RadSiteWarhead", const_cast<WarheadTypeClass *>(RadSiteWarhead));
+
+    if (RadDurationMultiple < 1) RadDurationMultiple = 1;
+    if (RadApplicationDelay < 1) RadApplicationDelay = 1;
+    if (RadLevelDelay < 1) RadLevelDelay = 1;
+    if (RadLightDelay < 1) RadLightDelay = 1;
 
     return true;
 }

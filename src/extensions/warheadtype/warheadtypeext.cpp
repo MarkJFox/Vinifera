@@ -57,7 +57,9 @@ WarheadTypeClassExtension::WarheadTypeClassExtension(const WarheadTypeClass *thi
     BuildingModifier(1.0f),
     TerrainModifier(1.0f),
     IsVolumetric(false),
-    IsSnapToCellCenter(false)
+    IsSnapToCellCenter(false),
+    RadLevel(0),
+    RadSpread(-1)
 {
     WarheadTypeExtensions.Add(this);
 }
@@ -188,6 +190,8 @@ void WarheadTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(TerrainModifier);
     crc(IsVolumetric);
     crc(IsSnapToCellCenter);
+    crc(RadLevel);
+    crc(RadSpread);
 }
 
 
@@ -316,6 +320,10 @@ bool WarheadTypeClassExtension::Read_INI(CCINIClass &ini)
 
     IsVolumetric = ini.Get_Bool(ini_name, "Volumetric", IsVolumetric);
     IsSnapToCellCenter = ini.Get_Bool(ini_name, "SnapToCellCenter", IsSnapToCellCenter);
+
+    RadLevel = ini.Get_Int(ini_name, "RadLevel", RadLevel);
+    if (RadLevel < 0) RadLevel = 0;
+    RadSpread = ini.Get_Int(ini_name, "RadSpread", RadSpread);
 
     IsInitialized = true;
 

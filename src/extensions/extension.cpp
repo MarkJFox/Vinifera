@@ -136,6 +136,7 @@
 #include "weapontype.h"
 #include "weapontypeext.h"
 #include "wsproto.h"
+#include "radsite.h"
 
 #include <float.h>
 #include <iostream>
@@ -2114,6 +2115,7 @@ unsigned Extension::Get_Save_Version_Number()
     version += sizeof(SlaveManagerClass);
     version += sizeof(KamikazeTrackerClass);
     version += sizeof(AircraftTrackerClass);
+    version += sizeof(RadSiteClass);
 
     return version;
 }

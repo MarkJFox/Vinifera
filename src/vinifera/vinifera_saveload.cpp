@@ -119,6 +119,7 @@
 #include "verses.h"
 #include "scenarioext.h"
 #include "xmouse.h"
+#include "radsite.h"
 
 #include <atlbase.h>
 #include <charconv>
@@ -480,6 +481,7 @@ bool Vinifera_Put_All(IStream *pStm, bool save_net)
      */
     KamikazeTracker->Save(pStm, false);
     AircraftTracker->Save(pStm);
+    if (FAILED(RadSiteClass::Save_All(pStm))) { return false; }
 
     Save_Tracked_Static_Sounds(pStm);
 
@@ -732,6 +734,8 @@ bool Vinifera_Get_All(IStream *pStm, bool load_net)
 
     AircraftTracker->Clear();
     AircraftTracker->Load(pStm);
+
+    if (FAILED(RadSiteClass::Load_All(pStm))) { return false; }
 
     Load_Tracked_Static_Sounds(pStm);
 

@@ -20,6 +20,7 @@
 #include "technoext.h"
 #include "veinholemonster.h"
 #include "vinifera_globals.h"
+#include "radsite.h"
 
 
 /**
@@ -76,6 +77,11 @@ DEFINE_HOOK(0x00507000, _LogicClass_AI_Kamikaze_AI_Patch, 0)
     VeinholeMonsterClass::Update_All();
 
     KamikazeTracker->AI();
+
+    /**
+     *  Aftermath: Radiation sites fade and hurt the units in them.
+     */
+    RadSiteClass::Update_All();
 
     return 0x00507005;
 }

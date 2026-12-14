@@ -31,6 +31,7 @@
 #include "warheadtypeext.h"
 #include "swtype_veinbloom.h"
 #include "swtype_eggdrop.h"
+#include "radsite.h"
 
 
 /**
@@ -242,10 +243,17 @@ create_trailer_anim:
  */
 DEFINE_HOOK(0x00446652, _BulletClass_Logic_ShakeScreen_Patch, 0)
 {
+    GET(BulletClass *, this_ptr, EBX);
     GET(WarheadTypeClass *, warhead, EAX);
     GET_STACK(Coord*, coord, 0x0A8);
 
     R->EDI(coord);
+
+    /**
+     *  Aftermath: A warhead with RadLevel= leaves radiation behind
+     *  (BulletClass::Detonate, EBX = this).
+     */
+    RadSiteClass::Bullet_Detonated(this_ptr, *coord);
 
     /**
      *  Fetch the extension instance.

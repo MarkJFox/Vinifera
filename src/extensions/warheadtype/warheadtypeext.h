@@ -124,4 +124,16 @@ WarheadTypeClassExtension final : public AbstractTypeClassExtension
          *  Should explosions using this warhead always take place at the center of the cell?
          */
         bool IsSnapToCellCenter;
+
+        /**
+         *  Aftermath: Radiation level left behind where this warhead detonates
+         *  (0 = none). Yuri's Revenge keeps this on the weapon ("RadLevel=");
+         *  a Tiberian Sun projectile only knows its warhead.
+         */
+        int RadLevel;
+
+        /**
+         *  Aftermath: Radius of that radiation in cells (-1 = CellSpread).
+         */
+        int RadSpread;
 };

@@ -14,9 +14,11 @@
 #include "rules.h"
 #include "tibsun_defines.h"
 #include "typelist.h"
+#include "rgb.h"
 
 
 class CCINIClass;
+class WarheadTypeClass;
 
 
 class RulesClassExtension final : public GlobalExtensionClass<RulesClass>
@@ -52,6 +54,7 @@ public:
     bool Tiberiums(CCINIClass& ini);
     bool PrerequisiteGroups(CCINIClass& ini);
     bool Difficulty(CCINIClass& ini);
+    bool Radiation(CCINIClass& ini);
 
     static bool Set_Voxel_Light_Angle(float azimuth, float elevation, float offset);
 
@@ -477,6 +480,20 @@ public:
      *  without ImmuneToVeins. 0 disables the vein avoidance.
      */
     double AIVeinPathCost;
+
+    /**
+     *  Aftermath: Radiation ([Radiation] section, as in Yuri's Revenge).
+     */
+    int RadDurationMultiple;                        // Frames a site lasts per point of radiation level.
+    int RadApplicationDelay;                        // Frames between two radiation damage ticks.
+    int RadLevelMax;                                // Highest radiation level of one cell.
+    int RadLevelDelay;                              // Frames between two radiation level drops (informational, the level falls each frame).
+    int RadLightDelay;                              // Frames between two updates of the radiation light.
+    double RadLevelFactor;                          // Damage per tick = cell level * RadLevelFactor.
+    double RadLightFactor;                          // Light intensity = level * RadLightFactor.
+    double RadTintFactor;                           // Tint of the radiation light = RadColor * RadTintFactor.
+    RGBClass RadColor;                              // Color of the radiation light.
+    const WarheadTypeClass *RadSiteWarhead;         // Warhead of the radiation damage.
 
 private:
     void AdvancedAITactics(CCINIClass& ini);

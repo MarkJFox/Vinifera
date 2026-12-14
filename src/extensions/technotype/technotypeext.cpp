@@ -56,6 +56,7 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     IsShakeScreen(false),
     IsImmuneToEMP(false),
     IsImmuneToPsionics(false),
+    IsImmuneToRadiation(false),
     IsCanPassiveAcquire(true),
     IsCanRetaliate(true),
     IsLegalTargetComputer(true),
@@ -276,6 +277,7 @@ void TechnoTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsShakeScreen);
     crc(IsImmuneToEMP);
     crc(IsImmuneToPsionics);
+    crc(IsImmuneToRadiation);
     crc(ShakePixelYHi);
     crc(ShakePixelYLo);
     crc(ShakePixelXHi);
@@ -409,6 +411,7 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     IsShakeScreen = ini.Get_Bool(ini_name, "CanShakeScreen", IsShakeScreen);
     IsImmuneToEMP = ini.Get_Bool(ini_name, "ImmuneToEMP", IsImmuneToEMP);
     IsImmuneToPsionics = ini.Get_Bool(ini_name, "ImmuneToPsionics", IsImmuneToPsionics);
+    IsImmuneToRadiation = ini.Get_Bool(ini_name, "ImmuneToRadiation", IsImmuneToRadiation);
     IsCanPassiveAcquire = ini.Get_Bool(ini_name, "CanPassiveAcquire", IsCanPassiveAcquire);
     IsCanRetaliate = ini.Get_Bool(ini_name, "CanRetaliate", IsCanRetaliate);
     IsLegalTargetComputer = ini.Get_Bool(ini_name, "AILegalTarget", IsLegalTargetComputer);
