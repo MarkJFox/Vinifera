@@ -961,113 +961,68 @@ void TacticalExt::_Draw_Screen_Text(char const* text)
 
 
 /**
- *  Prefer the concrete building's primary weapon, including upgrade weapons.
+ *  Both Tactical::Render and Tactical::Draw_Radial_Indicators iterate the
+ *  selection here, before checking HasRadialIndicator. Armed buildings show
+ *  their range regardless of that flag; gap ranges still opt in. Retain the
+ *  original flag check and cloak/sensor draw after adding our indicators.
+ *  ESI holds the selected object at both sites; the displaced load is 6 bytes.
  */
-static int Get_Weapon_Indicator_Range(const BuildingClass* building)
-{
-    const WeaponSlotType slots[] = { WEAPON_SLOT_PRIMARY, WEAPON_SLOT_SECONDARY };
-    for (const auto slot : slots) {
-        const auto weapon = building->Get_Weapon(slot);
-        if (weapon && weapon->Weapon) {
-            const int range = building->Weapon_Range(slot);
-            if (range > 0) {
-                return range;
-            }
-        }
-    }
-
-    return 0;
-}
-
-
-static BuildingClass* Get_Local_Placement_Building()
-{
-    if (!PlayerPtr || !Map.PendingObjectPtr || !Map.PendingObject ||
-        Map.PendingObjectPtr->RTTI != RTTI_BUILDING || Map.PendingObject->RTTI != RTTI_BUILDINGTYPE) {
-        return nullptr;
-    }
-
-    const auto building = static_cast<BuildingClass*>(Map.PendingObjectPtr);
-    if (building->House != PlayerPtr || !building->Class || building->Class != Map.PendingObject) {
-        return nullptr;
-    }
-
-    return building;
-}
-
-
-/**
- *  Separate selection loops in Tactical::Render and Draw_Radial_Indicators;
- *  Render does not call the latter. ESI is the selected object at both sites.
- *  Return 0 replays mov cl,[eax+0xD1] (6 bytes), preserving the native
- *  HasRadialIndicator check and the subsequent cloak/sensor drawing.
- */
-DEFINE_HOOK(0x00611B2A, _Tactical_Draw_Weapon_Range_Indicator_Patch, 6)
+DEFINE_HOOK(0x00611B2A, _Tactical_Draw_Radial_Indicators_Patch, 6)
 {
     GET(ObjectClass*, object, ESI);
 
-    if (!PlayerPtr || CurrentObjects.Count() != 1 || Get_Local_Placement_Building() ||
-        !object || object->RTTI != RTTI_BUILDING) {
-        return 0;
-    }
-
-    const auto building = static_cast<BuildingClass*>(object);
-    if (building->House == PlayerPtr && building->Class &&
-        (building->Class->IsBaseDefense || building->Class->UndeploysInto != nullptr)) {
-        Extension::Fetch(static_cast<TechnoClass*>(building))->Draw_Weapon_Range_Indicator(
-            Get_Weapon_Indicator_Range(building));
+    if (RuleExtension->IsShowRangeIndicators && object->Is_Techno()) {
+        Extension::Fetch(static_cast<TechnoClass*>(object))->Draw_Radial_Indicators();
     }
 
     return 0;
 }
-DEFINE_HOOK_AGAIN(0x00617FCD, _Tactical_Draw_Weapon_Range_Indicator_Patch, 6)
+DEFINE_HOOK_AGAIN(0x00617FCD, _Tactical_Draw_Radial_Indicators_Patch, 6)
 
 
 /**
- *  Draw_Placement has checked the pending type and mouse bounds. Only its
- *  foreground pass draws rings: drawtrans is at ESP+0x5C after 0x48 locals,
- *  four saved registers and the return address. Return 0 replays the six-byte
- *  mov ecx,[0x007494FC] and continues the native placement renderer.
+ *  Tactical::Draw_Placement has checked the pending type and mouse bounds.
+ *  Draw only in its foreground (drawtrans) pass, after the map objects, and
+ *  allow invalid placement cells so the player can compare potential ranges.
+ *  ESP + 0x5C holds drawtrans here (0x48 locals, four saved registers, return).
  */
-DEFINE_HOOK(0x00611E4D, _Tactical_Draw_Placement_Weapon_Range_Indicators_Patch, 6)
+DEFINE_HOOK(0x00611E4D, _Tactical_Draw_Placement_Radial_Indicators_Patch, 6)
 {
     GET_STACK(bool, drawtrans, 0x5C);
 
-    if (!drawtrans || Debug_Map) {
+    if (!drawtrans || !RuleExtension->IsShowRangeIndicators || Debug_Map || !Map.PendingObjectPtr || Map.PendingObjectPtr->RTTI != RTTI_BUILDING) {
         return 0;
     }
 
-    const auto ghost = Get_Local_Placement_Building();
-    if (!ghost) {
-        return 0;
-    }
-
-    const int range = Get_Weapon_Indicator_Range(ghost);
     const Cell cell = Map.ZoneCell + Map.ZoneOffset;
-    if (range <= 0 || !Map.In_Radar(cell)) {
+    if (!Map.In_Radar(cell)) {
         return 0;
     }
 
-    const auto placement_type = ghost->Class;
+    const auto building = static_cast<BuildingClass*>(Map.PendingObjectPtr);
     Coord center = cell.As_Coord();
-    center = placement_type->Coord_Fixup(&center);
-    // Match Center_Coord's foundation offset without moving the ghost.
-    center.X += (placement_type->Width() - 1) * (CELL_LEPTON_W / 2);
-    center.Y += (placement_type->Height() - 1) * (CELL_LEPTON_H / 2);
-    Extension::Fetch(static_cast<TechnoClass*>(ghost))->Draw_Weapon_Range_Indicator(range, &center);
+    center = building->Class->Coord_Fixup(&center);
+    // Match BuildingClass::Center_Coord, including the foundation dimensions
+    // and terrain height, without changing the pending object's coordinates.
+    center.X += (building->Class->Width() - 1) * (CELL_LEPTON_W / 2);
+    center.Y += (building->Class->Height() - 1) * (CELL_LEPTON_H / 2);
+    Extension::Fetch(static_cast<TechnoClass*>(building))->Draw_Radial_Indicators(&center);
 
+    /**
+     *  Aftermath (AF-0002): also show the ranges of the player's finished
+     *  buildings of the same type, to see how the new one overlaps them.
+     */
     for (int i = 0; i < Buildings.Count(); ++i) {
-        const auto building = Buildings[i];
-        if (!building || building == ghost || building->House != PlayerPtr || building->Class != placement_type) {
+        const auto other = Buildings[i];
+        if (!other || other == building || other->House != PlayerPtr || other->Class != building->Class) {
             continue;
         }
-        if (!building->IsActive || !building->IsDown || building->IsInLimbo ||
-            building->Strength <= 0 || building->CurrentMission == MISSION_DECONSTRUCTION) {
+        if (!other->IsActive || !other->IsDown || other->IsInLimbo ||
+            other->Strength <= 0 || other->CurrentMission == MISSION_DECONSTRUCTION) {
             continue;
         }
-
-        Extension::Fetch(static_cast<TechnoClass*>(building))->Draw_Weapon_Range_Indicator(
-            Get_Weapon_Indicator_Range(building));
+        const Coord other_center = other->Center_Coord();
+        Extension::Fetch(static_cast<TechnoClass*>(other))->Draw_Radial_Indicators(&other_center);
     }
 
     return 0;

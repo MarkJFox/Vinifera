@@ -17,10 +17,12 @@
 #include "buildingtypeext.h"
 #include "buildingtypeext_init.h"
 #include "bullettype.h"
+#include "cell.h"
 #include "debughandler.h"
 #include "extension.h"
 #include "hooker.h"
 #include "radar.h"
+#include "overlaytypeext.h"
 #include "rules.h"
 #include "syringe.h"
 #include "tibsun_globals.h"
@@ -28,17 +30,6 @@
 #include "vinifera_globals.h"
 #include "weapontype.h"
 
-// The AI's native flush retains its entire occupier/evacuation loop. It does
-// not remove walls; final validation and commit still belong to Unlimbo.
-DEFINE_HOOK(0x004401B9, _BuildingType_Flush_For_Placement_Replace_Own_Wall, 6)
-{
-    if (Vinifera_PerformingLoad) return 0;
-    GET(BuildingTypeClass*, type, EBX);
-    GET(CellClass*, cell, EAX);
-    GET_STACK(HouseClass*, house, 0x2C);
-    const auto ext = Extension::Fetch(type);
-    return ext && ext->Can_Replace_Wall(cell, house) ? 0x004401DC : 0;
-}
 
 /**
  *  AF-0005C. These entry hooks have not executed any native prologue.
@@ -203,6 +194,40 @@ public:
     int _Cost_Of(HouseClass * house);
     static void _Fetch_Z_Data();
 };
+
+
+/**
+ *  Flush any AI-controlled units sitting on buildable overlays.
+ *
+ *  @author: Rampastring
+ */
+DEFINE_HOOK(0x004401B9, _BuildingTypeClass_Flush_For_Placement_Buildable_Overlay, 6)
+{
+    GET(const CellClass*, cell, EAX);
+    GET_STACK(const HouseClass*, house, 0x2C);
+
+    /**
+     *  Aftermath: an own wall the building may replace is no obstacle. The
+     *  AI's native flush retains its entire occupier/evacuation loop; it does
+     *  not remove walls, final validation and commit still belong to Unlimbo.
+     *  (Merged with the upstream hook at the same address.)
+     */
+    if (!Vinifera_PerformingLoad) {
+        GET(BuildingTypeClass*, type, EBX);
+        const auto type_ext = Extension::Fetch(type);
+        if (type_ext && type_ext->Can_Replace_Wall(cell, house)) {
+            return 0x004401DC;
+        }
+    }
+
+    const OverlayType overlay = cell->Overlay;
+    if (overlay == OVERLAY_NONE || Extension::Fetch(OverlayTypes[overlay])->Allows_Building_Placement(house)) {
+        return 0x004401DC;
+    }
+
+    R->ECX(overlay);
+    return 0x004401C1; // Check the wall tower exception.
+}
 
 
 /**

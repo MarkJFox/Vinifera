@@ -38,6 +38,8 @@ OverlayTypeClassExtension final : public ObjectTypeClassExtension
 
         virtual bool Read_INI(CCINIClass &ini) override;
 
+        bool Allows_Building_Placement(const HouseClass* house) const;
+
         virtual OverlayTypeClass *This() const override { return reinterpret_cast<OverlayTypeClass *>(ObjectTypeClassExtension::This()); }
         virtual const OverlayTypeClass *This_Const() const override { return reinterpret_cast<const OverlayTypeClass *>(ObjectTypeClassExtension::This_Const()); }
         virtual RTTIType Fetch_RTTI() const override { return RTTI_INFANTRYTYPE; }
@@ -54,4 +56,9 @@ OverlayTypeClassExtension final : public ObjectTypeClassExtension
          *  Empty when not set.
          */
         FixedString<32> PaletteName;
+
+        /**
+         *  Can human houses build over this non-wall overlay even when Insignificant=no?
+         */
+        bool AllowHumanBuildingPlacement;
 };

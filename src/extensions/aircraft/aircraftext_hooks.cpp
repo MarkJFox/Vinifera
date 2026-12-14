@@ -19,6 +19,7 @@
 #include "asserthandler.h"
 #include "building.h"
 #include "buildingext.h"
+#include "cell.h"
 #include "extension.h"
 #include "fixedwing.h"
 #include "flylocomotion.h"
@@ -28,6 +29,8 @@
 #include "object.h"
 #include "rules.h"
 #include "syringe.h"
+#include "tactical.h"
+#include "tibsun_functions.h"
 #include "tibsun_globals.h"
 #include "team.h"
 #include "technotype.h"
@@ -63,6 +66,7 @@ public:
     RadioMessageType _Receive_Message(RadioClass * from, RadioMessageType message, long& param);    
     RadioMessageType _MultiDock_Transmit_Data(RadioMessageType message, long& param, RadioClass* to);
     bool _Do_MISSION_MOVE_Apply_QMove();
+    void _Draw_Shadow(Point2D shadow, const Rect& cliprect) const;
 };
 
 
@@ -840,45 +844,8 @@ DEFINE_HOOK(0x00408F68, _AircraftClass_Draw_It_HVA_Frame_Patch, 6)
 }
 
 
-// 6A 00 / 56 / 8B CD (5): leave the relative CALL at 0x00408E3D in place.
-DEFINE_HOOK(0x00408E38, _AircraftClass_Draw_It_HVA_Shadow_Pre, 5)
-{
-    GET(AircraftClass*, this_ptr, EBP);
-    GET(int, height, EBX);
-    GET(const VoxelObject*, voxel, ESI);
-
-    unsigned int frame = 0;
-    const bool enabled = Aircraft_HVA_Frame(this_ptr, voxel, height, frame);
-    // Two pushes remain before CALL; ret 20h returns at pre-ESP + 18h.
-    // Inactive entries mask an outer animated context during nested native draws.
-    AircraftHVAShadowScopes.push_back({ { this_ptr, voxel, frame }, R->ESP() + 0x18, enabled });
-    Update_Aircraft_HVA_Shadow_Context();
-    if (enabled) {
-        R->Stack(0x0, -1);
-    }
-
-    return 0;
-}
-
-
-// 8B 55 00 / 53 / 8B CD (6): native shadow ret 20h has already consumed all eight arguments.
-DEFINE_HOOK(0x00408E42, _AircraftClass_Draw_It_HVA_Shadow_Post, 6)
-{
-    GET(AircraftClass*, this_ptr, EBP);
-
-    if (!AircraftHVAShadowScopes.empty()
-        && AircraftHVAShadowScopes.back().Context.Aircraft == this_ptr
-        && AircraftHVAShadowScopes.back().ReturnStack == R->ESP()) {
-        AircraftHVAShadowScopes.pop_back();
-    } else {
-        // Fail closed on an unmatched return rather than retaining another draw's aircraft pointer.
-        AircraftHVAShadowScopes.clear();
-    }
-    Update_Aircraft_HVA_Shadow_Context();
-
-    // Replay all six position-independent bytes; Syringe's padded site+5 reaches 0x00408E48.
-    return 0;
-}
+// Aftermath: The animated HVA shadow context is pushed in AircraftClassExt::_Draw_Shadow
+// (Vinifera v1.1 replaces the native shadow block at 0x00408CE7..0x00408E6E).
 
 
 // 8D 4C 24 58 / 68 E8 C6 74 00 (9): after native Reset, before single-section preparation.
@@ -1236,6 +1203,109 @@ DEFINE_HOOK(0x0040E565, _Aircraft_Class_Look_Sight_Range_Patch, 6)
 
 
 /**
+ *  The native voxel renderer asks the object for height and depth during a blit.
+ *  Supply the shadow's values for the duration of this aircraft's draw.
+ */
+namespace
+{
+struct AircraftShadowContext {
+    const AircraftClass* Aircraft;
+    int HeightAGL;
+    int ZAdjustment;
+    const AircraftShadowContext* Previous;
+
+    static thread_local const AircraftShadowContext* Current;
+
+    AircraftShadowContext(const AircraftClass* aircraft, int height, int z_adjustment) :
+        Aircraft(aircraft), HeightAGL(height), ZAdjustment(z_adjustment), Previous(Current)
+    {
+        Current = this;
+    }
+
+    ~AircraftShadowContext()
+    {
+        Current = Previous;
+    }
+
+    AircraftShadowContext(const AircraftShadowContext&) = delete;
+    AircraftShadowContext& operator=(const AircraftShadowContext&) = delete;
+};
+
+thread_local const AircraftShadowContext* AircraftShadowContext::Current = nullptr;
+
+int __fastcall Aircraft_Shadow_Z_Adjustment(const TechnoClass* techno, void*)
+{
+    const auto context = AircraftShadowContext::Current;
+    return context && context->Aircraft == techno ? context->ZAdjustment : techno->Get_Z_Adjustment();
+}
+
+int __fastcall Aircraft_Shadow_Height_AGL(const FootClass* foot, void*)
+{
+    const auto context = AircraftShadowContext::Current;
+    return context && context->Aircraft == foot ? context->HeightAGL : foot->HeightAGL;
+}
+} // namespace
+
+
+/**
+ *  Project the shadow onto the ground or bridge deck. Setting HeightAGL here
+ *  would mark the aircraft up and down on the map during a client-local draw.
+ *
+ *  @author: Rampastring
+ */
+void AircraftClassExt::_Draw_Shadow(Point2D shadow, const Rect& cliprect) const
+{
+    const CellClass& cell = Map[Get_Coord()];
+    int shadow_height = 0;
+    // HeightAGL is relative to the deck when the aircraft is on a bridge.
+    if (HeightAGL >= (IsOnBridge ? 0 : BRIDGE_LEPTON_HEIGHT) && cell.IsUnderBridge
+        && cell.Adjacent_Cell(cell.IsBridgeEastWest ? FACING_N : FACING_W).IsUnderBridge) {
+        shadow_height = BRIDGE_LEPTON_HEIGHT;
+        shadow.Y -= Tactical::Z_Lepton_To_Pixel(shadow_height);
+    }
+
+    // Replace just the absolute-height term in the aircraft's native depth.
+    const int shadow_z = Map.Get_Height_GL(PositionCoord) + (IsOnBridge ? BRIDGE_LEPTON_HEIGHT : 0) + shadow_height;
+    const int z_adjustment = Get_Z_Adjustment() + Tactical::Z_Lepton_To_Pixel(Get_Height())
+        - Tactical::Z_Lepton_To_Pixel(shadow_z);
+
+    int key = 0;
+    const Matrix3D matrix = Get_Voxel_Draw_Matrix() * Locomotion->Shadow_Matrix(&key);
+    const AircraftShadowContext context(this, shadow_height, z_adjustment);
+
+    /**
+     *  Aftermath: animated multi-section HVA shadows. The section hook at
+     *  0x00635E96 and the Z gradient hook at 0x00635F34 read this context;
+     *  cache key -1 selects the direct (uncached) blit they patch.
+     */
+    const auto self = const_cast<AircraftClass*>(static_cast<const AircraftClass*>(this));
+    unsigned int hva_frame = 0;
+    const bool hva = Aircraft_HVA_Frame(self, &Class->Voxel, HeightAGL, hva_frame);
+    AircraftHVAShadowScopes.push_back({ { self, &Class->Voxel, hva_frame }, 0, hva });
+    Update_Aircraft_HVA_Shadow_Context();
+
+    Draw_Voxel_Shadow(Class->Voxel, 0, hva ? -1 : key, &Class->ShadowVoxelIndex, cliprect, shadow, matrix, true);
+
+    AircraftHVAShadowScopes.pop_back();
+    Update_Aircraft_HVA_Shadow_Context();
+}
+
+
+DEFINE_HOOK(0x00408CE7, _AircraftClass_Draw_It_Shadow_Patch, 8)
+{
+    GET(AircraftClassExt*, this_ptr, EBP);
+    GET_STACK(const Rect*, cliprect, 0xD8);
+    GET_STACK(Point2D, shadow, 0x20);
+    GET_STACK(Point2D, drawpoint, 0x18);
+
+    this_ptr->_Draw_Shadow(shadow, *cliprect);
+    // The skipped block also registers the aircraft for mouse selection.
+    TacticalMap->Add_To_Selectables(this_ptr, drawpoint);
+    return 0x00408E6E;
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void AircraftClassExtension_Hooks()
@@ -1263,4 +1333,12 @@ void AircraftClassExtension_Hooks()
     // ECX=Aircraft; Stack+4=message,+8=long&,+Ch=recipient; EAX=reply, ret Ch.
     // Native basic TX at 5BDA10 already forwards through this virtual slot.
     Change_Virtual_Address(0x006CB014, Get_Func_Address(&AircraftClassExt::_MultiDock_Transmit_Data));
+
+    // Replace each six-byte virtual call with a five-byte direct call and a NOP.
+    Patch_Call(0x00635F2E, &Aircraft_Shadow_Z_Adjustment); // Uncached shadow blit.
+    Patch_Byte(0x00635F33, 0x90);
+    Patch_Call(0x0063622E, &Aircraft_Shadow_Z_Adjustment); // Cached voxel blit.
+    Patch_Byte(0x00636233, 0x90);
+    Patch_Call(0x005063FC, &Aircraft_Shadow_Height_AGL);   // Base locomotor shadow offset.
+    Patch_Byte(0x00506401, 0x90);
 }
