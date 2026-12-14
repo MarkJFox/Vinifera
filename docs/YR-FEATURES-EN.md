@@ -6,7 +6,7 @@ Mechanics from Red Alert 2 / Yuri's Revenge, rebuilt after the YR decompilation 
 
 ## Radiation
 
-Status: 2026-12-14, branch `feature/radiation`. Built, **not yet tested in game.**
+Status: 2026-12-14, branch `feature/radiation`. Tested in game (damage, fading, light, death animation with `InfDeath=`).
 
 A warhead with `RadLevel=` leaves a radiation site where it detonates. The radiation falls off linearly from the center cell to the edge and fades linearly over time. Ground units (infantry, vehicles, landed aircraft) on radiated cells take damage at regular intervals. Buildings, flying units and units inside transports do not. The site glows in `RadColor`; the light fades with the radiation.
 

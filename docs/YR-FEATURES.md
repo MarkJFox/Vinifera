@@ -6,7 +6,7 @@ Mechaniken aus Red Alert 2 / Yuri's Revenge, nachgebaut nach der YR-Dekompilieru
 
 ## Radiation
 
-Stand: 2026-12-14, Branch `feature/radiation`. Gebaut, **noch nicht im Spiel getestet.**
+Stand: 2026-12-14, Branch `feature/radiation`. Im Spiel getestet (Schaden, Abklingen, Licht, Todesanimation mit `InfDeath=`).
 
 Ein Sprengkopf mit `RadLevel=` hinterlässt dort, wo er einschlägt, eine Strahlungsquelle. Die Strahlung fällt von der Mittelzelle zum Rand linear ab und klingt über die Zeit linear ab. Bodeneinheiten (Infanterie, Fahrzeuge, gelandete Flugzeuge) auf verstrahlten Zellen nehmen regelmäßig Schaden. Gebäude, fliegende Einheiten und Einheiten in Transportern nicht. Die Quelle leuchtet in `RadColor`, das Licht wird mit der Strahlung schwächer.
 
