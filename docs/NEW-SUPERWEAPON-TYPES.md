@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; Cursor, wenn das Ziel ungültig ist (Standard: 
 
 - `SW.Range=` – Reichweite der Wirkung in Zellen (Gleitkommazahl, wie in Ares). Wirkt nur bei neuen Typen; ohne Angabe gilt der Standard des Typs. Bei Original-Superwaffen (Ion Cannon, Nuke, …) ändert der Schlüssel nichts an der Wirkung, er legt dort nur den Reichweitenkreis fest (siehe unten).
 - **Reichweitenkreis** (wie RA2/YR): Solange der Spieler mit der Superwaffe zielt, zeigt eine Ellipse um die Zelle unter dem Mauszeiger, welche Zellen die Wirkung erreicht. Gleiche Darstellung wie der Waffenkreis der Verteidigungsgebäude. Nur lokale Anzeige, kein Einfluss auf Wirkung oder Mehrspieler-Sync.
-  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain, GeneticMutator und ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3, EggDrop 2. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
+  - Neue Typen zeigen ihn automatisch mit ihrer tatsächlichen Reichweite (`SW.Range=` oder ihr Standard): IronCurtain, GeneticMutator und ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3, EggDrop 2, FiendSwarm 3. ParaDrop und ParaBomb haben keinen Wirkungsbereich und zeigen keinen Kreis.
   - Original-Superwaffen zeigen einen Kreis nur, wenn `SW.Range=` oder `SW.RangeIndicator=` gesetzt ist. Die Wirkung bleibt dabei unverändert (Ion Cannon/Nuke: über die Sprengköpfe, z.B. `CellSpread=`); den Wert also passend zur echten Wirkung wählen.
   - `SW.RangeIndicator=` – Radius des Kreises in Zellen, nur Anzeige (überschreibt den automatischen Wert; z.B. Lightning Storm mit `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – keinen Kreis zeigen (Standard `yes`).
@@ -887,6 +887,108 @@ Prüfpunkte:
 7. Das normale DropPod (`Type=DropPod`) funktioniert unverändert.
 8. Ohne `Pod.AtmosphereEntry=` → am Startpunkt jedes Eis spielt die Eintritts-Animation der DropPods. Mit eigener Animation → diese; mit `none` → keine.
 
+### `Type=FiendSwarm`
+
+Tiberium-Kreaturen graben sich rund um das Ziel aus dem Boden. Zuerst bebt die Erde (Bildschirm wackelt, optional mit Sound), dann spielt an jeder Austrittszelle nacheinander die DIG-Animation, und die Kreaturen kommen heraus. Jede Kreatur greift sofort den nächstgelegenen Gegner an und jagt danach weiter (`Hunt`), auch beim menschlichen Spieler.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `Fiend.Types=` | – | Pflicht. Mögliche Kreaturen, durch Kommas getrennt, z.B. `DOGGIE,VISC_SML,VISC_LRG`. Jede Kreatur zieht zufällig einen Eintrag; ein mehrfach eingetragener Typ wird entsprechend öfter gezogen. Infanterie und Fahrzeuge; andere Typen werden mit Warnung übersprungen. |
+| `Fiend.Minimum=` | 4 | kleinste Anzahl Kreaturen pro Einsatz. |
+| `Fiend.Maximum=` | 6 | größte Anzahl Kreaturen pro Einsatz; die Anzahl wird pro Einsatz zufällig dazwischen gewählt. |
+| `SW.Range=` | 3 | Radius in Zellen, aus dem die Kreaturen kommen. Jede bekommt eine zufällige, freie Zelle im Radius (kein Gebäude, keine Einheit, begehbar) mit grabbarem Untergrund. |
+| `Fiend.QuakeDuration=` | 45 | Dauer des Bebens in Frames (15 ≈ 1 Sekunde); 0 = kein Beben, die Kreaturen graben sofort. |
+| `Fiend.QuakeStrength=` | 4 | Stärke des Bebens in Pixeln (0–20); 0 = der Bildschirm wackelt nicht, die Wartezeit bleibt. |
+| `Fiend.QuakeSound=` | – | Sound (aus `sound.ini`) am Ziel, wenn das Beben beginnt. |
+| `Fiend.DigAnim=` | `DIG` | Animation an der Austrittszelle; `none` = keine. |
+| `Fiend.Delay=` | 8 | Frames zwischen zwei Kreaturen; 0 = alle gleichzeitig. |
+| `Fiend.EmergeDelay=` | 20 | Frames vom Start der Grab-Animation bis die Kreatur erscheint. An die Länge der Animation anpassen. |
+| `Fiend.MaxRange=` | 15 | Gibt es in `SW.Range=` weniger grabbare Zellen als Kreaturen, wächst der Radius bis höchstens zu diesem Wert (0–64), bis genug Zellen gefunden sind. Reicht auch das nicht, kommen weniger Kreaturen; gibt es gar keine, feuert die Superwaffe nicht. |
+
+- Die Kreaturen gehören dem Haus, das die Superwaffe abfeuert.
+- Grabbarer Untergrund: Erde (`Clear`), Tiberium, Strand, raues Gelände (`Rough`) und Unkraut (`Weeds`). Nicht grabbar: Pavement und Straßen (`Land=Road`), Fels, Mauern, Wasser, Eis, Schienen und Tunnel. Dort kommen nie Kreaturen heraus.
+- Ist die Austrittszelle beim Erscheinen belegt, kommt die Kreatur in der nächsten freien Zelle mit grabbarem Untergrund heraus (bis 3 Zellen). Gibt es keine, bleibt sie aus.
+- Das Beben wackelt den Bildschirm jedes Spielers, auch wenn das Ziel nicht im Bild ist (wie beim Ionenschlag).
+- KI: schickt die Kreaturen auf eine freie Zelle nahe dem Zentrum der gegnerischen Basis.
+
+Test:
+```ini
+[SuperWeaponTypes]
+20=FiendSwarmSpecial
+
+[FiendSwarmSpecial]
+Name=Fiend Swarm
+Type=FiendSwarm
+Action=DropPod
+SW.Range=3
+Fiend.Types=DOGGIE,DOGGIE,VISC_SML     ; DOGGIE doppelt = doppelt so oft
+Fiend.Minimum=4
+Fiend.Maximum=6
+Fiend.QuakeDuration=45
+Fiend.QuakeStrength=4
+;Fiend.QuakeSound=              ; z.B. ein Grollen aus sound.ini
+;Fiend.DigAnim=DIG
+Fiend.Delay=8
+Fiend.EmergeDelay=20
+IsPowered=true
+RechargeTime=1
+SidebarImage=PODSICON
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=FiendSwarmSpecial ; beim Test GAHPAD
+```
+
+Prüfpunkte:
+1. Ziel neben gegnerische Einheiten → der Bildschirm bebt etwa 3 Sekunden, dann spielt nacheinander die DIG-Animation an 4 bis 6 Zellen, die Kreaturen erscheinen und greifen den nächsten Gegner an.
+2. `Fiend.Types=` mit Infanterie und Fahrzeugen → beide Arten tauchen auf, doppelte Einträge häufiger.
+3. Ziel in eine Basis oder ans Wasser → Kreaturen kommen nur auf freien, begehbaren Zellen mit grabbarem Untergrund heraus.
+4. `Fiend.QuakeDuration=0` → kein Beben, sofort Grab-Animationen. `Fiend.Delay=0` → alle gleichzeitig.
+5. Speichern/Laden während des Bebens oder Grabens → nach dem Laden kommen die Kreaturen heraus.
+6. Trigger-Aktion 152 auf einen Wegpunkt → derselbe Ablauf für das Haus des Triggers.
+7. Ziel mitten auf eine große Pavement-Fläche → keine Kreatur auf dem Pavement; der Radius wächst, und sie kommen am nächsten Erdboden heraus.
+
+### Trigger-Aktionen für die übrigen Superwaffen (142–153)
+
+Für Missionen: Jede neue Superwaffe ohne eigene Aktion (140/141) hat eine Aktion „… at Waypoint“. Sie löst die Superwaffe für das **Haus des Triggers** am Wegpunkt aus, mit denselben Werten und demselben Ablauf (inkl. `SW.Animation=`). Das Haus braucht die Superwaffe weder zu besitzen noch geladen zu haben; ihre Ladung bleibt unverändert.
+
+| ID | Aktion | Superwaffe |
+|---|---|---|
+| 142 | Psychic Reveal at Waypoint | `Type=PsychicReveal` |
+| 143 | Spy Plane at Waypoint | `Type=SpyPlane` |
+| 144 | Iron Curtain at Waypoint | `Type=IronCurtain` |
+| 145 | Lightning Storm at Waypoint | `Type=LightningStorm` |
+| 146 | Genetic Mutator at Waypoint | `Type=GeneticMutator` |
+| 147 | Force Shield at Waypoint | `Type=ForceShield` |
+| 148 | Psychic Dominator at Waypoint | `Type=PsychicDominator` |
+| 149 | ChronoSphere at Waypoint | `Type=ChronoSphere` |
+| 150 | Vein Bloom at Waypoint | `Type=VeinBloom` |
+| 151 | Egg Drop at Waypoint | `Type=EggDrop` |
+| 152 | Fiend Swarm at Waypoint | `Type=FiendSwarm` |
+| 153 | Chrono Team at Waypoint | `Type=ChronoSphere` (nur Animationen) |
+
+- Eine Superwaffe wird nicht ausgewählt: Die Werte kommen immer von der ersten Superwaffe mit dem passenden `Type=` in `[SuperWeaponTypes]`. Gibt es keine, passiert nichts (Warnung im Debug-Log).
+- PARAM6: Wegpunkt des Ziels.
+- Nur ChronoSphere (149): PARAM1 = **Nummer** des Ziel-Wegpunkts (A = 0, B = 1, …). Die Einheiten um PARAM6 werden sofort dorthin teleportiert, ohne die zwei Zielschritte. Beide Wegpunkte müssen im sichtbaren Kartenbereich liegen.
+- Superwaffen mit laufendem Effekt (Lightning Storm, Psychic Dominator) lösen nicht ein zweites Mal aus, solange der erste läuft. Vein Bloom startet die Rakete, wenn das Haus die Rampe besitzt, sonst wächst das Feld direkt am Ziel.
+- Chrono Team (153): wie „Paradrop Team“ (140), nur per ChronoSphere. PARAM1 = TeamType. Die Infanterie und Fahrzeuge der TaskForce erscheinen je eine pro Zelle so nah wie möglich am Wegpunkt (bis 8 Zellen), jede mit `Chrono.WarpInAnim=`; am Wegpunkt spielen `Chrono.BlastDestAnim=` und `SW.Animation=`. Die Einheiten bilden das Team und folgen seinem Skript (Veteranenstufe des Teams gilt). Flugzeuge und Gebäude in der TaskForce werden übersprungen. Ohne ChronoSphere-Superwaffe kommt das Team trotzdem, nur ohne Animationen.
+- Die Aktion „Apply Iron Curtain“ (136) bleibt daneben bestehen: Sie wirkt auf die Objekte des Triggers, 144 auf die Fläche am Wegpunkt.
+
+```ini
+[Actions]
+; Trigger-ID = Anzahl, Aktion, Art, PARAM1, 0, 0, 0, 0, Wegpunkt
+01000012=1,145,0,0,0,0,0,0,C          ; Lightning Storm an Wegpunkt C
+01000013=1,149,0,4,0,0,0,0,D          ; ChronoSphere: Einheiten bei D nach Wegpunkt E (4)
+01000014=1,153,1,01000005,0,0,0,0,F   ; Team 01000005 (ID aus [TeamTypes]) per ChronoSphere an Wegpunkt F
+```
+
+Prüfpunkte:
+1. Jede Aktion 142–152 auf einen Wegpunkt → derselbe Effekt wie beim Abfeuern der Superwaffe, ausgelöst für das Haus des Triggers, auch ohne passendes Gebäude.
+2. Im WAE gibt es bei 142–152 kein Superwaffen-Feld mehr; 149 fragt nur nach dem Ziel-Wegpunkt.
+3. 149 → Einheiten am Wegpunkt PARAM6 erscheinen am Ziel-Wegpunkt.
+4. Spieler-Superwaffe geladen, Trigger feuert → die Ladung des Spielers bleibt erhalten.
+5. 153 mit einem Team aus Infanterie und Fahrzeugen → alle erscheinen mit Chrono-Animation um den Wegpunkt und führen das Team-Skript aus.
+
 ## Funktionsweise
 
 | Stelle | Adresse | Verhalten |
@@ -926,7 +1028,7 @@ Sidebar, Netzwerk-Event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Di
 
 ## Savegame
 
-`NewType`, `Range` und `RevealDelay` liegen in `SuperWeaponTypeClassExtension`, der Effekt-Zustand in `SuperClassExtension`. Beide werden mit dem Binärblock ihrer Extension gespeichert und in den CRC aufgenommen; ein wachsender Kreis läuft nach dem Laden weiter. Die Felder und Zellen von `Type=VeinBloom` (`VeinFields`, `VeinCells`) und die Eier von `Type=EggDrop` (`EggPods`) werden hinter dem Binärblock als eigene Listen gespeichert. Die Save-Version wurde erhöht (`0x210002`), alte Spielstände werden abgelehnt.
+`NewType`, `Range` und `RevealDelay` liegen in `SuperWeaponTypeClassExtension`, der Effekt-Zustand in `SuperClassExtension`. Beide werden mit dem Binärblock ihrer Extension gespeichert und in den CRC aufgenommen; ein wachsender Kreis läuft nach dem Laden weiter. Die Felder und Zellen von `Type=VeinBloom` (`VeinFields`, `VeinCells`) die Eier von `Type=EggDrop` (`EggPods`) und die Kreaturen von `Type=FiendSwarm` (`Fiends`) werden hinter dem Binärblock als eigene Listen gespeichert. Die Save-Version wurde erhöht (`0x210003`), alte Spielstände werden abgelehnt.
 
 ## Offene Punkte
 

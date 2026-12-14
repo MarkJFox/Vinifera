@@ -25,7 +25,7 @@ ActionOutOfRange=...           ; cursor when the target is invalid (default: EMP
 
 - `SW.Range=` – range of the effect in cells (floating point, as in Ares). Affects new types only; without a value the type's default applies. On original super weapons (Ion Cannon, Nuke, …) the key does not change the effect, it only sets the range circle there (see below).
 - **Range circle** (as in RA2/YR): while the player targets with the super weapon, an ellipse around the cell under the mouse shows which cells the effect reaches. Same look as the weapon range circle of the defenses. Local display only, no influence on the effect or multiplayer sync.
-  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain, GeneticMutator and ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3, EggDrop 2. ParaDrop and ParaBomb have no area of effect and show no circle.
+  - New types show it automatically with their actual range (`SW.Range=` or their default): IronCurtain, GeneticMutator and ChronoSphere 1.5, LightningStorm 10, ForceShield 4, PsychicDominator 3, PsychicReveal 3, SpyPlane 5, VeinBloom 3, EggDrop 2, FiendSwarm 3. ParaDrop and ParaBomb have no area of effect and show no circle.
   - Original super weapons show a circle only if `SW.Range=` or `SW.RangeIndicator=` is set. Their effect stays unchanged (Ion Cannon/Nuke: through their warheads, e.g. `CellSpread=`), so pick a value that matches the real effect.
   - `SW.RangeIndicator=` – radius of the circle in cells, display only (overrides the automatic value; e.g. a Lightning Storm with `Lightning.DarknessRange=`).
   - `SW.ShowRange=no` – show no circle (default `yes`).
@@ -888,6 +888,108 @@ Checkpoints:
 7. The normal drop pod (`Type=DropPod`) works as before.
 8. Without `Pod.AtmosphereEntry=` → the drop pods' entry animation plays where each egg starts. With an own animation → that one; with `none` → none.
 
+### `Type=FiendSwarm`
+
+Tiberium creatures dig themselves out of the ground around the target. First the ground quakes (the screen shakes, optionally with a sound), then the DIG animation plays at each exit cell in turn and the creatures come out. Each creature attacks the nearest enemy at once and keeps hunting afterwards (`Hunt`), for the human player too.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Fiend.Types=` | – | Required. Possible creatures, comma separated, e.g. `DOGGIE,VISC_SML,VISC_LRG`. Each creature picks an entry at random; a type listed several times is picked that much more often. Infantry and vehicles; other types are skipped with a warning. |
+| `Fiend.Minimum=` | 4 | smallest number of creatures per strike. |
+| `Fiend.Maximum=` | 6 | largest number of creatures per strike; the number is picked at random in between for each strike. |
+| `SW.Range=` | 3 | radius in cells the creatures come out in. Each gets a random free cell in the radius (no building, no unit, passable) with diggable ground. |
+| `Fiend.QuakeDuration=` | 45 | length of the quake in frames (15 ≈ 1 second); 0 = no quake, the creatures dig at once. |
+| `Fiend.QuakeStrength=` | 4 | strength of the quake in pixels (0–20); 0 = the screen does not shake, the wait remains. |
+| `Fiend.QuakeSound=` | – | sound (from `sound.ini`) at the target when the quake starts. |
+| `Fiend.DigAnim=` | `DIG` | animation at the exit cell; `none` = none. |
+| `Fiend.Delay=` | 8 | frames between two creatures; 0 = all at once. |
+| `Fiend.EmergeDelay=` | 20 | frames from the start of the dig animation until the creature appears. Match it to the length of the animation. |
+| `Fiend.MaxRange=` | 15 | if `SW.Range=` holds fewer diggable cells than creatures, the radius grows up to this value (0–64) until enough cells are found. If even that is not enough, fewer creatures come; if there are none at all, the super weapon does not fire. |
+
+- The creatures belong to the house that fires the super weapon.
+- Diggable ground: soil (`Clear`), Tiberium, beach, rough ground (`Rough`) and weeds (`Weeds`). Not diggable: pavement and roads (`Land=Road`), rock, walls, water, ice, rails and tunnels. Creatures never come out there.
+- If the exit cell is taken when the creature appears, it comes out in the nearest free cell with diggable ground (up to 3 cells). If there is none, it stays away.
+- The quake shakes every player's screen, even when the target is not in view (as with the ion cannon).
+- AI: sends the creatures to a free cell near the centre of the enemy base.
+
+Test:
+```ini
+[SuperWeaponTypes]
+20=FiendSwarmSpecial
+
+[FiendSwarmSpecial]
+Name=Fiend Swarm
+Type=FiendSwarm
+Action=DropPod
+SW.Range=3
+Fiend.Types=DOGGIE,DOGGIE,VISC_SML     ; DOGGIE twice = twice as often
+Fiend.Minimum=4
+Fiend.Maximum=6
+Fiend.QuakeDuration=45
+Fiend.QuakeStrength=4
+;Fiend.QuakeSound=              ; e.g. a rumble from sound.ini
+;Fiend.DigAnim=DIG
+Fiend.Delay=8
+Fiend.EmergeDelay=20
+IsPowered=true
+RechargeTime=1
+SidebarImage=PODSICON
+ShowTimer=yes
+
+[GAHPAD]
+SuperWeapon2=FiendSwarmSpecial ; GAHPAD for the test
+```
+
+Test points:
+1. Target next to enemy units → the screen shakes for about 3 seconds, then the DIG animation plays at 4 to 6 cells in turn, the creatures appear and attack the nearest enemy.
+2. `Fiend.Types=` with infantry and vehicles → both kinds appear, entries listed twice more often.
+3. Target in a base or at the water → creatures come out only on free, passable cells with diggable ground.
+4. `Fiend.QuakeDuration=0` → no quake, dig animations at once. `Fiend.Delay=0` → all at once.
+5. Save/load during the quake or digging → after loading the creatures come out.
+6. Trigger action 152 on a waypoint → the same sequence for the trigger's house.
+7. Target in the middle of a large pavement area → no creature on the pavement; the radius grows and they come out at the nearest soil.
+
+### Trigger actions for the remaining super weapons (142–153)
+
+For missions: every new super weapon without its own action (140/141) has an action "… at Waypoint". It fires the super weapon for the **trigger's house** at the waypoint, with the same values and the same sequence (including `SW.Animation=`). The house neither needs to own the super weapon nor to have it charged; its charge stays as it is.
+
+| ID | Action | Super weapon |
+|---|---|---|
+| 142 | Psychic Reveal at Waypoint | `Type=PsychicReveal` |
+| 143 | Spy Plane at Waypoint | `Type=SpyPlane` |
+| 144 | Iron Curtain at Waypoint | `Type=IronCurtain` |
+| 145 | Lightning Storm at Waypoint | `Type=LightningStorm` |
+| 146 | Genetic Mutator at Waypoint | `Type=GeneticMutator` |
+| 147 | Force Shield at Waypoint | `Type=ForceShield` |
+| 148 | Psychic Dominator at Waypoint | `Type=PsychicDominator` |
+| 149 | ChronoSphere at Waypoint | `Type=ChronoSphere` |
+| 150 | Vein Bloom at Waypoint | `Type=VeinBloom` |
+| 151 | Egg Drop at Waypoint | `Type=EggDrop` |
+| 152 | Fiend Swarm at Waypoint | `Type=FiendSwarm` |
+| 153 | Chrono Team at Waypoint | `Type=ChronoSphere` (animations only) |
+
+- No super weapon is picked: the values always come from the first super weapon with the matching `Type=` in `[SuperWeaponTypes]`. If there is none, nothing happens (warning in the debug log).
+- PARAM6: target waypoint.
+- ChronoSphere (149) only: PARAM1 = **number** of the destination waypoint (A = 0, B = 1, …). The units around PARAM6 are teleported there at once, without the two targeting steps. Both waypoints must be on the visible part of the map.
+- Super weapons with a running effect (Lightning Storm, Psychic Dominator) do not fire a second time while the first one runs. Vein Bloom launches the missile if the house owns the launcher, otherwise the field grows right at the target.
+- Chrono Team (153): like "Paradrop Team" (140), but by ChronoSphere. PARAM1 = TeamType. The task force's infantry and vehicles appear one per cell as close to the waypoint as possible (up to 8 cells), each with `Chrono.WarpInAnim=`; `Chrono.BlastDestAnim=` and `SW.Animation=` play at the waypoint. The units form the team and follow its script (the team's veteran level applies). Aircraft and buildings in the task force are skipped. Without a ChronoSphere super weapon the team still arrives, only without animations.
+- Action "Apply Iron Curtain" (136) remains: it affects the trigger's objects, 144 the area at the waypoint.
+
+```ini
+[Actions]
+; trigger ID = count, action, kind, PARAM1, 0, 0, 0, 0, waypoint
+01000012=1,145,0,0,0,0,0,0,C          ; Lightning Storm at waypoint C
+01000013=1,149,0,4,0,0,0,0,D          ; ChronoSphere: units at D to waypoint E (4)
+01000014=1,153,1,01000005,0,0,0,0,F   ; team 01000005 (ID from [TeamTypes]) by ChronoSphere at waypoint F
+```
+
+Test points:
+1. Each action 142–152 on a waypoint → the same effect as firing the super weapon, for the trigger's house, even without the matching building.
+2. In WAE, 142–152 no longer have a super weapon field; 149 only asks for the destination waypoint.
+3. 149 → units at waypoint PARAM6 appear at the destination waypoint.
+4. Player super weapon charged, trigger fires → the player's charge is kept.
+5. 153 with a team of infantry and vehicles → all appear with the chrono animation around the waypoint and run the team script.
+
 ## How It Works
 
 | Place | Address | Behavior |
@@ -927,7 +1029,7 @@ Sidebar, network event (`EVENT_SPECIAL_PLACE` → `Place_Special_Blast` → `Dis
 
 ## Save Games
 
-`NewType`, `Range` and `RevealDelay` live in `SuperWeaponTypeClassExtension`, the effect state in `SuperClassExtension`. Both are saved with the binary block of their extension and included in the CRC; a growing circle continues after loading. The save version was raised (`0x210002`), old save games are rejected. The fields and cells of `Type=VeinBloom` (`VeinFields`, `VeinCells`) and the eggs of `Type=EggDrop` (`EggPods`) are saved as separate lists after the binary block.
+`NewType`, `Range` and `RevealDelay` live in `SuperWeaponTypeClassExtension`, the effect state in `SuperClassExtension`. Both are saved with the binary block of their extension and included in the CRC; a growing circle continues after loading. The save version was raised (`0x210003`), old save games are rejected. The fields and cells of `Type=VeinBloom` (`VeinFields`, `VeinCells`), the eggs of `Type=EggDrop` (`EggPods`) and the creatures of `Type=FiendSwarm` (`Fiends`) are saved as separate lists after the binary block.
 
 ## Open Points
 

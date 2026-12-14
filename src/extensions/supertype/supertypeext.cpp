@@ -156,7 +156,17 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const SuperWeaponTy
     PodImpactAnim(nullptr),
     PodMarkAnim(nullptr),
     PodEntryAnim(nullptr),
-    IsPodEntryRule(true)
+    IsPodEntryRule(true),
+    FiendTypes(),
+    FiendMinimum(4),
+    FiendMaximum(6),
+    FiendQuakeDuration(45),
+    FiendQuakeStrength(4),
+    FiendQuakeSound(VOC_NONE),
+    FiendDigAnim(nullptr),
+    FiendDelay(8),
+    FiendEmergeDelay(20),
+    FiendMaxRange(15)
 {
     SuperWeaponTypeExtensions.Add(this);
 }
@@ -180,6 +190,7 @@ SuperWeaponTypeClassExtension::SuperWeaponTypeClassExtension(const NoInitClass &
     MutateInto(noinit),
     MutateIgnore(noinit),
     PodTypes(noinit),
+    FiendTypes(noinit),
     LightningBoltColor1(noinit),
     RangeIndicatorColor(noinit),
     LightningBoltColor2(noinit),
@@ -235,6 +246,7 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     MutateInto.Clear();
     MutateIgnore.Clear();
     PodTypes.Clear();
+    FiendTypes.Clear();
 
     HRESULT hr = AbstractTypeClassExtension::Load(pStm);
     if (FAILED(hr)) {
@@ -255,6 +267,7 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     MutateInto.Load_Self(pStm);
     MutateIgnore.Load_Self(pStm);
     PodTypes.Load_Self(pStm);
+    FiendTypes.Load_Self(pStm);
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParaDropAircraft, "ParaDropAircraft");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ParaDropTypes, "ParaDropTypes");
@@ -277,6 +290,8 @@ HRESULT SuperWeaponTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(PodImpactAnim, "PodImpactAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(PodMarkAnim, "PodMarkAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(PodEntryAnim, "PodEntryAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(FiendTypes, "FiendTypes");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(FiendDigAnim, "FiendDigAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ForceShieldAnimation, "ForceShieldAnimation");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorFirstAnim, "DominatorFirstAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DominatorSecondAnim, "DominatorSecondAnim");
@@ -326,6 +341,7 @@ HRESULT SuperWeaponTypeClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     MutateInto.Save_Self(pStm);
     MutateIgnore.Save_Self(pStm);
     PodTypes.Save_Self(pStm);
+    FiendTypes.Save_Self(pStm);
 
     return hr;
 }
@@ -420,6 +436,13 @@ void SuperWeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(PodDelay);
     crc(PodVeterancy);
     crc(IsPodEntryRule);
+    crc(FiendTypes.Count());
+    crc(FiendMinimum);
+    crc(FiendMaximum);
+    crc(FiendQuakeDuration);
+    crc(FiendDelay);
+    crc(FiendEmergeDelay);
+    crc(FiendMaxRange);
 }
 
 
@@ -646,6 +669,32 @@ bool SuperWeaponTypeClassExtension::Read_INI(CCINIClass &ini)
             PodVeterancy = 2;
         } else {
             DEBUG_WARNING("SuperWeaponType \"{}\": unknown Pod.Veterancy=\"{}\" (rookie, veteran or elite), the value is ignored.\n", ini_name, veterancy_buffer);
+        }
+    }
+
+    FiendTypes = ParaDropSuperWeaponType::Read_Types(ini, ini_name, "Fiend.Types", FiendTypes);
+    FiendMinimum = std::max(0, ini.Get_Int(ini_name, "Fiend.Minimum", FiendMinimum));
+    FiendMaximum = std::max(FiendMinimum, ini.Get_Int(ini_name, "Fiend.Maximum", FiendMaximum));
+    FiendQuakeDuration = std::max(0, ini.Get_Int(ini_name, "Fiend.QuakeDuration", FiendQuakeDuration));
+    FiendQuakeStrength = std::clamp(ini.Get_Int(ini_name, "Fiend.QuakeStrength", FiendQuakeStrength), 0, 20);
+    FiendQuakeSound = ini.Get_VocType(ini_name, "Fiend.QuakeSound", FiendQuakeSound);
+    FiendDelay = std::max(0, ini.Get_Int(ini_name, "Fiend.Delay", FiendDelay));
+    FiendEmergeDelay = std::max(0, ini.Get_Int(ini_name, "Fiend.EmergeDelay", FiendEmergeDelay));
+    FiendMaxRange = std::clamp(ini.Get_Int(ini_name, "Fiend.MaxRange", FiendMaxRange), 0, 64);
+
+    /**
+     *  The dig animation defaults to DIG for this type; "none" for none.
+     */
+    char dig_buffer[64];
+    if (ini.Get_String(ini_name, "Fiend.DigAnim", "", dig_buffer, sizeof(dig_buffer)) > 0) {
+        FiendDigAnim = !strcasecmp(dig_buffer, "none") ? nullptr : AnimTypeClass::Find_Or_Make(dig_buffer);
+    } else if (FiendDigAnim == nullptr) {
+        const NewSuperWeaponType *new_type = NewSuperWeaponType::Get(NewType);
+        if (new_type != nullptr && std::strcmp(new_type->Type_Name(), "FiendSwarm") == 0) {
+            const AnimType dig = AnimTypeClass::From_Name("DIG");
+            if (dig != ANIM_NONE) {
+                FiendDigAnim = AnimTypes[dig];
+            }
         }
     }
 

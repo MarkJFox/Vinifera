@@ -192,4 +192,28 @@ SuperClassExtension final : public AbstractClassExtension
         int EggPodCount;
         short EggNextID;
         VectorClass<EggPodStruct> EggPods;
+
+        /**
+         *  Aftermath: Type=FiendSwarm - the creatures of this super weapon
+         *  that are still underground. X/Y is the cell they come out of, Type
+         *  the index into Fiend.Types=; the dig animation starts at DigFrame,
+         *  the creature appears at EmergeFrame. The ground quakes until
+         *  FiendQuakeEnd. Saved after the raw data; the vector is used up to
+         *  the count.
+         */
+        struct FiendStruct {
+            short X;
+            short Y;
+            short Type;
+            short IsDigging;
+            long DigFrame;
+            long EmergeFrame;
+
+            bool operator==(const FiendStruct &that) const { return X == that.X && Y == that.Y && DigFrame == that.DigFrame; }
+            bool operator!=(const FiendStruct &that) const { return !(*this == that); }
+        };
+
+        int FiendCount;
+        long FiendQuakeEnd;
+        VectorClass<FiendStruct> Fiends;
 };

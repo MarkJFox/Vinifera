@@ -45,7 +45,10 @@
 #include "swtype_parabomb.h"
 #include "supertype.h"
 #include "supertypeext.h"
-#include "mouse.h";
+#include "mouse.h"
+#include "newsupertype.h"
+#include "super.h"
+#include "swtype_chrono.h"
 
 
 TActionClass::ActionDescriptionStruct TActionClassExtension::ExtActionDescriptions[EXT_TACTION_COUNT - EXT_TACTION_FIRST] = {
@@ -85,6 +88,18 @@ TActionClass::ActionDescriptionStruct TActionClassExtension::ExtActionDescriptio
     { "Detach sound", "Detaches any ambient sound from all objects associated with the trigger." },
     { "Paradrop Team at Waypoint", "An aircraft flies in from the map edge and drops the team by parachute at the waypoint. An aircraft in the task force carries the team (its quantity is the number of aircraft), otherwise the side's ParaDrop.Aircraft=. The dropped units form the team and follow its script." },
     { "Parabombs at Waypoint", "Bombers of the trigger's house fly in from the map edge and drop parachute bombs on the waypoint. The ParaBomb.* keys of the house's side are used, otherwise those of the first Type=ParaBomb super weapon." },
+    { "Psychic Reveal at Waypoint", "The trigger's house reveals the area around the waypoint as with a Type=PsychicReveal super weapon. The settings come from the first super weapon with Type=PsychicReveal." },
+    { "Spy Plane at Waypoint", "Spy planes of the trigger's house fly from the map edge to the waypoint and reveal the area, as with a Type=SpyPlane super weapon. The settings come from the first super weapon with Type=SpyPlane." },
+    { "Iron Curtain at Waypoint", "The objects around the waypoint become invulnerable as with a Type=IronCurtain super weapon of the trigger's house. The settings come from the first super weapon with Type=IronCurtain." },
+    { "Lightning Storm at Waypoint", "A lightning storm of the trigger's house strikes around the waypoint, as with a Type=LightningStorm super weapon. The settings come from the first super weapon with Type=LightningStorm." },
+    { "Genetic Mutator at Waypoint", "Infantry around the waypoint mutates into units of the trigger's house, as with a Type=GeneticMutator super weapon. The settings come from the first super weapon with Type=GeneticMutator." },
+    { "Force Shield at Waypoint", "The trigger's house shields its objects around the waypoint, as with a Type=ForceShield super weapon. The settings come from the first super weapon with Type=ForceShield." },
+    { "Psychic Dominator at Waypoint", "The trigger's house takes control of the units around the waypoint, as with a Type=PsychicDominator super weapon. The settings come from the first super weapon with Type=PsychicDominator." },
+    { "ChronoSphere at Waypoint", "Units around the waypoint are teleported to the waypoint given by PARAM1, as with a Type=ChronoSphere super weapon of the trigger's house. The settings come from the first super weapon with Type=ChronoSphere." },
+    { "Vein Bloom at Waypoint", "A vein field of the trigger's house grows at the waypoint, as with a Type=VeinBloom super weapon (with its missile if the house owns the launcher). The settings come from the first super weapon with Type=VeinBloom." },
+    { "Egg Drop at Waypoint", "Egg pods of the trigger's house drop around the waypoint and hatch, as with a Type=EggDrop super weapon. The settings come from the first super weapon with Type=EggDrop." },
+    { "Fiend Swarm at Waypoint", "The ground quakes around the waypoint and Tiberium creatures of the trigger's house dig themselves out and attack the nearest enemy, as with a Type=FiendSwarm super weapon. The settings come from the first super weapon with Type=FiendSwarm." },
+    { "Chrono Team at Waypoint", "The team is warped in by the ChronoSphere at the waypoint: its units (infantry and vehicles) appear with the warp-in animations around the waypoint, form the team and follow its script. The animations come from the first super weapon with Type=ChronoSphere." },
 };
 
 
@@ -329,6 +344,18 @@ bool TActionClassExtension::Execute(HouseClass* house, ObjectClass* object, Trig
         EXT_DISPATCH(DETACH_SOUND);
         EXT_DISPATCH(PARADROP_TEAM_AT);
         EXT_DISPATCH(PARABOMBS_AT);
+        EXT_DISPATCH(PSYCHIC_REVEAL_AT);
+        EXT_DISPATCH(SPY_PLANE_AT);
+        EXT_DISPATCH(IRON_CURTAIN_AT);
+        EXT_DISPATCH(LIGHTNING_STORM_AT);
+        EXT_DISPATCH(GENETIC_MUTATOR_AT);
+        EXT_DISPATCH(FORCE_SHIELD_AT);
+        EXT_DISPATCH(PSYCHIC_DOMINATOR_AT);
+        EXT_DISPATCH(CHRONOSPHERE_AT);
+        EXT_DISPATCH(VEIN_BLOOM_AT);
+        EXT_DISPATCH(EGG_DROP_AT);
+        EXT_DISPATCH(FIEND_SWARM_AT);
+        EXT_DISPATCH(CHRONO_TEAM_AT);
 
         /**
          *  Unexpected TActionType.
@@ -2114,4 +2141,173 @@ bool TActionClassExtension::Do_PARABOMBS_AT(HouseClass* house, ObjectClass* obje
     }
 
     return ParaBombSuperWeaponType::Send_Bombers(ParaBombSuperWeaponType::First_Type(), house, wpcell, This()->Data.Value, true);
+}
+
+
+/**
+ *  Aftermath: Fires a new super weapon type of the trigger's house at the
+ *  waypoint (PARAM6), with the settings of the first super weapon with this
+ *  Type=. The house needs neither the super weapon nor its charge; the
+ *  charge stays as it is.
+ *
+ *  @author: Aftermath
+ */
+bool TActionClassExtension::Fire_Super_Weapon_At(HouseClass* house, const char* type_name)
+{
+    if (house == nullptr || This()->EffectLocation == WAYPOINT_NONE) {
+        return false;
+    }
+
+    const Cell wpcell = ScenExtension->Waypoint_Cell(This()->EffectLocation);
+    if (wpcell == CELL_NONE) {
+        return false;
+    }
+
+    SuperClass *super = NewSuperWeaponType::Find_For_House(house, type_name);
+    if (super == nullptr) {
+        return false;
+    }
+
+    const NewSuperWeaponType *new_type = NewSuperWeaponType::For(super->Class);
+    if (new_type == nullptr) {
+        return false;
+    }
+
+    if (!new_type->Can_Fire_At(super->Class, house, wpcell, nullptr)) {
+        DEBUG_WARNING("Trigger action: super weapon \"{}\" cannot be fired at {},{}.\n", super->Class->Name(), int(wpcell.X), int(wpcell.Y));
+        return false;
+    }
+
+    if (!new_type->Activate(super, wpcell, false)) {
+        return false;
+    }
+
+    NewSuperWeaponType::Play_Animation(super, wpcell);
+
+    return true;
+}
+
+
+bool TActionClassExtension::Do_PSYCHIC_REVEAL_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "PsychicReveal");
+}
+
+
+bool TActionClassExtension::Do_SPY_PLANE_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "SpyPlane");
+}
+
+
+bool TActionClassExtension::Do_IRON_CURTAIN_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "IronCurtain");
+}
+
+
+bool TActionClassExtension::Do_LIGHTNING_STORM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "LightningStorm");
+}
+
+
+bool TActionClassExtension::Do_GENETIC_MUTATOR_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "GeneticMutator");
+}
+
+
+bool TActionClassExtension::Do_FORCE_SHIELD_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "ForceShield");
+}
+
+
+bool TActionClassExtension::Do_PSYCHIC_DOMINATOR_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "PsychicDominator");
+}
+
+
+bool TActionClassExtension::Do_VEIN_BLOOM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "VeinBloom");
+}
+
+
+bool TActionClassExtension::Do_EGG_DROP_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "EggDrop");
+}
+
+
+/**
+ *  Aftermath: Teleports the units around the waypoint (PARAM6) to the
+ *  waypoint with the number PARAM1, with the first Type=ChronoSphere super
+ *  weapon. Both steps happen at once.
+ *
+ *  @author: Aftermath
+ */
+bool TActionClassExtension::Do_CHRONOSPHERE_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    if (house == nullptr || This()->EffectLocation == WAYPOINT_NONE) {
+        return false;
+    }
+
+    const Cell source = ScenExtension->Waypoint_Cell(This()->EffectLocation);
+    const Cell destination = ScenExtension->Waypoint_Cell(WAYPOINT(This()->Data.Value));
+    if (source == CELL_NONE || destination == CELL_NONE) {
+        DEBUG_WARNING("ChronoSphere at Waypoint: waypoint {} or {} is not set.\n", int(This()->EffectLocation), int(This()->Data.Value));
+        return false;
+    }
+
+    SuperClass *super = NewSuperWeaponType::Find_For_House(house, "ChronoSphere");
+    if (super == nullptr) {
+        return false;
+    }
+
+    const NewSuperWeaponType *new_type = NewSuperWeaponType::For(super->Class);
+    if (new_type == nullptr || !new_type->Can_Fire_At(super->Class, house, source, nullptr) || !new_type->Can_Fire_At(super->Class, house, destination, nullptr)) {
+        DEBUG_WARNING("ChronoSphere at Waypoint: area or destination is not on the visible map.\n");
+        return false;
+    }
+
+    DEBUG_INFO("ChronoSphere at Waypoint: \"{}\" of {} from {},{} to waypoint {} at {},{}.\n", super->Class->Name(), house->Class->Name(),
+        int(source.X), int(source.Y), int(This()->Data.Value), int(destination.X), int(destination.Y));
+
+    if (!ChronoSphereSuperWeaponType::Teleport_Now(super, source, destination)) {
+        return false;
+    }
+
+    NewSuperWeaponType::Play_Animation(super, destination);
+
+    return true;
+}
+
+
+bool TActionClassExtension::Do_FIEND_SWARM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    return Fire_Super_Weapon_At(house, "FiendSwarm");
+}
+
+
+/**
+ *  Aftermath: The team is warped in by the ChronoSphere at the waypoint
+ *  (see ChronoSphereSuperWeaponType::Warp_In_Team).
+ *
+ *  @author: Aftermath
+ */
+bool TActionClassExtension::Do_CHRONO_TEAM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell)
+{
+    if (This()->Team == nullptr || This()->Team->House == nullptr || This()->EffectLocation == WAYPOINT_NONE) {
+        return false;
+    }
+
+    const Cell wpcell = ScenExtension->Waypoint_Cell(This()->EffectLocation);
+    if (wpcell == CELL_NONE) {
+        return false;
+    }
+
+    return ChronoSphereSuperWeaponType::Warp_In_Team(This()->Team, wpcell);
 }

@@ -225,7 +225,7 @@ bool GeneticMutatorSuperWeaponType::Activate(SuperClass *super, const Cell &cell
         ++mutated;
     }
 
-    DEBUG_INFO("GeneticMutator: %d of %d infantry mutated.\n", mutated, int(victims.size()));
+    DEBUG_INFO("GeneticMutator: {} of {} infantry mutated.\n", mutated, int(victims.size()));
 
     /**
      *  Optional: damage everything else in the area (vehicles, aircraft on

@@ -55,7 +55,10 @@ SuperClassExtension::SuperClassExtension(const SuperClass *this_ptr) :
     VeinCells(),
     EggPodCount(0),
     EggNextID(0),
-    EggPods()
+    EggPods(),
+    FiendCount(0),
+    FiendQuakeEnd(0),
+    Fiends()
 {
     SuperExtensions.Add(this);
 }
@@ -152,6 +155,8 @@ HRESULT SuperClassExtension::Load(IStream *pStm)
         }
     }
 
+    Load_Primitive_Vector(pStm, Fiends);
+
     return hr;
 }
 
@@ -171,6 +176,7 @@ HRESULT SuperClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     Save_Primitive_Vector(pStm, VeinFields);
     Save_Primitive_Vector(pStm, VeinCells);
     Save_Primitive_Vector(pStm, EggPods);
+    Save_Primitive_Vector(pStm, Fiends);
 
     return hr;
 }
@@ -207,4 +213,6 @@ void SuperClassExtension::Object_CRC(CRCEngine &crc) const
     crc(VeinFieldCount);
     crc(VeinCellCount);
     crc(EggPodCount);
+    crc(FiendCount);
+    crc(FiendQuakeEnd);
 }

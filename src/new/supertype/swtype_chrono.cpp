@@ -26,11 +26,16 @@
 #include "superext.h"
 #include "supertype.h"
 #include "supertypeext.h"
+#include "taskforce.h"
+#include "team.h"
+#include "teamtype.h"
+#include "technotype.h"
 #include "techno.h"
 #include "tibsun_globals.h"
 #include "tibsun_inline.h"
 #include "vinifera_globals.h"
 
+#include <algorithm>
 #include <vector>
 
 
@@ -460,7 +465,7 @@ static void Teleport(SuperClass *super, const SuperWeaponTypeClassExtension *typ
         ++moved;
     }
 
-    DEBUG_INFO("ChronoSphere: %d of %d units moved, %d lost, from %d,%d to %d,%d.\n", moved, int(travellers.size()), lost,
+    DEBUG_INFO("ChronoSphere: {} of {} units moved, {} lost, from {},{} to {},{}.\n", moved, int(travellers.size()), lost,
         int(source.X), int(source.Y), int(cell.X), int(cell.Y));
 }
 
@@ -501,6 +506,158 @@ bool ChronoSphereSuperWeaponType::Activate(SuperClass *super, const Cell &cell, 
     Chrono_Anim(type_ext->ChronoBlastDestAnim, Map[cell].Center_Coord(), super->House);
 
     Teleport(super, type_ext, source, cell);
+
+    return true;
+}
+
+
+/**
+ *  Teleport for the trigger action, see header.
+ *
+ *  @author: Aftermath
+ */
+bool ChronoSphereSuperWeaponType::Teleport_Now(SuperClass *super, const Cell &source, const Cell &destination)
+{
+    if (super == nullptr || super->House == nullptr || source == CELL_NONE || destination == CELL_NONE) {
+        return false;
+    }
+
+    const SuperWeaponTypeClassExtension *type_ext = Extension::Fetch(super->Class);
+    if (type_ext == nullptr) {
+        return false;
+    }
+
+    Chrono_Anim(type_ext->ChronoBlastAnim, Map[source].Center_Coord(), super->House);
+    Chrono_Anim(type_ext->ChronoBlastDestAnim, Map[destination].Center_Coord(), super->House);
+
+    Teleport(super, type_ext, source, destination);
+
+    return true;
+}
+
+
+/**
+ *  Warps a team in, see header.
+ *
+ *  @author: Aftermath
+ */
+bool ChronoSphereSuperWeaponType::Warp_In_Team(const TeamTypeClass *teamtype, const Cell &cell)
+{
+    if (teamtype == nullptr || teamtype->House == nullptr || teamtype->TaskForce == nullptr || cell == CELL_NONE || !Map.In_Radar(cell)) {
+        return false;
+    }
+
+    HouseClass *house = teamtype->House;
+    const TaskForceClass *taskforce = teamtype->TaskForce;
+
+    /**
+     *  The animations come from the first ChronoSphere; without one the
+     *  team still arrives, only without them.
+     */
+    SuperClass *super = Find_For_House(house, "ChronoSphere");
+    const SuperWeaponTypeClassExtension *type_ext = (super != nullptr) ? Extension::Fetch(super->Class) : nullptr;
+
+    TeamClass *team = new TeamClass(teamtype, house);
+    if (team == nullptr) {
+        return false;
+    }
+    team->Force_Active();
+
+    std::vector<Cell> used;
+    int arrived = 0;
+
+    for (int index = 0; index < taskforce->ClassCount; ++index) {
+        const TechnoTypeClass *type = taskforce->Members[index].Class;
+        if (type == nullptr) {
+            continue;
+        }
+
+        const RTTIType rtti = type->Fetch_RTTI();
+        if (rtti != RTTI_INFANTRYTYPE && rtti != RTTI_UNITTYPE) {
+            DEBUG_WARNING("Chrono Team at Waypoint: \"{}\" in team \"{}\" is neither infantry nor a vehicle and is skipped.\n", type->Name(), teamtype->Name());
+            continue;
+        }
+
+        for (int count = 0; count < taskforce->Members[index].Quantity; ++count) {
+
+            ++ScenarioInit;
+            ObjectClass *object = type->Create_One_Of(house);
+            --ScenarioInit;
+            if (object == nullptr) {
+                continue;
+            }
+            FootClass *foot = static_cast<FootClass *>(object);
+
+            /**
+             *  The nearest cell to the waypoint the unit can stand on and no
+             *  other unit of the team arrives in.
+             */
+            Cell place = CELL_NONE;
+            for (int radius = 0; radius <= 8 && place == CELL_NONE; ++radius) {
+                for (int dy = -radius; dy <= radius && place == CELL_NONE; ++dy) {
+                    for (int dx = -radius; dx <= radius; ++dx) {
+                        if (std::abs(dx) != radius && std::abs(dy) != radius) {
+                            continue;
+                        }
+                        const Cell candidate(short(cell.X + dx), short(cell.Y + dy));
+                        if (!Map.In_Radar(candidate) || std::find(used.begin(), used.end(), candidate) != used.end()) {
+                            continue;
+                        }
+                        if (foot->Can_Enter_Cell(&Map[candidate]) == MOVE_OK) {
+                            place = candidate;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (place == CELL_NONE) {
+                delete foot;
+                continue;
+            }
+
+            switch (teamtype->VeteranLevel) {
+                case 0: foot->Crew.Set_Dumbass(true); break;
+                case 2: foot->Crew.Set_Veteran(true); break;
+                case 3: foot->Crew.Set_Elite(true); break;
+                default: break;
+            }
+
+            Coord coord = Map[place].Center_Coord();
+            coord.Z = Map.Get_Height_GL(coord);
+            if (!foot->Unlimbo(coord, Dir256(Scen->RandomNumber(0, 255)))) {
+                delete foot;
+                continue;
+            }
+            used.push_back(place);
+
+            if (type_ext != nullptr) {
+                Chrono_Anim(type_ext->ChronoWarpInAnim, foot->Center_Coord(), house);
+            }
+
+            ++ScenarioInit;
+            team->Add(foot);
+            --ScenarioInit;
+            foot->IsInitiated = true;
+
+            ++arrived;
+        }
+    }
+
+    if (arrived == 0) {
+        DEBUG_WARNING("Chrono Team at Waypoint: no unit of team \"{}\" found a place at {},{}.\n", teamtype->Name(), int(cell.X), int(cell.Y));
+        delete team;
+        return false;
+    }
+
+    if (type_ext != nullptr) {
+        Chrono_Anim(type_ext->ChronoBlastDestAnim, Map[cell].Center_Coord(), house);
+    }
+    if (super != nullptr) {
+        Play_Animation(super, cell);
+    }
+
+    DEBUG_INFO("Chrono Team at Waypoint: {} units of team \"{}\" arrived at {},{}.\n", arrived, teamtype->Name(), int(cell.X), int(cell.Y));
 
     return true;
 }

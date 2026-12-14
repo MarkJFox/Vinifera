@@ -14,6 +14,9 @@
 #include "newsupertype.h"
 
 
+class TeamTypeClass;
+
+
 class ChronoSphereSuperWeaponType final : public NewSuperWeaponType
 {
     public:
@@ -33,4 +36,19 @@ class ChronoSphereSuperWeaponType final : public NewSuperWeaponType
         virtual bool Cancel_Targeting(SuperClass *super) const override;
 
         static double Range_Of(const SuperWeaponTypeClass *sphere);
+
+        /**
+         *  Teleports the area at once, without the two targeting steps (trigger
+         *  action "ChronoSphere at Waypoint"). A destination the owner is
+         *  picking at the same time stays pending.
+         */
+        static bool Teleport_Now(SuperClass *super, const Cell &source, const Cell &destination);
+
+        /**
+         *  Warps a new team in at the cell (trigger action "Chrono Team at
+         *  Waypoint"): its infantry and vehicles appear around the cell with
+         *  the warp-in animations of the first Type=ChronoSphere super weapon,
+         *  form the team and follow its script.
+         */
+        static bool Warp_In_Team(const TeamTypeClass *teamtype, const Cell &cell);
 };

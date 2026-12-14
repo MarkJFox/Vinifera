@@ -427,4 +427,32 @@ SuperWeaponTypeClassExtension final : public AbstractTypeClassExtension
         const AnimTypeClass *PodMarkAnim;
         const AnimTypeClass *PodEntryAnim;
         bool IsPodEntryRule;
+
+        /**
+         *  Aftermath: Type=FiendSwarm - Tiberium creatures dig themselves out
+         *  of the ground within SW.Range= of the target. Each creature is
+         *  picked at random from "Fiend.Types=" (infantry or vehicles; an entry
+         *  listed twice is picked twice as often); "Fiend.Minimum=" to
+         *  "Fiend.Maximum=" creatures per strike. First the ground quakes for
+         *  "Fiend.QuakeDuration=" frames, "Fiend.QuakeStrength=" pixels, with
+         *  "Fiend.QuakeSound=" at the target. Then "Fiend.DigAnim=" (default
+         *  DIG) plays at the first cell, at the next one "Fiend.Delay=" frames
+         *  later, and so on; each creature appears "Fiend.EmergeDelay=" frames
+         *  after its dig animation started and attacks the nearest enemy.
+         */
+        TypeList<TechnoTypeClass *> FiendTypes;
+        int FiendMinimum;
+        int FiendMaximum;
+        int FiendQuakeDuration;
+        int FiendQuakeStrength;
+        VocType FiendQuakeSound;
+        const AnimTypeClass *FiendDigAnim;
+        int FiendDelay;
+        int FiendEmergeDelay;
+
+        /**
+         *  When SW.Range= holds too few cells the creatures can dig out of
+         *  (pavement, rock, water, ...), the search grows up to this radius.
+         */
+        int FiendMaxRange;
 };

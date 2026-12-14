@@ -166,7 +166,7 @@ static void Dominate(SuperClass *super, const Cell &cell)
         ++captured;
     }
 
-    DEBUG_INFO("PsychicDominator: \"%s\" captured %d objects at %d,%d.\n", super->Class->Name(), captured, int(cell.X), int(cell.Y));
+    DEBUG_INFO("PsychicDominator: \"{}\" captured {} objects at {},{}.\n", super->Class->Name(), captured, int(cell.X), int(cell.Y));
 }
 
 

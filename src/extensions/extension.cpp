@@ -2022,7 +2022,8 @@ unsigned Extension::Get_Save_Version_Number()
     // Aftermath spectator UI adds the observer clock and side tile art.
     // Aftermath new super weapon types add the Type= index to the SW type extension.
     // Aftermath VeinBloom and EggDrop save their field and egg lists after the SW extension.
-    unsigned version = 0x210002;
+    // Aftermath FiendSwarm saves its creature list, VeinholeDeathAnim= extends the rules extension.
+    unsigned version = 0x210003;
 
     /**
      *  For debug builds, offset the save file version.

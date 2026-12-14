@@ -138,6 +138,19 @@ class NewSuperWeaponType
          */
         static bool Is_Original_Type_Name(const char *name);
 
+        /**
+         *  Plays SW.Animation= of the super weapon at the target cell (after
+         *  a successful Activate()).
+         */
+        static void Play_Animation(const SuperClass *super, const Cell &cell);
+
+        /**
+         *  For trigger actions: the SuperClass of the house for the first
+         *  super weapon type that uses the Type= name. nullptr if there is
+         *  none.
+         */
+        static SuperClass *Find_For_House(HouseClass *house, const char *type_name);
+
     private:
         static std::vector<std::unique_ptr<NewSuperWeaponType>> &Registry();
 };

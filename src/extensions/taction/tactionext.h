@@ -128,6 +128,19 @@ private:
     bool Do_DETACH_SOUND(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
     bool Do_PARADROP_TEAM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
     bool Do_PARABOMBS_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_PSYCHIC_REVEAL_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_SPY_PLANE_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_IRON_CURTAIN_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_LIGHTNING_STORM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_GENETIC_MUTATOR_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_FORCE_SHIELD_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_PSYCHIC_DOMINATOR_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_CHRONOSPHERE_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_VEIN_BLOOM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_EGG_DROP_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_FIEND_SWARM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Do_CHRONO_TEAM_AT(HouseClass* house, ObjectClass* object, TriggerClass* trig, const Cell& cell);
+    bool Fire_Super_Weapon_At(HouseClass* house, const char* type_name);
 
 public:
     /**
