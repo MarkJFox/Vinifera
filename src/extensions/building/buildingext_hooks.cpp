@@ -55,6 +55,7 @@
 #include "syringe.h"
 #include "tactical.h"
 #include "technotype.h"
+#include "technoext.h"
 #include "technotypeext.h"
 #include "tibsun_globals.h"
 #include "unit.h"
@@ -678,6 +679,7 @@ static DECLARE_EXTENDING_CLASS_AND_PAIR(BuildingClass)
 public:
     bool _Can_Have_Rally_Point();
     void _Update_Buildables();
+    WeaponInfoStruct * const _Get_Weapon(WeaponSlotType which) const;
     const InfantryTypeClass* _Crew_Type() const;
     int _How_Many_Survivors() const;
     int _Shape_Number() const;
@@ -698,6 +700,36 @@ public:
     MoveType _Can_Enter_Cell(CellClass const* cell, FacingType dir, int cell_height, CellClass const*, bool) const;
     void _Draw_Overlays(const Point2D & coord, const Rect & rect);
 };
+
+
+/**
+ *  Replacement of BuildingClass::Get_Weapon. Aftermath: A Gattling building
+ *  uses the weapons of its current stage; otherwise the original code: the
+ *  weapon of an upgrade comes first, then the building's own weapon.
+ *
+ *  @author: Aftermath
+ */
+WeaponInfoStruct * const BuildingClassExt::_Get_Weapon(WeaponSlotType which) const
+{
+    WeaponInfoStruct *gattling = Extension::Fetch(this)->Gattling_Weapon(which);
+    if (gattling != nullptr) {
+        return gattling;
+    }
+
+    for (int i = 0; i < UpgradeLevel; ++i) {
+        if (Upgrades[i] != nullptr) {
+            const WeaponInfoStruct &info = Upgrades[i]->Fetch_Weapon_Info(which);
+            if (info.Weapon != nullptr) {
+                return const_cast<WeaponInfoStruct *>(&info);
+            }
+        }
+    }
+
+    if (Crew.Is_Elite() && which == WEAPON_SLOT_PRIMARY) {
+        which = WEAPON_SLOT_ELITE;
+    }
+    return const_cast<WeaponInfoStruct *>(&Techno_Type_Class()->Fetch_Weapon_Info(which));
+}
 
 
 bool BuildingClassExt::_Can_Have_Rally_Point()
@@ -3934,6 +3966,7 @@ void BuildingClassExtension_Hooks()
     BuildingClassExtension_Init();
 
     Patch_Jump(0x00439D10, &BuildingClassExt::_Can_Have_Rally_Point);
+    Patch_Jump(0x00436C10, &BuildingClassExt::_Get_Weapon);
     Patch_Jump(0x0042D9A0, &BuildingClassExt::_Update_Buildables);
     Patch_Jump(0x00433FB0, &BuildingClassExt::_Crew_Type);
     Patch_Jump(0x00435DA0, &BuildingClassExt::_How_Many_Survivors);

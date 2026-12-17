@@ -42,6 +42,7 @@
 #include "vinifera_util.h"
 
 #include <algorithm>
+#include <cstdio>
 
 
 /**
@@ -139,7 +140,15 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     PaletteName(),
     CameoPaletteName(),
     GapRadiusInCells(0),
-    DeathWeapon(nullptr)
+    DeathWeapon(nullptr),
+    IsGattling(false),
+    WeaponStages(1),
+    RateUp(0),
+    RateDown(0),
+    GattlingStage(),
+    GattlingEliteStage(),
+    GattlingWeapons(),
+    GattlingEliteWeapons()
 {
 }
 
@@ -207,6 +216,11 @@ HRESULT TechnoTypeClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(WakeAnim, "WakeAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(IdleWakeAnim, "IdleWakeAnim");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(DeathWeapon, "DeathWeapon");
+
+    for (int i = 0; i < GATTLING_STAGES_MAX * 2; ++i) {
+        VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(GattlingWeapons[i].Weapon, "GattlingWeapons");
+        VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(GattlingEliteWeapons[i].Weapon, "GattlingEliteWeapons");
+    }
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(BuiltAt, "BuiltAt");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(ScrapExplosion, "ScrapExplosion");
@@ -327,6 +341,20 @@ void TechnoTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(SlaveMinerHarvestRate);
     crc(GapRadiusInCells);
     crc(DeathWeapon ? DeathWeapon->Fetch_Heap_ID() : -1);
+    crc(IsGattling);
+    if (IsGattling) {
+        crc(WeaponStages);
+        crc(RateUp);
+        crc(RateDown);
+        for (int i = 0; i < WeaponStages; ++i) {
+            crc(GattlingStage[i]);
+            crc(GattlingEliteStage[i]);
+        }
+        for (int i = 0; i < WeaponStages * 2; ++i) {
+            crc(GattlingWeapons[i].Weapon ? GattlingWeapons[i].Weapon->Fetch_Heap_ID() : -1);
+            crc(GattlingEliteWeapons[i].Weapon ? GattlingEliteWeapons[i].Weapon->Fetch_Heap_ID() : -1);
+        }
+    }
 }
 
 
@@ -527,6 +555,71 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     VeteranSightRange = ini.Get_Int(ini_name, "VeteranSight", VeteranSightRange);
     EliteSightRange = ini.Get_Int(ini_name, "EliteSight", EliteSightRange);
     GapRadiusInCells = std::clamp(ini.Get_Int(ini_name, "GapRadiusInCells", GapRadiusInCells), 0, MAP_CELL_W + MAP_CELL_H);
+
+    /**
+     *  Aftermath: Gattling weapons, as in Yuri's Revenge.
+     */
+    IsGattling = ini.Get_Bool(ini_name, "IsGattling", IsGattling);
+    WeaponStages = std::clamp(ini.Get_Int(ini_name, "WeaponStages", WeaponStages), 1, GATTLING_STAGES_MAX);
+    RateUp = ini.Get_Int(ini_name, "RateUp", RateUp);
+    RateDown = ini.Get_Int(ini_name, "RateDown", RateDown);
+
+    if (IsGattling) {
+        char key[32];
+
+        for (int i = 0; i < WeaponStages; ++i) {
+            std::snprintf(key, sizeof(key), "Stage%d", i + 1);
+            GattlingStage[i] = ini.Get_Int(ini_name, key, GattlingStage[i]);
+            std::snprintf(key, sizeof(key), "EliteStage%d", i + 1);
+            GattlingEliteStage[i] = ini.Get_Int(ini_name, key, GattlingStage[i]);
+        }
+
+        for (int i = 0; i < WeaponStages * 2; ++i) {
+
+            /**
+             *  Ground weapons (odd numbers) default to the FLH of the primary,
+             *  air weapons (even numbers) to the FLH of the secondary weapon.
+             */
+            const WeaponInfoStruct &base = This()->Weapons[(i & 1) ? WEAPON_SLOT_SECONDARY : WEAPON_SLOT_PRIMARY];
+
+            GattlingWeaponData &weapon = GattlingWeapons[i];
+            std::snprintf(key, sizeof(key), "Weapon%d", i + 1);
+            weapon.Weapon = TGet_Class<WeaponTypeClass>(ini, ini_name, key, const_cast<WeaponTypeClass *>(weapon.Weapon));
+            std::snprintf(key, sizeof(key), "Weapon%dFLH", i + 1);
+            TPoint3D<int> flh = ArtINI.Get_Point(graphic_name, key, TPoint3D<int>(base.FireFLH.X, base.FireFLH.Y, base.FireFLH.Z));
+            weapon.FireFLH[0] = flh.X;
+            weapon.FireFLH[1] = flh.Y;
+            weapon.FireFLH[2] = flh.Z;
+            weapon.BarrelLength = base.BarrelLength;
+            weapon.BarrelThickness = base.BarrelThickness;
+
+            GattlingWeaponData &elite = GattlingEliteWeapons[i];
+            std::snprintf(key, sizeof(key), "EliteWeapon%d", i + 1);
+            elite.Weapon = TGet_Class<WeaponTypeClass>(ini, ini_name, key, const_cast<WeaponTypeClass *>(weapon.Weapon));
+            std::snprintf(key, sizeof(key), "EliteWeapon%dFLH", i + 1);
+            flh = ArtINI.Get_Point(graphic_name, key, flh);
+            elite.FireFLH[0] = flh.X;
+            elite.FireFLH[1] = flh.Y;
+            elite.FireFLH[2] = flh.Z;
+            elite.BarrelLength = weapon.BarrelLength;
+            elite.BarrelThickness = weapon.BarrelThickness;
+        }
+
+        /**
+         *  Range, threat and target checks of the type look at its own
+         *  weapon slots; give them the first stage unless set.
+         */
+        if (This()->Weapons[WEAPON_SLOT_PRIMARY].Weapon == nullptr) {
+            This()->Weapons[WEAPON_SLOT_PRIMARY].Weapon = GattlingWeapons[0].Weapon;
+        }
+        if (This()->Weapons[WEAPON_SLOT_SECONDARY].Weapon == nullptr) {
+            This()->Weapons[WEAPON_SLOT_SECONDARY].Weapon = GattlingWeapons[1].Weapon;
+        }
+
+        if (GattlingWeapons[0].Weapon == nullptr) {
+            DEBUG_WARNING("Rules: \"{}\" has IsGattling=yes but no Weapon1!\n", ini_name);
+        }
+    }
 
     if (!IsInitialized) {
         if (This()->RTTI == RTTI_INFANTRYTYPE) {

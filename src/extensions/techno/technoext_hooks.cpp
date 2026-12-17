@@ -99,6 +99,7 @@ DECLARE_EXTENDING_CLASS_AND_PAIR(TechnoClass)
 public:
     void _Draw_Pips(Point2D& bottomleft, Point2D& bottomright, Rect& rect) const;
     WeaponSlotType _What_Weapon_Should_I_Use(AbstractClass * target) const;
+    WeaponInfoStruct * const _Get_Weapon(WeaponSlotType which) const;
     bool _Is_Allowed_To_Retaliate(TechnoClass* source, WarheadTypeClass const* warhead) const;
     double _Target_Threat(TechnoClass* target, Coord& firing_coord) const;
     int _Anti_Infantry() const;
@@ -435,6 +436,19 @@ WeaponSlotType TechnoClassExt::_What_Weapon_Should_I_Use(AbstractClass * target)
         return WEAPON_SLOT_PRIMARY;
     }
 
+    /**
+     *  Aftermath: A Gattling weapon fires the air weapon of its stage at
+     *  flying targets if that one is anti-aircraft, else the ground weapon,
+     *  as in Yuri's Revenge.
+     */
+    if (Extension::Fetch(Techno_Type_Class())->IsGattling) {
+        const WeaponTypeClass *air = Get_Weapon(WEAPON_SLOT_SECONDARY)->Weapon;
+        if (air != nullptr && air->Bullet != nullptr && air->Bullet->IsAntiAircraft && target->In_Air()) {
+            return WEAPON_SLOT_SECONDARY;
+        }
+        return WEAPON_SLOT_PRIMARY;
+    }
+
     bool webby_primary = false;
     bool webby_secondary = false;
 
@@ -727,6 +741,11 @@ void TechnoClassExt::_Mission_AI()
     }
 
     extension->Gap_Generator_AI();
+
+    /**
+     *  Aftermath: Gattling weapons spin up and down.
+     */
+    extension->Gattling_AI();
 
     /**
      *  Check if the unit has been promoted.
@@ -4248,12 +4267,37 @@ DEFINE_HOOK(0x00652108, _UnitClass_Unit_Blit_Voxel_Custom_Palette_Patch, 6)
 
 
 /**
+ *  Replacement of TechnoClass::Get_Weapon. Aftermath: A Gattling object
+ *  uses the weapons of its current stage.
+ *
+ *  @author: Aftermath
+ */
+WeaponInfoStruct * const TechnoClassExt::_Get_Weapon(WeaponSlotType which) const
+{
+    WeaponInfoStruct *gattling = Extension::Fetch(this)->Gattling_Weapon(which);
+    if (gattling != nullptr) {
+        return gattling;
+    }
+
+    /**
+     *  Original code: an elite object fires its elite weapon instead of the
+     *  primary one (Fetch_Weapon_Info falls back to the primary if it has none).
+     */
+    if (Crew.Is_Elite() && which == WEAPON_SLOT_PRIMARY) {
+        which = WEAPON_SLOT_ELITE;
+    }
+    return const_cast<WeaponInfoStruct *>(&Techno_Type_Class()->Fetch_Weapon_Info(which));
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void TechnoClassExtension_Hooks()
 {
     Patch_Jump(0x00637540, &TechnoClassExt::_Draw_Pips);
     Patch_Jump(0x0062A0D0, &TechnoClassExt::_What_Weapon_Should_I_Use);
+    Patch_Jump(0x0040F2A0, &TechnoClassExt::_Get_Weapon);
     Patch_Jump(0x00636F00, &TechnoClassExt::_Is_Allowed_To_Retaliate);
     Patch_Jump(0x00639810, &TechnoClassExt::_Target_Threat);
     Patch_Jump(0x00638240, &TechnoClassExt::_Anti_Infantry);

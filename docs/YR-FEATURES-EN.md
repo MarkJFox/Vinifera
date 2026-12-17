@@ -79,3 +79,61 @@ Then give an existing weapon (e.g. artillery) `Warhead=RadBomb`.
 3. Hit the same spot several times → stronger and longer.
 4. Unit with `ImmuneToRadiation=yes` → no damage. Jumpjet in the air → no damage.
 5. Save/load while radiation is active → radiation and light remain and fade normally.
+
+## Gatling
+
+Status: 2026-12-15, branch `feature/gatling`. Built, **not yet tested in game.**
+
+A Gatling weapon spins up while firing and switches to stronger stages. Without a target (or when it cannot fire) it spins down again and falls back through the stages. Works for units, infantry, aircraft and buildings.
+
+Every frame in which the object fights its target (fires, reloads, turns to the target) raises a spin value by `RateUp`. Every other frame lowers it by `RateDown`. When the value reaches `StageN=`, the weapon goes from stage N to stage N+1. When it falls below the threshold of the previous stage, it goes back one stage. The last threshold is also the highest spin value.
+
+### Techno type
+
+| Key | Default | Meaning |
+|---|---|---|
+| `IsGattling=` | no | `yes`: Gatling weapon. |
+| `WeaponStages=` | 1 | Number of stages (1–8). |
+| `RateUp=` | 0 | Spin value per frame while firing. |
+| `RateDown=` | 0 | Spin value per frame while not firing. 0 = back to stage 1 at once (as in YR). |
+| `Stage1=` … `StageN=` | 0 | Spin value at which the next stage begins; `StageN=` (the last) is the maximum. |
+| `EliteStage1=` … | = `StageN=` | The same for elite objects. |
+| `Weapon1=` … `Weapon(2N)=` | – | Stage s fires `Weapon(2s-1)` at ground targets and `Weapon(2s)` at air targets: `Weapon1`/`Weapon2` = stage 1, `Weapon3`/`Weapon4` = stage 2, and so on. |
+| `EliteWeapon1=` … | = `WeaponN=` | Weapons for elite objects. |
+
+- A stage's air weapon is used only against flying targets and only if its projectile has `AA=yes`; otherwise the ground weapon (as in YR). A stage without an air weapon may leave it empty.
+- Without `Primary=`/`Secondary=`, these are set to `Weapon1`/`Weapon2`. This way the AI evaluation and all code that only knows the type sees the first stage's weapons.
+- ART.INI: `WeaponNFLH=` and `EliteWeaponNFLH=` (as in YR). Without them, `PrimaryFireFLH=` applies to ground weapons and `SecondaryFireFLH=` to air weapons.
+
+### Technical notes
+
+- `TechnoClass::Get_Weapon` (0x0040F2A0) and `BuildingClass::Get_Weapon` (0x00436C10) are replaced; without `IsGattling` the original behavior is unchanged (including building upgrades and the elite weapon). So firing, range, fire position and range indicators use the current stage's weapon.
+- Spinning up/down runs once per frame in `TechnoClass::AI` (together with spawner, slave miner, gap generator). `Can_Fire` against the current target decides whether the object is fighting.
+- Stage and spin value are saved → saves of older DLLs can no longer be loaded.
+- Not yet built: the looping weapon sound (`Sound=` in YR), the spinning turret animation, voice lines per stage.
+
+Test:
+```ini
+[GATTANK]            ; take an existing unit
+IsGattling=yes
+WeaponStages=3
+RateUp=1
+RateDown=2
+Stage1=50
+Stage2=100
+Stage3=150
+Weapon1=GatStage1
+Weapon2=GatStage1AA
+Weapon3=GatStage2
+Weapon4=GatStage2AA
+Weapon5=GatStage3
+Weapon6=GatStage3AA
+```
+Add the six weapons to `[Weapons]` and make them clearly different (e.g. `ROF=` 30 / 15 / 5, air weapons with an `AA=yes` projectile).
+
+1. Fire at a target → faster after about 50 frames (stage 2), stage 3 after 100 frames.
+2. Stop firing → back to stage 2 after about 25 frames, stage 1 after 50.
+3. Attack an aircraft → fires the stage's air weapon.
+4. Elite unit with `EliteStageN=`/`EliteWeaponN=` → other thresholds/weapons.
+5. Building with `IsGattling=yes` → same behavior.
+6. Save/load in stage 3 → stays in stage 3.

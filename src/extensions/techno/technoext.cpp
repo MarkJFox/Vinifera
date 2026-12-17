@@ -72,7 +72,9 @@ TechnoClassExtension::TechnoClassExtension(const TechnoClass *this_ptr) :
     IronCurtainTimer(),
     IsForceShielded(false),
     GapTimer(),
-    HasFiredDeathWeapon(false)
+    HasFiredDeathWeapon(false),
+    GattlingStage(0),
+    GattlingValue(0)
 {
     for (int i = 0; i < Tiberiums.Count(); i++)
     {
@@ -221,6 +223,8 @@ void TechnoClassExtension::Object_CRC(CRCEngine &crc) const
 
     crc(GapTimer.Value());
     crc(HasFiredDeathWeapon);
+    crc(GattlingStage);
+    crc(GattlingValue);
 
     if (SpawnOwner) {
         crc(SpawnOwner->Fetch_Heap_ID());
@@ -1027,4 +1031,76 @@ const TechnoTypeClass *TechnoClassExtension::Techno_Type_Class() const
 const TechnoTypeClassExtension *TechnoClassExtension::Techno_Type_Class_Ext() const
 {
     return Extension::Fetch(Techno_Type_Class());
+}
+
+
+/**
+ *  Aftermath: Spins a Gattling weapon up while it fires at its target and
+ *  down otherwise, and switches its stage. As TechnoClass::GattlingRateUp
+ *  and GattlingRateDown in Yuri's Revenge, called once per frame.
+ *
+ *  @author: Aftermath
+ */
+void TechnoClassExtension::Gattling_AI()
+{
+    TechnoClass *techno = This();
+    const TechnoTypeClassExtension *type_ext = Extension::Fetch(techno->Techno_Type_Class());
+    if (!type_ext->IsGattling) {
+        return;
+    }
+
+    const int last = type_ext->WeaponStages - 1;
+    const int *stages = techno->Crew.Is_Elite() ? type_ext->GattlingEliteStage : type_ext->GattlingStage;
+    GattlingStage = std::clamp(GattlingStage, 0, last);
+
+    bool spinning = false;
+    if (techno->TarCom != nullptr) {
+        const WeaponSlotType slot = techno->What_Weapon_Should_I_Use(techno->TarCom);
+        const FireErrorType error = techno->Can_Fire(techno->TarCom, slot);
+        spinning = (error == FIRE_OK || error == FIRE_REARM || error == FIRE_FACING || error == FIRE_ROTATING);
+    }
+
+    if (spinning) {
+        if (GattlingValue < stages[last]) {
+            GattlingValue += type_ext->RateUp;
+        }
+        if (GattlingStage < last && GattlingValue >= stages[GattlingStage]) {
+            ++GattlingStage;
+        }
+        return;
+    }
+
+    /**
+     *  RateDown=0 stops the weapon at once, as in Yuri's Revenge.
+     */
+    GattlingValue -= type_ext->RateDown;
+    if (GattlingValue < 0 || type_ext->RateDown == 0) {
+        GattlingValue = 0;
+    }
+    if (GattlingStage > 0 && GattlingValue < stages[GattlingStage - 1]) {
+        --GattlingStage;
+    }
+}
+
+
+/**
+ *  Aftermath: The weapon of the current Gattling stage for a weapon slot:
+ *  the primary slot is the ground weapon, the secondary slot the air weapon
+ *  of the stage. nullptr if this is no Gattling object.
+ *
+ *  @author: Aftermath
+ */
+WeaponInfoStruct *TechnoClassExtension::Gattling_Weapon(WeaponSlotType slot) const
+{
+    const TechnoClass *techno = This_Const();
+    const TechnoTypeClassExtension *type_ext = Extension::Fetch(techno->Techno_Type_Class());
+    if (!type_ext->IsGattling || (slot != WEAPON_SLOT_PRIMARY && slot != WEAPON_SLOT_SECONDARY)) {
+        return nullptr;
+    }
+
+    const int stage = std::clamp(GattlingStage, 0, type_ext->WeaponStages - 1);
+    const int index = stage * 2 + (slot == WEAPON_SLOT_SECONDARY ? 1 : 0);
+    const GattlingWeaponData *weapons = techno->Crew.Is_Elite() ? type_ext->GattlingEliteWeapons : type_ext->GattlingWeapons;
+
+    return weapons[index].As_Weapon_Info();
 }

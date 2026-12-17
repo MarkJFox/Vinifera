@@ -79,3 +79,61 @@ Dann einer bestehenden Waffe (z. B. Artillerie) `Warhead=RadBomb` geben.
 3. Mehrmals dieselbe Stelle beschießen → stärker und länger.
 4. Einheit mit `ImmuneToRadiation=yes` → kein Schaden. Jumpjet in der Luft → kein Schaden.
 5. Speichern/Laden während die Strahlung aktiv ist → Strahlung und Licht bleiben, klingen normal ab.
+
+## Gatling
+
+Stand: 2026-12-15, Branch `feature/gatling`. Gebaut, **noch nicht im Spiel getestet.**
+
+Eine Gatling-Waffe dreht beim Feuern hoch und wechselt dabei in stärkere Stufen. Ohne Ziel (oder wenn sie nicht feuern kann) dreht sie wieder herunter und fällt in die Stufen zurück. Funktioniert für Einheiten, Infanterie, Flugzeuge und Gebäude.
+
+Jeder Frame, in dem das Objekt sein Ziel bekämpft (feuert, nachlädt, sich zum Ziel dreht), erhöht einen Drehwert um `RateUp`. Jeder andere Frame senkt ihn um `RateDown`. Erreicht der Wert `StageN=`, wechselt die Waffe von Stufe N in Stufe N+1. Fällt er unter die Schwelle der vorigen Stufe, geht sie eine Stufe zurück. Der letzte Schwellwert ist zugleich der höchste Drehwert.
+
+### Technotyp
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `IsGattling=` | no | `yes`: Gatling-Waffe. |
+| `WeaponStages=` | 1 | Anzahl der Stufen (1–8). |
+| `RateUp=` | 0 | Drehwert pro Frame beim Feuern. |
+| `RateDown=` | 0 | Drehwert pro Frame ohne Feuern. 0 = sofort auf Stufe 1 zurück (wie YR). |
+| `Stage1=` … `StageN=` | 0 | Drehwert, ab dem die nächste Stufe beginnt; `StageN=` (die letzte) ist der Höchstwert. |
+| `EliteStage1=` … | = `StageN=` | Dasselbe für Elite-Objekte. |
+| `Weapon1=` … `Weapon(2N)=` | – | Stufe s feuert `Weapon(2s-1)` auf Bodenziele und `Weapon(2s)` auf Luftziele: `Weapon1`/`Weapon2` = Stufe 1, `Weapon3`/`Weapon4` = Stufe 2 usw. |
+| `EliteWeapon1=` … | = `WeaponN=` | Waffen für Elite-Objekte. |
+
+- Die Luftwaffe einer Stufe wird nur gegen fliegende Ziele genommen und nur, wenn ihr Projektil `AA=yes` hat; sonst die Bodenwaffe (wie YR). Eine Stufe ohne Luftwaffe kann leer bleiben.
+- Ohne `Primary=`/`Secondary=` werden diese auf `Weapon1`/`Weapon2` gesetzt. Damit sehen KI-Bewertung und alle Stellen, die nur den Typ kennen, die Waffen der ersten Stufe.
+- ART.INI: `WeaponNFLH=` und `EliteWeaponNFLH=` (wie YR). Ohne Angabe gilt `PrimaryFireFLH=` für Bodenwaffen und `SecondaryFireFLH=` für Luftwaffen.
+
+### Technisches
+
+- `TechnoClass::Get_Weapon` (0x0040F2A0) und `BuildingClass::Get_Weapon` (0x00436C10) sind ersetzt; ohne `IsGattling` unverändertes Original-Verhalten (inklusive Gebäude-Upgrades und Elite-Waffe). Damit nutzen Feuern, Reichweite, Feuerposition und Reichweitenanzeige die Waffe der aktuellen Stufe.
+- Hoch-/Herunterdrehen läuft einmal pro Frame in `TechnoClass::AI` (zusammen mit Spawner, Slave Miner, Gap Generator). Ob gekämpft wird, entscheidet `Can_Fire` auf das aktuelle Ziel.
+- Stufe und Drehwert werden gespeichert → Spielstände älterer DLLs sind nicht mehr ladbar.
+- Noch nicht eingebaut: der Dauerton der Waffe (`Sound=` in YR), die drehende Turret-Animation, eigene Sprachausgabe pro Stufe.
+
+Test:
+```ini
+[GATTANK]            ; eine bestehende Einheit nehmen
+IsGattling=yes
+WeaponStages=3
+RateUp=1
+RateDown=2
+Stage1=50
+Stage2=100
+Stage3=150
+Weapon1=GatStage1
+Weapon2=GatStage1AA
+Weapon3=GatStage2
+Weapon4=GatStage2AA
+Weapon5=GatStage3
+Weapon6=GatStage3AA
+```
+Die sechs Waffen in `[Weapons]` eintragen und deutlich unterschiedlich machen (z. B. `ROF=` 30 / 15 / 5, Luftwaffen mit `AA=yes`-Projektil).
+
+1. Auf ein Ziel feuern → nach ca. 50 Frames schneller (Stufe 2), nach 100 Frames Stufe 3.
+2. Feuer einstellen → nach ca. 25 Frames zurück auf Stufe 2, nach 50 auf Stufe 1.
+3. Ein Flugzeug angreifen → feuert die Luftwaffe der Stufe.
+4. Elite-Einheit mit `EliteStageN=`/`EliteWeaponN=` → andere Schwellen/Waffen.
+5. Gebäude mit `IsGattling=yes` → gleiches Verhalten.
+6. Speichern/Laden in Stufe 3 → bleibt in Stufe 3.
