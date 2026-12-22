@@ -220,8 +220,8 @@ DEFINE_HOOK(0x0063F4D9, _TerrainClass_Take_Damage_LightSource_Patch, 6)
 /**
  *  Aftermath: Draws terrain objects that have their own palette (ART.INI
  *  "Palette=") with it, lit like the cell they stand on. Tiberium spawning
- *  terrain keeps the game's TiberiumDrawer (that branch skips this point),
- *  and the shadow is drawn with the cell drawer as before.
+ *  terrain is drawn by another branch, see the patch below. The shadow is
+ *  drawn with the cell drawer as before.
  *
  *  @author: Aftermath
  */
@@ -243,6 +243,31 @@ DEFINE_HOOK(0x0063FB54, _TerrainClass_Draw_It_Custom_Palette_Patch, 7)
     R->EDX(drawer);
 
     return 0x0063FB5B;
+}
+
+
+/**
+ *  Aftermath: Same for Tiberium spawning terrain (SpawnsTiberium=yes), which
+ *  the game draws with TiberiumDrawer. That is just another name for
+ *  ObjectDrawer, a plain converter without cell or ion storm tint, so the
+ *  custom palette gets a plain converter too. The brightness still comes from
+ *  the cell.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x0063FB2E, _TerrainClass_Draw_It_Tiberium_Custom_Palette_Patch, 6)
+{
+    GET(TerrainClass *, this_ptr, ESI);
+
+    const TerrainTypeClassExtension *typeext = Extension::Fetch(this_ptr->Class);
+    ConvertClass *drawer = CustomPalette::Plain_Converter(typeext->PaletteName.c_str());
+    if (drawer == nullptr) {
+        return 0;
+    }
+
+    R->EDX(drawer);
+
+    return 0x0063FB34;
 }
 
 
