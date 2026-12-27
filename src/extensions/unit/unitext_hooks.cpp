@@ -51,6 +51,7 @@
 #include "vinifera_globals.h"
 #include "vinifera_util.h"
 #include "voc.h"
+#include "voxelshadow.h"
 #include "warheadtype.h"
 #include "warheadtypeext.h"
 #include "weapontype.h"
@@ -1890,6 +1891,8 @@ void UnitClassExtension_Hooks()
     Patch_Jump(0x0064E560, &UnitClassExt::_Rotation_AI);
     Patch_Jump(0x006571E0, &UnitClassExt::_Approach_Target);
     Patch_Jump(0x006585C0, &UnitClassExt::_Read_INI);
+
+    VoxelShadow_Hooks();
 
     Patch_Byte(0x00658961, 0xEB); // Allow pre-placed units to have missions in multiplayer, change JZ to JMP
     /*

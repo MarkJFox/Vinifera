@@ -500,6 +500,18 @@ public:
     bool IsHideWakeWhenCloaked;
 
     /**
+     *  Aftermath: Do the voxel turret and barrel cast a shadow (ART.INI
+     *  "TurretShadow=")? -1 uses [AudioVisual] DrawTurretShadow=.
+     */
+    int TurretShadow;
+
+    /**
+     *  Aftermath: Does the voxel turret cast the shadow of this unit instead of
+     *  the hull (ART.INI "UseTurretShadow=", as in Yuri's Revenge)?
+     */
+    bool IsUseTurretShadow;
+
+    /**
      *  Specifies whether this unit can see through the disguise of disguised enemy units.
      */
     bool IsDetectDisguise;
