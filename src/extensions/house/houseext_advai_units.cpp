@@ -1081,10 +1081,24 @@ int HouseClassExtension::AdvAI_AI_Unit()
                 (int)house->HeapID, Frame, mcv ? mcv->Name() : "none", reason,
                 house->Count_Owned(RuleExtension->BaseUnit), house->Available_Money());
         };
+        /**
+         *  Aftermath: Can_Build(type, true, true) is forced and skips the owner,
+         *  RequiredHouses/ForbiddenHouses, tech level and unbuildable checks. With
+         *  BaseUnit=GMCV,NMCV a Nod house ordered GMCV, which Update_Factories
+         *  abandoned two frames later, forever (log 20.12.2026 22-23-59). Check
+         *  that this house may own the MCV before ordering it.
+         */
+        auto AdvAI_Can_Own_Recovery_MCV = [&](UnitTypeClass* mcv) {
+            const unsigned side = static_cast<unsigned>(house->ActLike);
+            if (side >= 32) return false;
+            return (static_cast<unsigned long>(mcv->Get_Ownable()) & (1UL << side)) != 0 &&
+                Required_Forbidden_Houses_Check(mcv) && house->Can_Build(mcv, false, false) > 0;
+        };
         auto try_mcv = [&](UnitTypeClass* mcv) {
             if (mcv == nullptr) return false;
             const char* reason = !Needs_Advanced_AI_Recovery_Unit(mcv) ? "not-needed" :
                 house->ActiveUQuantity.Value(mcv->HeapID) >= 1 ? "already-active" :
+                !AdvAI_Can_Own_Recovery_MCV(mcv) ? "wrong-house" :
                 !house->Can_Build(mcv, true, true) ? "cannot-build" :
                 !house->Has_Prerequisites(mcv, owned, owned.Count()) ? "missing-prerequisites" : nullptr;
             const bool order = reason == nullptr;
