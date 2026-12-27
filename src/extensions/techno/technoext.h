@@ -67,6 +67,8 @@ class TechnoClassExtension : public RadioClassExtension,
         int Get_Sight_Range() const;
         void Draw_Radial_Indicators(const Coord* placement_center = nullptr) const;
         void Gap_Generator_AI();
+        void Gattling_AI();
+        WeaponInfoStruct *Gattling_Weapon(WeaponSlotType slot) const;
 
     private:
         const TechnoTypeClass *Techno_Type_Class() const;
@@ -149,6 +151,12 @@ class TechnoClassExtension : public RadioClassExtension,
          *  Prevent repeated death detonations during nested damage or death animations.
          */
         bool HasFiredDeathWeapon;
+
+        /**
+         *  Aftermath: Current stage and spin value of a Gattling weapon (IsGattling=yes).
+         */
+        int GattlingStage;
+        int GattlingValue;
 };
 
 

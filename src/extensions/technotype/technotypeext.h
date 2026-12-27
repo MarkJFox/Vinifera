@@ -17,6 +17,26 @@
 #include "tibsun_functions.h"
 #include "typelist.h"
 
+#include <cstddef>
+
+
+/**
+ *  Aftermath: Weapon data of one Gattling stage. Laid out as WeaponInfoStruct
+ *  (which TechnoClass::Get_Weapon returns), but plain data, so the no-init
+ *  constructor of the extension does not clear it after loading.
+ */
+struct GattlingWeaponData
+{
+    const WeaponTypeClass *Weapon;
+    int FireFLH[3];
+    int BarrelLength;
+    int BarrelThickness;
+
+    WeaponInfoStruct *As_Weapon_Info() const { return reinterpret_cast<WeaponInfoStruct *>(const_cast<GattlingWeaponData *>(this)); }
+};
+static_assert(sizeof(GattlingWeaponData) == sizeof(WeaponInfoStruct), "GattlingWeaponData must match WeaponInfoStruct.");
+static_assert(offsetof(GattlingWeaponData, BarrelLength) == offsetof(WeaponInfoStruct, BarrelLength), "GattlingWeaponData must match WeaponInfoStruct.");
+
 
 class AircraftTypeClass;
 class BSurface;
@@ -530,4 +550,21 @@ public:
      *  Weapon to detonate when damage destroys this object.
      */
     const WeaponTypeClass* DeathWeapon;
+
+    /**
+     *  Aftermath: Gattling weapons, as in Yuri's Revenge. The weapon spins up
+     *  while firing (RateUp per frame) and down otherwise (RateDown per frame);
+     *  each StageN= threshold switches to the next stage. Stage s fires
+     *  Weapon(2s+1) at ground and Weapon(2s+2) at air targets.
+     */
+    static constexpr int GATTLING_STAGES_MAX = 8;
+
+    bool IsGattling;
+    int WeaponStages;
+    int RateUp;
+    int RateDown;
+    int GattlingStage[GATTLING_STAGES_MAX];
+    int GattlingEliteStage[GATTLING_STAGES_MAX];
+    GattlingWeaponData GattlingWeapons[GATTLING_STAGES_MAX * 2];
+    GattlingWeaponData GattlingEliteWeapons[GATTLING_STAGES_MAX * 2];
 };
