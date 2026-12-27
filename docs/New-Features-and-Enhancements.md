@@ -2,6 +2,10 @@
 
 This page describes all the engine features that are either new and introduced by Vinifera or are otherwise enhanced.
 
+```{note}
+Entries marked **(Aftermath)** are additions of the Aftermath engine fork. All of them are also collected, in German and with status and savegame notes, in [Aftermath Features](Aftermath-Features.md). "Status" below refers to what the linked document records as confirmed by in-game tests; everything else is open. Aftermath additions documented elsewhere: [spectator info tiles and clock](User-Interface.md#spectator-info-tiles) and [loading saves across playthroughs](Miscellaneous.md#savegame-loading).
+```
+
 ## Aircraft
 
 ### CurleyShuffle
@@ -22,6 +26,43 @@ In `RULES.INI`:
 ```ini
 [SOMEAIRCRAFT]  ; AircraftType
 ReloadRate=     ; float, the rate that this aircraft will reload its ammo when docked with a helipad. Defaults to [General]->ReloadRate.
+```
+
+### FixedWing (Aftermath)
+
+- Aircraft with `FixedWing=yes` take off forwards, fly an approach and land on their dock, hold in a 24x16 cell pattern, use `G` (Guard) for a combat air patrol and Guard on an own unit for escort. Attacks use the native Tiberian Sun aircraft attack. Without a completed own dock the aircraft crashes after 2700 ticks (three game minutes).
+- Excluded: Carryall, Dropship, transports (`MaxPassengers`), spawner/missile types, Hunter-Seeker/Kamikaze and special locomotors. `FlightLevel`, `Speed` and `ROT` must be positive. No runways, taxiing or air traffic control.
+- Status: base flight, landing, map-edge fallback, CAP, escort and native attacks confirmed. Multiplayer and full save/load coverage open.
+- Details: [AF-0004A](AF-0004A.md), [AF-0004C](AF-0004C.md), [AF-0004E](AF-0004E.md), [AF-0004G](AF-0004G.md), [AF-0004G1](AF-0004G1.md), [AF-0004G2](AF-0004G2.md), [AF-0004H](AF-0004H.md), [AF-0004H1](AF-0004H1.md), [AF-0004H2](AF-0004H2.md), [AF-0004H3](AF-0004H3.md), [AF-0004H4](AF-0004H4.md), [AF-0004H5A](AF-0004H5A.md), [AF-0004H5B](AF-0004H5B.md), [AF-0004H6A](AF-0004H6A.md), [AF-0004H6B](AF-0004H6B.md), [AF-0004H6C](AF-0004H6C.md) (current behavior: C, G, G2, H, H1, H5A, H6B, H6C; E, H3, H4 and H5B were replaced by H6B; G1 and H2 are diagnostics). Overview in [Aftermath Features](Aftermath-Features.md#fixedwing-starrflügler).
+
+In `RULES.INI`:
+```ini
+[SOMEAIRCRAFT]  ; AircraftType
+FixedWing=no    ; boolean, should this aircraft fly as a fixed-wing aircraft?
+```
+
+### FixedWing Landing Direction (Aftermath)
+
+- Sets the direction from which FixedWing aircraft approach a dock. The key belongs to the **dock's** BuildingType, not to the aircraft. If the approach is impossible (map edge), the opposite direction is used.
+- Status: approach, landing and opposite-direction fallback confirmed for directions 2 to 6. Details: [AF-0004B](AF-0004B.md).
+
+In `RULES.INI`:
+```ini
+[SOMEBUILDING]          ; BuildingType (aircraft dock)
+FixedWingLandingDir=    ; integer 0-7, TS facing of the final approach (0 = north, 2 = east, 4 = south, 6 = west). Defaults to the previous automatic choice.
+```
+
+### Animated Aircraft HVA (Aftermath)
+
+- Aircraft voxels with multi-frame HVA files (for example rotors) animate in every flight state, including a matching shadow. No new key: the existing `WalkRate` (active, default 1) and `IdleRate` (parked, default 0) set the speed; 0 keeps frame 0.
+- Requires more than one HVA frame, matching VXL/HVA section counts and at most 64 sections; otherwise the native drawing is used.
+- Status: confirmed. Details: [AF-0006](AF-0006.md).
+
+In `ART.INI`:
+```ini
+[SOMEAIRCRAFT]  ; Aircraft image
+WalkRate=1      ; integer, frames between HVA frames while active
+IdleRate=0      ; integer, frames between HVA frames while parked
 ```
 
 ## Animations
@@ -217,6 +258,82 @@ In `RULES.INI`:
 WallOwner=no        ; boolean, should the building claim ownership of pre-placed walls near it?
 ```
 
+### Custom Foundations (Aftermath)
+
+- A building can occupy a free cell mask instead of a rectangle. Units can move through unoccupied cells inside the bounding box. The bounding box still drives shroud, adjacency, AI placement, center, range and drawing.
+- All keys are read from the building's `ART.INI` image section. Up to 119 occupied cells, bounding box 1-64 cells per axis, cell `0,0` must be occupied. Coordinates count from 0 at the top left. Any invalid entry rejects the whole mask and the native `Foundation=` is used. `Foundation=Custom` does not activate anything.
+- Excluded: factories (exceptions below), construction yards, refineries, weeders, `FreeUnit`, hospitals, armories, hover pads, docks, walls, gates, fences, plugs/upgrades, deploy and mobile buildings, `Bib=yes`, naval and special placement, and buildings referenced by another type's `Dock=` or `DeploysInto=`.
+- Status: confirmed (ring/U masks, placement, movement, sell/destroy, large masks). Details: [AF-0005B](AF-0005B.md), [AF-0005C](AF-0005C.md), [AF-0005C1](AF-0005C1.md); research [AF-0005A](AF-0005A.md), [AF-0005D](AF-0005D.md).
+
+In `ART.INI`:
+```ini
+[SOMEBUILDING]          ; Building image
+Foundation=3x3          ; native foundation, used as fallback
+CustomFoundation=no     ; boolean, use the Foundation.N mask?
+Foundation.X=           ; integer 1-64, bounding box width
+Foundation.Y=           ; integer 1-64, bounding box height
+Foundation.0=0,0        ; X,Y of an occupied cell, consecutive from Foundation.0, at most 119 entries
+```
+
+### Custom Foundations for Production and Service Buildings (Aftermath)
+
+| Role in `RULES.INI` | Additional key in `ART.INI` | Notes | Details |
+| --- | --- | --- | --- |
+| `Factory=InfantryType` | `CustomExitCell=X,Y` (optional) | Range -1..Width / -1..Height; inside only on an unoccupied cell. Without it, an exit is searched on the bounding box edge. The native `ExitCoord` offset is applied once. | [AF-0005D1](AF-0005D1.md), [AF-0005D2](AF-0005D2.md) |
+| `Factory=AircraftType` + `Helipad=yes` + `UnitReload=yes` (all three) | `DockingCell0=X,Y` or legacy `CustomDockCell=X,Y` | Must be an occupied cell; without it the center cell must be occupied. | [AF-0005D3](AF-0005D3.md) |
+| `UnitRepair=yes`, no factory | `UnitRepairCell=X,Y` (required with a custom foundation) | Occupied cell, mask must be edge-connected. Also works on native foundations. | [AF-0005D4b](AF-0005D4b.md), research [AF-0005D4a](AF-0005D4a-Research.md) |
+| `Factory=UnitType` + `WeaponsFactory=yes` (land) | `UnitFactoryExitCell=X,Y` (required with a custom foundation) | Door/track-end cell; must not be an occupied cell of the mask. Exit always faces east. Also works on native foundations (GAWEAP equals 3x3 with `3,1`). | [AF-0005D5](AF-0005D5.md) |
+
+- Status: infantry factories and single-dock helipads confirmed; repair cell confirmed on custom foundations, native foundations untested; weapons factory confirmed except consecutive Hover output.
+
+In `ART.INI`:
+```ini
+[SOMEBUILDING]            ; Building image
+CustomExitCell=           ; X,Y, infantry factory exit cell
+CustomDockCell=           ; X,Y, legacy single aircraft dock cell
+DockingCell0=             ; X,Y, aircraft dock cell; DockingCell0..N-1 for multiple docks
+UnitRepairCell=           ; X,Y, repair cell. Defaults to the native center
+UnitFactoryExitCell=      ; X,Y, weapons factory door cell. Defaults to the native geometry
+```
+
+### Aircraft MultiDock (Aftermath)
+
+- Aircraft factories with `Helipad=yes` and `UnitReload=yes` can have 2 to 16 landing pads, on native or custom foundations. Each pad is an occupied cell listed with `DockingCell#` in `ART.INI`. FixedWing aircraft can use them too. Invalid settings fall back to a single dock.
+- No collision avoidance between pads, no queues or runways, no Z offset.
+- Status: two and four pads, parallel reload, mixed helicopter/FixedWing and save/load confirmed. Details: [AF-0005D3c1](AF-0005D3c1.md), [AF-0005D3c2](AF-0005D3c2.md).
+
+In `RULES.INI`:
+```ini
+[SOMEBUILDING]    ; BuildingType
+NumberOfDocks=1   ; integer 1-16, number of aircraft docks. Needs DockingCell0..N-1 in ART.INI when above 1.
+```
+
+### Optional WallTower and Wall Connections (Aftermath)
+
+- `WallTower=none` (or empty) disables the global wall tower. Any BuildingType can connect graphically to listed wall OverlayTypes. Laser fences and firestorm walls are excluded.
+- Status: skirmish with `WallTower=none` and wall frames confirmed; save/load and multiplayer open. Details: [AF-0007A](AF-0007A.md#optional-walltower-and-building-wall-connections).
+
+In `RULES.INI`:
+```ini
+[General]
+WallTower=              ; BuildingType, or none/empty to disable the global wall tower
+
+[SOMEBUILDING]          ; BuildingType
+ConnectsToWalls=no      ; boolean, do walls connect to this building?
+WallConnection.Types=   ; list of wall OverlayTypes. Defaults to none.
+```
+
+### Wall Replacement (Aftermath)
+
+- A building with `CanReplaceWalls=yes` can be placed on its owner's own wall segments of the types in `WallConnection.Types`. The walls are removed without refund. Allied, enemy and neutral walls are not replaced. `ConnectsToWalls` is not required.
+- Status: placement on own walls confirmed; save/load and multiplayer open. Details: [AF-0007B](AF-0007B.md).
+
+In `RULES.INI`:
+```ini
+[SOMEBUILDING]          ; BuildingType
+CanReplaceWalls=no      ; boolean, can this building be placed on own walls listed in WallConnection.Types?
+```
+
 ## Harvesters
 
 - In the original game, harvesters always prefer free refineries over occupied ones, even if the free refinery was much farther away than the occupied refinery. Vinifera fixes this so that harvesters now prefer queueing to occupied refineries if they are much closer than free refineries. The distance for this preference is customizable.
@@ -229,6 +346,43 @@ In `RULES.INI`:
 ; difference in cells is less than this.
 MaxFreeRefineryDistanceBias=16
 ```
+
+### Slave Miner (Aftermath)
+
+- A deployable vehicle with `SlaveMiner=yes` works like the Yuri's Revenge slave miner: it deploys next to a Tiberium field, and its infantry slaves harvest and deliver by entering the building. Without `SlaveMiner.Slave=` but with `Refinery=yes` on the building it is a mobile refinery for normal harvesters.
+- Not included: vehicle slaves, harvesting animation, liberation by the attacker, pips, sounds.
+- Status: the miner (stage 1) is tested in game; slaves (stage 2) are not confirmed. Details: [SLAVE-MINER](SLAVE-MINER.md).
+
+In `RULES.INI`:
+```ini
+[General]
+SlaveMinerShortScan=-1        ; integer, cells. -1 uses TiberiumShortScan
+SlaveMinerLongScan=-1         ; integer, cells. -1 uses TiberiumLongScan
+SlaveMinerScanCorrection=3    ; integer, cells a new site must be closer before relocating
+SlaveMinerKickFrameDelay=-1   ; integer, frames until an idle human-owned miner starts on its own; negative = only on order
+SlaveMinerSlaveScan=-1        ; integer, cells. -1 = 14
+SlaveMinerHarvestRate=30      ; integer, frames per harvested unit
+
+[SOMEUNIT]                    ; VehicleType with DeploysInto=
+SlaveMiner=no                 ; boolean
+SlaveMiner.Slave=             ; InfantryType of the slaves
+SlaveMiner.SlaveCount=5       ; integer
+SlaveMiner.RegenRate=500      ; integer, frames until a dead slave is replaced
+SlaveMiner.ReloadRate=25      ; integer, frames a slave stays inside after unloading
+SlaveMiner.SlaveScan=-1       ; integer, cells. -1 uses [General] SlaveMinerSlaveScan
+
+[SOMEBUILDING]                ; BuildingType with UndeploysInto=
+SlaveMiner.HarvestRadius=-1   ; integer, cells. -1 uses ShortScan
+SlaveMiner.Repairable=yes     ; boolean, can the deployed miner be repaired?
+
+[SOMEINFANTRY]                ; slave InfantryType
+SlaveMiner.HarvestRate=-1     ; integer, frames per unit. -1 uses [General] SlaveMinerHarvestRate
+```
+
+### Harvesters Resume After Dock Loss (Aftermath)
+
+- A harvester whose last refinery was destroyed or sold resumes harvesting once a new completed dock exists, instead of standing still forever. Harvesters stopped by the player or in teams are not touched. No new key.
+- Status: open. Details: [SLAVE-MINER](SLAVE-MINER.md#harvester-weiterarbeiten-nach-dockverlust).
 
 ## Houses
 
@@ -337,6 +491,11 @@ OmniHealer=no   ; boolean, should this infantry consider other infantry, unit, a
 ```{note}
 When an infantry with `Mechanic=yes` and `OmniHealer=yes` is selected and the mouse is over a transport unit or aircraft, holding down the `ALT` key (Force Move) will allow you to enter the transport instead of healing it.
 ```
+
+### Healer Engineers (Aftermath)
+
+- Infantry that counts as an engineer and whose weapon deals negative damage treats targets as patients: it acquires them passively in Guard and does not try to capture or enter vehicles in Hunt and Area Guard. No new key.
+- Status: not documented beyond commit `aca99e7e` (AF-0003).
 
 ## Overlays
 
@@ -462,6 +621,10 @@ In `RULES.INI`:
 HunterSeeker=  ; UnitType, the unit that is this side's Hunter-Seeker.
 ```
 
+### Observer Tiles (Aftermath)
+
+- Per-side art for the spectator info tiles (`ObserverTileBackground=`, `ObserverTileIcon=`). See [Spectator Info Tiles](User-Interface.md#spectator-info-tiles).
+
 ## Super Weapons
 
 ### Out of Range Cursor
@@ -484,6 +647,30 @@ In `RULES.INI`:
 MissileLaunchedVoice=00-I150   ; VoxType, the voice to play when this missile is launched.
 ```
 
+
+### New Super Weapon Types (Aftermath)
+
+- Adds new `Type=` values beside the seven original ones, which stay unchanged: `PsychicReveal`, `SpyPlane`, `ParaDrop`, `ParaBomb`, `IronCurtain`, `LightningStorm`, `GeneticMutator`, `ForceShield`, `PsychicDominator`, `ChronoSphere`, `VeinBloom`, `EggDrop` and `FiendSwarm`. Each type has its own keys (`SpyPlane.*`, `ParaDrop.*`, `Lightning.*`, `Mutate.*`, `Chrono.*`, `Veins.*`, `Pod.*`, `Fiend.*` and others).
+- Trigger actions 140 (Paradrop Team at Waypoint), 141 (Parabombs at Waypoint), 142-152 (each new type "at Waypoint") and 153 (Chrono Team at Waypoint).
+- Status: framework and `PsychicReveal` confirmed including save/load; multiplayer open; the document records no test result for the other types. Details: [NEW-SUPERWEAPON-TYPES-EN](NEW-SUPERWEAPON-TYPES-EN.md) ([German](NEW-SUPERWEAPON-TYPES.md)).
+
+In `RULES.INI`:
+```ini
+[SOMESUPERWEAPON]           ; SuperWeaponType
+Type=                       ; one of the new type names
+SW.Range=                   ; float, effect radius in cells. Default depends on the type; on original types only the indicator
+SW.RangeIndicator=          ; float, indicator radius only
+SW.ShowRange=yes            ; boolean, show the targeting range circle?
+SW.RangeIndicatorColor=     ; R,G,B. Defaults to the player's house color
+SW.Animation=               ; AnimType played on the target cell
+SW.AnimationHeight=0        ; integer, leptons above ground
+SW.AnimationVisibility=all  ; all, owner, allies or enemies
+SidebarPalette=             ; palette file for the cameo
+
+[AudioVisual]
+VeinholeDeathAnim=none      ; AnimType played when a veinhole monster dies
+SinkingSpeed=1.0            ; float, speed factor for sinking units
+```
 
 ## Mouse Cursors and Actions
 
@@ -1348,6 +1535,45 @@ SelfHealingRate=.016 		; float, minutes at 15 FPS between each regeneration tick
 SelfHealingStep=1 			; integer, the amount of strength to recover in each regeneration tick. Minimum 1.
 ```
 
+### Custom Palettes (Aftermath)
+
+- `Palette=` in the image section uses a custom `.PAL` file for SHP technos, buildings and their animations, free animations, terrain, overlays, walls, projectiles, voxels and particles. Without an extension the theater suffix is tried first (`CUSTOMTEM.PAL`, then `CUSTOM.PAL`). Entries 16-31 are replaced by the house color on technos.
+- Excluded: Tiberium, veins, bridges, buildings with `TerrainPalette=yes`, building voxel turrets.
+- Status: confirmed except voxels, voxel projectiles and particles. Details: [CUSTOM-PALETTES](CUSTOM-PALETTES.md).
+
+In `ART.INI`:
+```ini
+[SOMEIMAGE]         ; image section of a techno, animation, terrain, overlay, projectile or particle
+Palette=            ; palette file name, with or without .pal
+CameoPalette=       ; palette file name for the SHP cameo (TechnoTypes)
+AltPalette=no       ; boolean, animations: draw with the owner's house color
+```
+
+In `RULES.INI`:
+```ini
+[SOMEPROJECTILE]    ; BulletType
+FirersPalette=no    ; boolean, draw the projectile in the firing house's color?
+```
+
+### Voxel Turret Shadows (Aftermath)
+
+- Voxel turrets and barrels of vehicles and buildings can cast shadows. `TurretShadow=` overrides `UseTurretShadow=`, which overrides `DrawTurretShadow=`.
+- Turrets of SHP vehicles do not get a shadow of their own.
+- Status: confirmed. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[AudioVisual]
+DrawTurretShadow=no   ; boolean, draw shadows for all voxel turrets and barrels?
+```
+
+In `ART.INI`:
+```ini
+[SOMEIMAGE]           ; vehicle or building image
+TurretShadow=         ; boolean, overrides DrawTurretShadow for this type
+UseTurretShadow=no    ; boolean, the turret casts the shadow instead of the body (as in YR)
+```
+
 ## Terrain
 
 ### Light Sources
@@ -1891,6 +2117,18 @@ TurretFacings=32     ; integer, the turret facing count.
 - Similarly, the `Anim=` INI key for WeaponTypes now also supports 16, 32 and 64 entries.
 - Because of the new extended facing support, it was observed that the buffer size was too small and has now been increased to allow a larger entry to accommodate a larger facing count. Mind that the maximum string length is 506 characters now, so be sure to use short names if you want to have 64 entries.
 
+### BalloonHover (Aftermath)
+
+- Vehicles with the Jumpjet locomotor and `BalloonHover=yes` hover permanently like an airship and do not land on Move or Stop. They leave a weapons factory vertically through the roof (existing `RoofDeployingAnim`, `RoofDoorAnim`, `UnderRoofDoorAnim`) and spread out afterwards.
+- Only VehicleTypes with the Jumpjet locomotor `{92612C46-F71F-11D1-AC9F-006008055BB5}`.
+- Status: ascent, hover, Move/Stop, animation, roof exit, consecutive production and dispersal confirmed; save/load and multiplayer open. Details: [AF-0007A](AF-0007A.md).
+
+In `RULES.INI`:
+```ini
+[SOMEUNIT]          ; VehicleType
+BalloonHover=no     ; boolean, should this jumpjet hover permanently?
+```
+
 ## Voxel Animations
 
 ### Stop Sound
@@ -2011,12 +2249,58 @@ ShakeXhi=0      ; unsigned integer, the maximum pixel X value.
 ShakeXlo=0      ; unsigned integer, the minimum pixel X value.
 ```
 
+### Radiation (Aftermath)
+
+- A warhead with `RadLevel=` leaves a glowing radiation site that damages ground units over time and decays (as in Yuri's Revenge). Unlike YR, `RadLevel=` is set on the **warhead**. Buildings, airborne units and passengers take no damage. Without `RadSiteWarhead` (or a `[RadSite]` warhead) radiation deals no damage.
+- Status: damage, decay, light and death animation confirmed. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[SOMEWARHEAD]
+RadLevel=0                ; integer, radiation level at the center cell. 0 = no radiation
+RadSpread=-1              ; integer, radius in cells. -1 uses CellSpread
+
+[SOMETECHNO]
+ImmuneToRadiation=no      ; boolean
+
+[Radiation]
+RadSiteWarhead=RadSite    ; WarheadType used for radiation damage
+RadDurationMultiple=1     ; integer, lifetime = level x this value
+RadApplicationDelay=16    ; integer, frames between damage ticks
+RadLevelMax=500           ; integer, maximum level per cell
+RadLevelDelay=90          ; integer, read for compatibility only
+RadLightDelay=90          ; integer, frames between light updates
+RadLevelFactor=0.2        ; float, damage per tick = level x this value
+RadLightFactor=0.1        ; float, light intensity = level x this value
+RadTintFactor=1.0         ; float, light tint = RadColor x this value
+RadColor=0,255,0          ; R,G,B, light color
+```
+
 ## Weapons
 
 ### `[Weapons]` Section
 
 - Vinifera implements the reading of a new `RULES.INI` section, `[Weapons]`, to allow the definition of WeaponTypes.
 This is to remove the need for the work-around known as the "Weed Guy" hack, and ensure all weapons are allocated in the WeaponsType heaps before any weapon lookup or loading is performed.
+
+### Gatling Weapons (Aftermath)
+
+- With `IsGattling=yes`, the weapon of a techno spins up while firing and switches to stronger stages, and spins down again without a target, as in Yuri's Revenge.
+- Each stage has a pair of weapons: odd numbers for ground targets, even numbers for air targets. The ground weapon is required, otherwise the object stops firing in that stage. Without an air weapon, the ground weapon is used.
+- Status: confirmed with a vehicle (all stages, air targets, save/load); buildings, infantry, aircraft, elite values and multiplayer open. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[SOMETECHNO]        ; TechnoType
+IsGattling=no       ; boolean, does this object use a Gatling weapon?
+WeaponStages=1      ; integer, number of stages (1-8)
+RateUp=0            ; integer, spin value gained per frame while firing
+RateDown=0          ; integer, spin value lost per frame while not firing; 0 returns to stage 1 at once
+StageN=0            ; integer, spin value at which stage N+1 begins; the last one is the maximum
+EliteStageN=        ; integer, the same for elite objects; defaults to StageN
+WeaponN=            ; WeaponType, stage 1 uses Weapon1/Weapon2, stage 2 uses Weapon3/Weapon4, and so on
+EliteWeaponN=       ; WeaponType, the same for elite objects; defaults to WeaponN
+```
 
 ### Custom Attack Cursor
 
@@ -2142,6 +2426,84 @@ In `RULES.INI`:
 [AI]
 HarvestersPerRefinery=2,2,1       ; list of integers, number of harvesters the AI builds per refinery by difficulty level, from hardest to easiest
 AIOneHarvesterInSingleplayer=true ; boolean, is the AI limited to one harvester per refinery in singleplayer regardless of difficulty, like in the original game?
+```
+
+## AI
+
+### Advanced AI (Aftermath)
+
+- `UseAdvancedAI=yes` gives computer houses a DTA-style building planner (power, refineries near good fields, factories, technology, defenses). In skirmish and multiplayer it also takes over unit production with tactics and dynamic teams. Campaign missions keep their TeamTypes. The key can be passed in the scenario file (for example `spawnmap.ini`); a key only in `SPAWN.INI` is not used.
+- After losing its construction yard, the AI only orders a replacement MCV from `BaseUnit=` that its house may build (`Owner`, `RequiredHouses`, `ForbiddenHouses`, `TechLevel`).
+- Status: activation, base building after MCV deploy, fallback and power planning confirmed; most later planner steps and the unit production await in-game confirmation. Details: [AF-0009](AF-0009.md), [AF-0009U](AF-0009U.md), analysis [AF-0009 unit AI](AF-0009-unit-ai-analysis.md).
+
+In `RULES.INI`:
+```ini
+[AI]
+UseAdvancedAI=no                                     ; boolean, enable the Advanced AI for computer houses?
+AdvancedAIUnitProduction=yes                         ; boolean, use the tactic-based unit production (skirmish/multiplayer)
+AdvancedAISameUnitAntiBias=0.1                       ; float
+AdvancedAIOverweightedArmorTypeAntiBias=5.0          ; float
+AdvancedAIOffensiveWeaponValueMultiplier=50          ; integer
+AdvancedAISkipInfantryProductionValueThreshold=50    ; integer
+AdvancedAIConditionalSkipInfantryProductionValueThreshold=100 ; integer
+AdvancedAIVulnerableBuildingMaxThreat=50             ; integer
+AdvancedAILightlyDefendedBuildingMaxThreat=500       ; integer
+AdvancedAIMaxTeamSize=20                             ; integer
+AdvancedAITeamInfantryCostPunishmentThreshold=3000   ; integer
+AdvancedAICheapInfantryCostThreshold=500             ; integer
+AdvancedAITeamCheapInfantryMax=30                    ; integer
+AdvancedAITacticSelectionDelay=0,300,900             ; list of integers, Hard, Normal, Easy
+AdvancedAISelfDefense=yes                            ; boolean
+AdvancedAIEngineerCapture=yes                        ; boolean
+AdvancedAIKeepDefaultTactics=no                      ; boolean, keep built-in tactics after custom ones
+AdvancedAIDefenseSpread=yes                          ; boolean
+AdvancedAIRichFunds=8000                             ; integer, 0 = off
+AdvancedAIHarvestersPerRefinery=2                    ; integer 1-5
+
+[AdvancedAIGroundTactics]                            ; also [AdvancedAIAirTactics], [AdvancedAINavalTactics]
+0=SOMETACTIC                                         ; tactic sections use the DTA format, see AF-0009U
+
+[SOMEBUILDING]                                       ; BuildingType
+AIEngineerCapture=no                                 ; boolean, should the Advanced AI send an engineer to capture this building?
+```
+
+### Advanced AI Mobile War Factories and Slave Miners (Aftermath)
+
+- With the Advanced AI, computer houses build a mobile war factory (`DeploysInto=` a building with `IsMobileWar=yes`) and deploy it at a front point, and build Slave Miners for distant fields.
+- Status: mobile war factory build, drive and deploy tested in skirmish; relocation, save/load and multiplayer open. Slave Miner AI not tested in game. Details: [AF-0011](AF-0011-MOBILE-WAR-FACTORY.md), [AF-0012](AF-0012-SLAVE-MINER-AI.md).
+
+In `RULES.INI`:
+```ini
+[AI]
+AdvancedAIMobileWarFactory=yes                 ; boolean
+AdvancedAIMobileWarFactoryDelay=5400           ; integer, frames until the first one (6 minutes)
+AdvancedAIMobileWarFactoryRebuildDelay=2700    ; integer, frames after a loss (3 minutes)
+AdvancedAIMobileWarFactoryReserve=1000         ; integer, credits left after buying
+AdvancedAIMobileWarFactoryFrontRatio=40        ; integer 10-80, percent of the way to the enemy base
+AdvancedAIMobileWarFactorySafeDistance=12      ; integer 0-40, cells from enemy buildings
+AdvancedAIMobileWarFactoryRelocateDistance=20  ; integer, cells; 0 = never relocate
+AdvancedAIMobileWarFactoryRelocateDelay=4500   ; integer, frames deployed before relocating (5 minutes)
+AdvancedAISlaveMiner=yes                       ; boolean
+AdvancedAISlaveMinerDelay=7200                 ; integer, frames (8 minutes)
+AdvancedAISlaveMinerRebuildDelay=2700          ; integer, frames
+AdvancedAISlaveMinerMax=2                      ; integer 0-10
+AdvancedAISlaveMinerReserve=1500               ; integer, credits
+AdvancedAISlaveMinerFieldValue=10000           ; integer, minimum field value
+AdvancedAISlaveMinerRefineryDistance=15        ; integer 0-100, cells
+AdvancedAISlaveMinerEnemyDistance=25           ; integer 0-100, cells
+AdvancedAISlaveMinerMaxTravel=40               ; integer 0-200, cells; 0 = any
+AdvancedAIMobileRefineryHarvesters=-1          ; integer -1-10; -1 uses AdvancedAIHarvestersPerRefinery
+```
+
+### AI Vein Avoidance (Aftermath)
+
+- Computer units route around harmful veins unless they are immune, with and without the Advanced AI. Computer units also no longer pick targets they cannot hit at their current height.
+- Details: [AF-0009U](AF-0009U.md#nachbesserungen-nach-dem-ersten-skirmish-test).
+
+In `RULES.INI`:
+```ini
+[AI]
+AIVeinPathCost=10     ; float, extra path cost of harmful vein cells. 0 disables
 ```
 
 ## Difficulty
