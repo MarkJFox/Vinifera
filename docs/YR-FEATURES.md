@@ -82,7 +82,7 @@ Dann einer bestehenden Waffe (z. B. Artillerie) `Warhead=RadBomb` geben.
 
 ## Gatling
 
-Stand: 2026-12-15, Branch `feature/gatling`. Gebaut, **noch nicht im Spiel getestet.**
+Stand: 2026-12-27, Branch `feature/gatling`. Im Spiel mit einem Fahrzeug getestet (Hoch-/Herunterdrehen, alle drei Stufen, Luftziele, Speichern/Laden).
 
 Eine Gatling-Waffe dreht beim Feuern hoch und wechselt dabei in stärkere Stufen. Ohne Ziel (oder wenn sie nicht feuern kann) dreht sie wieder herunter und fällt in die Stufen zurück. Funktioniert für Einheiten, Infanterie, Flugzeuge und Gebäude.
 
@@ -102,6 +102,8 @@ Jeder Frame, in dem das Objekt sein Ziel bekämpft (feuert, nachlädt, sich zum 
 | `EliteWeapon1=` … | = `WeaponN=` | Waffen für Elite-Objekte. |
 
 - Die Luftwaffe einer Stufe wird nur gegen fliegende Ziele genommen und nur, wenn ihr Projektil `AA=yes` hat; sonst die Bodenwaffe (wie YR). Eine Stufe ohne Luftwaffe kann leer bleiben.
+- **Jede Stufe braucht ihre Bodenwaffe** (`Weapon1=`, `Weapon3=`, `Weapon5=` …). Fehlt sie, hört das Objekt in dieser Stufe auf zu schießen. Häufiger Fehler: `Weapon1=`, `Weapon2=`, `Weapon3=` für drei Stufen eintragen; `Weapon2=` ist aber die Luftwaffe von Stufe 1.
+- Eine einzige Waffe pro Stufe für Boden und Luft: nur die ungeraden Nummern setzen und ein Projektil mit `AA=yes` und `AG=yes` verwenden. In YR muss dagegen `Weapon2=` gesetzt sein, sonst feuert dort immer `Weapon1=`.
 - Ohne `Primary=`/`Secondary=` werden diese auf `Weapon1`/`Weapon2` gesetzt. Damit sehen KI-Bewertung und alle Stellen, die nur den Typ kennen, die Waffen der ersten Stufe.
 - ART.INI: `WeaponNFLH=` und `EliteWeaponNFLH=` (wie YR). Ohne Angabe gilt `PrimaryFireFLH=` für Bodenwaffen und `SecondaryFireFLH=` für Luftwaffen.
 

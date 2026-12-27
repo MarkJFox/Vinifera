@@ -82,7 +82,7 @@ Then give an existing weapon (e.g. artillery) `Warhead=RadBomb`.
 
 ## Gatling
 
-Status: 2026-12-15, branch `feature/gatling`. Built, **not yet tested in game.**
+Status: 2026-12-27, branch `feature/gatling`. Tested in game with a vehicle (spinning up/down, all three stages, air targets, save/load).
 
 A Gatling weapon spins up while firing and switches to stronger stages. Without a target (or when it cannot fire) it spins down again and falls back through the stages. Works for units, infantry, aircraft and buildings.
 
@@ -102,6 +102,8 @@ Every frame in which the object fights its target (fires, reloads, turns to the 
 | `EliteWeapon1=` … | = `WeaponN=` | Weapons for elite objects. |
 
 - A stage's air weapon is used only against flying targets and only if its projectile has `AA=yes`; otherwise the ground weapon (as in YR). A stage without an air weapon may leave it empty.
+- **Every stage needs its ground weapon** (`Weapon1=`, `Weapon3=`, `Weapon5=` …). Without it, the object stops firing in that stage. Common mistake: setting `Weapon1=`, `Weapon2=`, `Weapon3=` for three stages; `Weapon2=` is the air weapon of stage 1.
+- A single weapon per stage for ground and air: set only the odd numbers and use a projectile with `AA=yes` and `AG=yes`. In YR, `Weapon2=` must be set, or `Weapon1=` is always fired.
 - Without `Primary=`/`Secondary=`, these are set to `Weapon1`/`Weapon2`. This way the AI evaluation and all code that only knows the type sees the first stage's weapons.
 - ART.INI: `WeaponNFLH=` and `EliteWeaponNFLH=` (as in YR). Without them, `PrimaryFireFLH=` applies to ground weapons and `SecondaryFireFLH=` to air weapons.
 
