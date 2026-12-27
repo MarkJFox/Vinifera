@@ -113,6 +113,8 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     WakeAnimRate(10),                   // Default DriveLocomotion value.
     IdleWakeAnim(nullptr),
     IsHideWakeWhenCloaked(false),
+    TurretShadow(-1),
+    IsUseTurretShadow(false),
     SelfHealingCap(-1),
     SelfHealingRate(-1),
     SelfHealingStep(-1),
@@ -501,6 +503,11 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     WakeAnimRate = ArtINI.Get_Int(graphic_name, "WakeAnimRate", WakeAnimRate);
     IdleWakeAnim = TGet_Class(ArtINI, graphic_name, "IdleWakeAnim", IdleWakeAnim);
     IsHideWakeWhenCloaked = ArtINI.Get_Bool(graphic_name, "HideWakeWhenCloaked", IsHideWakeWhenCloaked);
+
+    if (ArtINI.Is_Present(graphic_name, "TurretShadow")) {
+        TurretShadow = ArtINI.Get_Bool(graphic_name, "TurretShadow", TurretShadow == 1);
+    }
+    IsUseTurretShadow = ArtINI.Get_Bool(graphic_name, "UseTurretShadow", IsUseTurretShadow);
 
     SelfHealingCap = ini.Get_Float(ini_name, "SelfHealingCap", SelfHealingCap);
     SelfHealingRate = ini.Get_Float(ini_name, "SelfHealingRate", SelfHealingRate);

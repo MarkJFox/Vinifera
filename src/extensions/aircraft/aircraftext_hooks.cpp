@@ -41,6 +41,7 @@
 #include "unittypeext.h"
 #include "vinifera_globals.h"
 #include "voc.h"
+#include "voxelshadow.h"
 #include "voxelinit.h"
 #include "voxelobj.h"
 #include "weapontype.h"
@@ -854,6 +855,11 @@ DEFINE_HOOK(0x00635E96, _AircraftClass_HVA_Shadow_Sections_Patch, 9)
     GET(TechnoClass*, this_ptr, EBX);
     GET(const VoxelObject*, voxel, EBP);
 
+    // Hull, turret and barrel of units and buildings as one shadow.
+    if (VoxelShadow::Prepare_Parts(this_ptr, voxel)) {
+        return 0x00635ECB;
+    }
+
     const auto context = CurrentAircraftHVAShadow;
     if (!context || context->Aircraft != this_ptr || context->Voxel != voxel) {
         return 0;
@@ -886,7 +892,8 @@ DEFINE_HOOK(0x00635F34, _AircraftClass_HVA_Shadow_Z_Gradient_Patch, 6)
     GET(const VoxelObject*, voxel, EBP);
 
     const auto context = CurrentAircraftHVAShadow;
-    if (context && context->Aircraft == this_ptr && context->Voxel == voxel) {
+    if ((context && context->Aircraft == this_ptr && context->Voxel == voxel)
+        || VoxelShadow::Is_Object_Z_Gradient(this_ptr, voxel)) {
         // Cache key -1 selects this direct path, which otherwise hardcodes ZGRAD_GROUND.
         // Match the normal cached shadow's virtual gradient at 0x00636223.
         // ESP+0=gradient, +4=alpha, +8=warp; EAX retains native Get_Z_Adjustment.

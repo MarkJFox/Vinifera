@@ -79,3 +79,49 @@ Then give an existing weapon (e.g. artillery) `Warhead=RadBomb`.
 3. Hit the same spot several times → stronger and longer.
 4. Unit with `ImmuneToRadiation=yes` → no damage. Jumpjet in the air → no damage.
 5. Save/load while radiation is active → radiation and light remain and fade normally.
+
+## Shadows for turrets and animations
+
+Status: 2026-12-27, branch `feature/shadows`. Tested in game.
+
+### Animations (already part of Vinifera)
+
+Shadows for SHP animations already exist and work as in YR. This includes building animations and SHP turrets of buildings (`TurretAnimIsVoxel=no`). In `ART.INI`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Shadow=` | no | The second half of the SHP holds the shadow frames (frame n → shadow n + frame count/2). |
+
+The SHP **must** contain the shadow frames, so it needs twice as many frames. An SHP turret with 32 facings needs 64 frames. Without them, a wrong image appears as the shadow.
+
+### Voxel turrets and barrels (new)
+
+TS only draws the shadow of the hull for vehicles, and no turret shadow at all for buildings with a voxel turret.
+
+| File | Key | Default | Meaning |
+|---|---|---|---|
+| `RULES.INI` `[AudioVisual]` | `DrawTurretShadow=` | no | Shadows for all voxel turrets and barrels (named as in Phobos). |
+| `ART.INI` vehicle/building | `TurretShadow=` | – | Overrides `DrawTurretShadow=` for this type. |
+| `ART.INI` vehicle/building | `UseTurretShadow=` | no | As in YR: the turret casts the shadow **instead of** the hull. For buildings the same as `TurretShadow=yes`. |
+
+`TurretShadow=` takes precedence over `UseTurretShadow=`, which takes precedence over `DrawTurretShadow=`. The original YR only has either the hull or the turret shadow for vehicles, and none for building turrets. Both together match Phobos.
+
+### Technical notes
+
+- Vehicles: hull, turret and barrel are merged into **one** silhouette (`Patch_Call` 0x0065260D), so overlapping parts are not darkened twice.
+- Only the rest position (turret forward, barrel level, no recoil) goes to the voxel cache. Anything else is drawn anew each time, like the turret itself.
+- Buildings: hooks 0x0042816E (turret and barrel), 0x004285B6 (barrel only), 0x004286C3 (`BarrelAnimIsVoxel=yes`). The shadow lies at the base of the turret (`TurretAnimX/Y`) and uses its `TurretAnimZAdjust=`.
+- TS casts voxel shadows almost straight down. Mostly the parts that reach beyond the hull are visible, usually the barrel.
+- Turrets of SHP vehicles do not get a shadow of their own.
+- New type data → saves of older DLLs can no longer be loaded.
+
+Test:
+```ini
+; RULES.INI
+[AudioVisual]
+DrawTurretShadow=yes
+```
+1. Tank with a voxel turret: let the turret turn → the barrel shadow turns with it, also on slopes.
+2. Voxel gun turret (e.g. `GATUR`) → shadow below the turret, turns with it.
+3. `TurretShadow=no` on a type → only the hull shadow there.
+4. Cloaked unit → no shadow.

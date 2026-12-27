@@ -79,3 +79,49 @@ Dann einer bestehenden Waffe (z. B. Artillerie) `Warhead=RadBomb` geben.
 3. Mehrmals dieselbe Stelle beschießen → stärker und länger.
 4. Einheit mit `ImmuneToRadiation=yes` → kein Schaden. Jumpjet in der Luft → kein Schaden.
 5. Speichern/Laden während die Strahlung aktiv ist → Strahlung und Licht bleiben, klingen normal ab.
+
+## Schatten für Türme und Animationen
+
+Stand: 2026-12-27, Branch `feature/shadows`. Im Spiel getestet.
+
+### Animationen (bereits in Vinifera enthalten)
+
+Schatten für SHP-Animationen gibt es schon, sie arbeiten wie in YR. Das gilt auch für Gebäudeanimationen und SHP-Türme von Gebäuden (`TurretAnimIsVoxel=no`). In `ART.INI`:
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `Shadow=` | no | Die zweite Hälfte der SHP enthält die Schattenframes (Frame n → Schatten n + Frameanzahl/2). |
+
+Die SHP **muss** die Schattenframes enthalten, also doppelt so viele Frames haben. Ein SHP-Turm mit 32 Richtungen braucht 64 Frames. Ohne sie erscheint ein falsches Bild als Schatten.
+
+### Voxel-Türme und -Rohre (neu)
+
+TS zeichnet bei Fahrzeugen nur den Schatten der Wanne, bei Gebäuden mit Voxel-Turm gar keinen Turmschatten.
+
+| Datei | Schlüssel | Standard | Bedeutung |
+|---|---|---|---|
+| `RULES.INI` `[AudioVisual]` | `DrawTurretShadow=` | no | Schatten für alle Voxel-Türme und -Rohre (Name wie in Phobos). |
+| `ART.INI` Fahrzeug/Gebäude | `TurretShadow=` | – | Überschreibt `DrawTurretShadow=` für diesen Typ. |
+| `ART.INI` Fahrzeug/Gebäude | `UseTurretShadow=` | no | Wie in YR: der Turm wirft den Schatten **anstelle** der Wanne. Bei Gebäuden gleichbedeutend mit `TurretShadow=yes`. |
+
+`TurretShadow=` hat Vorrang vor `UseTurretShadow=`, dieses vor `DrawTurretShadow=`. Das YR-Original kennt für Fahrzeuge nur Wannen- oder Turmschatten, für Gebäudetürme gar keinen. Beides zusammen entspricht Phobos.
+
+### Technisches
+
+- Fahrzeuge: Wanne, Turm und Rohr werden zu **einer** Silhouette zusammengefasst (`Patch_Call` 0x0065260D). Überlappungen werden dadurch nicht doppelt abgedunkelt.
+- Nur die Ruhestellung (Turm nach vorn, Rohr waagerecht, kein Rückstoß) kommt in den Voxel-Cache. Alles andere wird wie der Turm selbst jedes Mal neu gezeichnet.
+- Gebäude: Hooks 0x0042816E (Turm und Rohr), 0x004285B6 (nur Rohr), 0x004286C3 (`BarrelAnimIsVoxel=yes`). Der Schatten liegt am Fußpunkt des Turms (`TurretAnimX/Y`) und nutzt dessen `TurretAnimZAdjust=`.
+- TS wirft Voxel-Schatten fast senkrecht nach unten. Sichtbar ist vor allem, was über die Wanne hinausragt, also meist das Rohr.
+- Türme von SHP-Fahrzeugen bekommen keinen eigenen Schatten.
+- Neue Typdaten → Spielstände älterer DLLs sind nicht mehr ladbar.
+
+Test:
+```ini
+; RULES.INI
+[AudioVisual]
+DrawTurretShadow=yes
+```
+1. Panzer mit Voxel-Turm: Turm drehen lassen → der Rohrschatten dreht mit, auch an Hängen.
+2. Voxel-Geschützturm (z. B. `GATUR`) → Schatten unter dem Turm, dreht mit.
+3. `TurretShadow=no` bei einem Typ → dort nur der Wannenschatten.
+4. Getarnte Einheit → kein Schatten.

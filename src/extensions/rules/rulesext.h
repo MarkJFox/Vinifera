@@ -90,6 +90,11 @@ public:
     bool IsShowRangeIndicators;
 
     /**
+     *  Aftermath: Do voxel turrets and barrels cast shadows by default?
+     */
+    bool IsDrawTurretShadow;
+
+    /**
      *  Defines the strength of ice. Higher values make ice less likely
      *  to break from a shot.
      */
