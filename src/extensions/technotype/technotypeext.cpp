@@ -150,7 +150,8 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     GattlingStage(),
     GattlingEliteStage(),
     GattlingWeapons(),
-    GattlingEliteWeapons()
+    GattlingEliteWeapons(),
+    Size(1.0)
 {
 }
 
@@ -343,6 +344,7 @@ void TechnoTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(SlaveMinerHarvestRate);
     crc(GapRadiusInCells);
     crc(DeathWeapon ? DeathWeapon->Fetch_Heap_ID() : -1);
+    crc(Size);
     crc(IsGattling);
     if (IsGattling) {
         crc(WeaponStages);
@@ -566,6 +568,7 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     /**
      *  Aftermath: Gattling weapons, as in Yuri's Revenge.
      */
+    Size = ini.Get_Float(ini_name, "Size", Size);
     IsGattling = ini.Get_Bool(ini_name, "IsGattling", IsGattling);
     WeaponStages = std::clamp(ini.Get_Int(ini_name, "WeaponStages", WeaponStages), 1, GATTLING_STAGES_MAX);
     RateUp = ini.Get_Int(ini_name, "RateUp", RateUp);

@@ -381,6 +381,13 @@ void UnitClassExt::_Rotation_AI()
 void UnitClassExt::_Approach_Target()
 {
     /**
+     *  Aftermath: A Magnetron waits for the vehicle it holds.
+     */
+    if (TarCom != nullptr && Extension::Fetch(static_cast<TechnoClass *>(this))->MagnetTarget == TarCom) {
+        return;
+    }
+
+    /**
      *  Only if there is a legal target should the approach check occur.
      */
     if (!House->Is_Human_Player() && TarCom != nullptr && NavCom == nullptr) {

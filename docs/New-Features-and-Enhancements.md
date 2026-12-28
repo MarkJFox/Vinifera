@@ -2302,6 +2302,29 @@ WeaponN=            ; WeaponType, stage 1 uses Weapon1/Weapon2, stage 2 uses Wea
 EliteWeaponN=       ; WeaponType, the same for elite objects; defaults to WeaponN
 ```
 
+### Magnetron (Aftermath)
+
+- A weapon whose warhead has `IsLocomotor=yes` lifts a ground vehicle, pulls it to the firer and drops it there, as in Yuri's Revenge. It does no damage itself. The vehicle falls earlier if the firer moves, changes its target, is disabled or dies.
+- The vehicle is destroyed on vehicles, buildings and impassable ground, sinks in water, crushes infantry and otherwise survives, minus the optional `FallDamage`.
+- Against vehicles the unit always uses this weapon, never its other one. Only one Magnetron can hold a vehicle at a time.
+- Hover height and speed come from `[JumpjetControls]`.
+- Status: tested in game; the beam is a preliminary laser. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[SOMEWARHEAD]                ; WarheadType
+IsLocomotor=no               ; boolean, does this warhead lift vehicles instead of damaging them?
+FallDamage=0                 ; float or percentage, share of the maximum strength lost by a fall from full height
+CloakWhileLifted=yes         ; boolean, can a lifted vehicle cloak? The firer loses it then and it falls.
+
+[SOMETECHNO]                 ; TechnoType
+Size=1                       ; float, only weapons with a higher Damage can lift this vehicle
+
+[CombatDamage]
+FallingDamageMultiplier=1.0  ; float, damage to the surroundings per point of strength if the vehicle is destroyed by the impact
+CurrentStrengthDamage=yes    ; boolean, use the current strength for that damage instead of the maximum strength?
+```
+
 ### Custom Attack Cursor
 
 - Vinifera allows setting a custom attack cursor used by a weapon.

@@ -21,6 +21,7 @@
 #include "iomap.h"
 #include "ionstorm.h"
 #include "levitatelocomotion.h"
+#include "magnetlocomotion.h"
 #include "radarevent.h"
 #include "rules.h"
 #include "rulesext.h";
@@ -777,6 +778,17 @@ bool FootClassExt::_Limbo()
         const auto ext = Extension::Fetch(this);
         if (ext->Get_Last_Flight_Cell() != CELL_NONE) {
             AircraftTracker->Untrack(this);
+        }
+
+        /**
+         *  Aftermath: A Magnetron lets go of its vehicle. A vehicle that is
+         *  taken off the map in the air gets its own locomotor back.
+         */
+        ext->Magnet_Release(false);
+        if (ext->IsMagnetLifted) {
+            const bool result = TechnoClass::Limbo();
+            MagnetLocomotionClass::Abort(this);
+            return result;
         }
     }
     return TechnoClass::Limbo();

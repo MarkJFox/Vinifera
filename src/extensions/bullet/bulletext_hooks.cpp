@@ -21,6 +21,7 @@
 #include "custompalette.h"
 #include "extension.h"
 #include "hooker.h"
+#include "magnetlocomotion.h"
 #include "house.h"
 #include "infantry.h"
 #include "iomap.h"
@@ -269,6 +270,14 @@ DEFINE_HOOK(0x00446652, _BulletClass_Logic_ShakeScreen_Patch, 0)
     }
     if (warheadext->ShakePixelYLo > 0 || warheadext->ShakePixelYHi > 0) {
         Map.ScreenY = Sim_Random_Pick(warheadext->ShakePixelYLo, warheadext->ShakePixelYHi);
+    }
+
+    /**
+     *  Aftermath: A warhead with IsLocomotor= lifts its target instead of
+     *  damaging it. 0x004468E6 is behind Explosion_Damage.
+     */
+    if (MagnetLocomotionClass::Bullet_Detonated(this_ptr)) {
+        return 0x004468E6;
     }
 
     /**

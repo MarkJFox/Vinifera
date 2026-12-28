@@ -53,6 +53,7 @@ mit welchem Schritt die Grenze eingeführt wurde.
   - [Trigger-Aktionen 140–153](#trigger-aktionen-140153)
   - [Veinhole-Todesanimation und Sinkgeschwindigkeit](#veinhole-todesanimation-und-sinkgeschwindigkeit)
 - [Waffen: Gatling](#waffen-gatling)
+- [Waffen: Magnetron](#waffen-magnetron)
 - [Sprengköpfe: Strahlung](#sprengköpfe-strahlung)
 - [Grafik](#grafik)
   - [Eigene Paletten](#eigene-paletten)
@@ -730,6 +731,45 @@ Elite-Werte, Multiplayer.
 
 ---
 
+## Waffen: Magnetron
+
+**Zweck:** Magnetron wie in Yuri's Revenge: Die Waffe hebt ein Fahrzeug an, zieht
+es schwebend zum Schützen und lässt es dort fallen.
+
+**INI** (RULES.INI)
+
+```ini
+[MyMagnetWarhead]
+IsLocomotor=yes             ; Standard no; hebt an, statt Schaden zu machen
+FallDamage=25%              ; Sturzschaden (Anteil der maximalen Stärke); Standard 0 wie YR
+CloakWhileLifted=yes        ; no = gehaltene Fahrzeuge können sich nicht tarnen (wie YR)
+
+[MyVehicle]
+Size=1                      ; muss kleiner sein als Damage= der Waffe
+
+[CombatDamage]
+FallingDamageMultiplier=1.0 ; Schaden an der Umgebung, wenn das Fahrzeug zerschellt
+CurrentStrengthDamage=yes   ; no = mit maximaler Stärke rechnen
+```
+
+**Bedingungen:** Nur Bodenfahrzeuge, Tunnelfahrzeuge nur an der Oberfläche. Gegen Infanterie und Gebäude braucht die
+Einheit eine Zweitwaffe; gegen Fahrzeuge nimmt sie immer die Magnetwaffe (wie YR).
+Ein Fahrzeug kann nur von einem Magnetron gleichzeitig gehalten werden. Bewegt sich der Schütze, fällt das Fahrzeug sofort.
+Auf Fahrzeugen, Gebäuden und unpassierbarem Boden zerschellt es, im Wasser sinkt es.
+Schwebehöhe und Tempo kommen aus `[JumpjetControls]`.
+
+**Abweichung von YR:** Sturzschaden (`FallDamage=`) ist neu, gelandete Flugzeuge
+lassen sich nicht anheben. Noch nicht eingebaut: die magnetische Welle, der Strahl
+ist vorläufig ein Laser.
+
+**Status:** **offen.** Gebaut, noch nicht im Spiel getestet.
+
+**Spielstände:** Neue gespeicherte Daten, ältere Spielstände nicht ladbar.
+
+**Details:** [YR-FEATURES](YR-FEATURES.md#magnetron) ([englisch](YR-FEATURES-EN.md)).
+
+---
+
 ## Sprengköpfe: Strahlung
 
 **Zweck:** Strahlung wie in Yuri's Revenge: Ein Sprengkopf hinterlässt eine
@@ -1073,4 +1113,4 @@ Nur im Commit-Verlauf belegt, ohne eigenes Dokument:
 | [SLAVE-MINER](SLAVE-MINER.md) | [Slave Miner](#slave-miner) |
 | [CUSTOM-PALETTES](CUSTOM-PALETTES.md) | [Eigene Paletten](#eigene-paletten) |
 | [NEW-SUPERWEAPON-TYPES](NEW-SUPERWEAPON-TYPES.md) | [Superwaffen](#superwaffen) |
-| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |
+| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |

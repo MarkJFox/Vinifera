@@ -140,6 +140,113 @@ Die sechs Waffen in `[Weapons]` eintragen und deutlich unterschiedlich machen (z
 5. Gebäude mit `IsGattling=yes` → gleiches Verhalten.
 6. Speichern/Laden in Stufe 3 → bleibt in Stufe 3.
 
+## Magnetron
+
+Stand: 2026-12-28, Branch `feature/magnetron`. Im Spiel getestet. Der Strahl ist vorläufig (violetter Laser), die magnetische Welle aus YR (`IsMagBeam=`) fehlt noch.
+
+Eine Waffe, deren Sprengkopf `IsLocomotor=yes` hat, macht keinen Schaden. Sie hebt ein Fahrzeug an und zieht es schwebend auf eine freie Zelle neben dem Schützen. Dort lässt sie es fallen. Einen Zeitablauf gibt es nicht (wie YR). Früher fällt das Fahrzeug, wenn der Schütze sich bewegt, ein anderes Ziel bekommt, durch EMP oder Strommangel ausfällt oder stirbt.
+
+### Sprengkopf
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `IsLocomotor=` | no | `yes`: hebt Fahrzeuge an, statt Schaden zu machen (wie YR). |
+| `FallDamage=` | 0 | Sturzschaden in Prozent der **maximalen** Stärke, z. B. `25%`. Voll nur aus voller Schwebehöhe, sonst anteilig. Panzerung zählt nicht, der Schaden kann töten. 0 = kein Sturzschaden (wie YR). |
+| `CloakWhileLifted=` | yes | `yes`: Ein tarnfähiges Fahrzeug darf sich tarnen, während es gehalten wird. Das Magnetron verliert es dann und es fällt. `no`: Es kann sich bis zur Landung nicht tarnen (wie YR). |
+
+`Locomotor=` am Sprengkopf (YR) wird nicht gelesen, die Schwebe-Fortbewegung ist fest.
+
+### Technotyp
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `Size=` | 1 | Größe des Fahrzeugs. Die Waffe hebt nur Fahrzeuge an, deren `Size=` **kleiner** ist als ihr `Damage=` (wie YR). |
+
+TS kennt `Size=` nicht. Der Schlüssel ist neu und wirkt nur hier, nicht auf Transporter.
+
+### Rules
+
+| Abschnitt | Schlüssel | Standard | Bedeutung |
+|---|---|---|---|
+| `[CombatDamage]` | `FallingDamageMultiplier=` | 1.0 | Zerschellt das Fahrzeug, bekommt die Umgebung Stärke × diesen Wert als Schaden (`C4Warhead`). 0 = keiner. |
+| `[CombatDamage]` | `CurrentStrengthDamage=` | yes | `yes`: aktuelle Stärke, `no`: maximale Stärke. |
+| `[JumpjetControls]` | `CruiseHeight=`, `Climb=`, `Speed=`, `Acceleration=` | – | Schwebehöhe, Steig- und Zuggeschwindigkeit, gemeinsam mit den Jumpjets. |
+
+### Landung
+
+| Untergrund | Ergebnis |
+|---|---|
+| freie Zelle | überlebt, nimmt `FallDamage=` |
+| Infanterie | wird zerquetscht (auch eigene), das Fahrzeug überlebt |
+| Fahrzeug, Gebäude, Mauer, unpassierbar | Fahrzeug wird zerstört, Schaden an der Umgebung |
+| Wasser | sinkt, wenn es dort nicht fahren kann |
+
+Den Abschuss bekommt das Magnetron.
+
+### Gültige Ziele
+
+Bodenfahrzeuge mit Drive-, Hover-, Walk- oder Mech-Locomotor, auch eigene mit erzwungenem Angriff. Tunnelfahrzeuge nur an der Oberfläche (stehend oder fahrend), nicht beim Graben oder unter der Erde. **Nicht:** Infanterie, Gebäude, Flugzeuge, Jumpjets, Züge, Visceroide, Fahrzeuge unter Iron Curtain, in der Waffenfabrik, beim Abladen, am Carryall oder bereits angehobene. Gegen Infanterie und Gebäude nimmt die Einheit automatisch die Zweitwaffe, falls diese dort wirkt.
+
+Gegen Fahrzeuge nimmt sie **immer** die Magnetwaffe, nie die Zweitwaffe (wie YR). Fahrzeuge, die sich nicht anheben lassen, greift sie also nicht an.
+
+**Mehrere Magnetrons auf ein Fahrzeug** (wie YR): Nur eines kann es halten. Die anderen können es währenddessen nicht angreifen. Nach der Landung kann es erneut angehoben werden, auch von einem anderen Magnetron.
+
+**Abweichung von YR:** Gelandete Flugzeuge lassen sich nicht anheben.
+
+Ein gehaltenes Fahrzeug kann nicht ausgewählt werden, nicht feuern und keine Befehle ausführen. Es verlässt sein Team. Es gilt als fliegend, andere Einheiten brauchen also eine Waffe mit `AA=yes`. Nach der Landung ernten Sammler weiter und Kampffahrzeuge der KI gehen auf Jagd.
+
+### Technisches
+
+- `MagnetLocomotionClass` (`src/new/locomotion/magnetlocomotion.*`) ersetzt den Locomotor beim Treffer. Nach der Landung bekommt das Fahrzeug über `IPiggyback` einen **neuen** Locomotor seines Typs; YR hebt dagegen den alten auf. Von der alten Fahrt bleibt dadurch nichts übrig.
+- Treffer: `BulletClass::Detonate` (Hook 0x00446652), `Explosion_Damage` wird mit 0x004468E6 übersprungen.
+- Auswahlsperre: `TechnoClass::Select` (0x0062F900).
+- Verbindung (`MagnetTarget`, `MagnetSource`) und Schwebezustand werden gespeichert → Spielstände älterer DLLs sind nicht mehr ladbar.
+
+Test:
+```ini
+[Weapons]
+; MagnetBeam und MagnetShake eintragen
+
+[MAGTANK]
+Primary=MagnetBeam
+Secondary=MagnetShake   ; für Gebäude und Infanterie, nie gegen Fahrzeuge
+
+[MagnetBeam]
+Damage=50               ; hebt Size bis 49
+ROF=120
+Range=10
+Projectile=Invisible
+Speed=100
+Warhead=MagnetWH
+
+[MagnetWH]
+IsLocomotor=yes
+FallDamage=25%
+Verses=100%,100%,100%,100%,100%
+
+[MagnetShake]
+Damage=40
+ROF=60
+Range=10
+Projectile=Invisible
+Speed=100
+Warhead=AP
+```
+
+1. Feindliches Fahrzeug angreifen → steigt auf, schwebt heran, fällt neben dem Magnetron, verliert 25 % der maximalen Stärke.
+2. Magnetron während des Ziehens wegbewegen → das Fahrzeug fällt sofort.
+3. Magnetron während des Ziehens zerstören → das Fahrzeug fällt.
+4. Über Infanterie, einem Fahrzeug, einem Gebäude und Wasser fallen lassen → siehe Tabelle „Landung“.
+5. Nach der Landung fahren, auch auf Rampe und Brücke → normale Fahrt, Zelle danach wieder frei.
+6. Zwei Magnetrons nebeneinander mit je einem Ziel → beide Fahrzeuge landen auf verschiedenen Zellen.
+7. Infanterie und Gebäude angreifen → Zweitwaffe.
+8. Während des Ziehens und während des Falls speichern und laden → läuft weiter.
+9. Sammler anheben → erntet nach der Landung weiter.
+10. KI mit Magnetron → greift nur Ziele an, gegen die eine ihrer Waffen wirkt.
+11. Mehrere Magnetrons auf dasselbe Fahrzeug → nur eines hält es, keines feuert die Zweitwaffe darauf, auch nicht beim Abheben oder kurz vor dem Aufprall.
+12. Tunnelfahrzeug an der Oberfläche anheben → fällt normal, kann danach fahren und wieder graben. Beim Graben und unter der Erde kein Angriff.
+13. Tarnfähiges Fahrzeug anheben → mit `CloakWhileLifted=yes` tarnt es sich und fällt, mit `no` bleibt es sichtbar und wird bis zum Magnetron gezogen.
+
 ## Schatten für Türme und Animationen
 
 Stand: 2026-12-27, Branch `feature/shadows`. Im Spiel getestet.

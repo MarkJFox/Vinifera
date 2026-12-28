@@ -140,6 +140,113 @@ Add the six weapons to `[Weapons]` and make them clearly different (e.g. `ROF=` 
 5. Building with `IsGattling=yes` → same behavior.
 6. Save/load in stage 3 → stays in stage 3.
 
+## Magnetron
+
+Status: 2026-12-28, branch `feature/magnetron`. Tested in game. The beam is preliminary (a purple laser); the magnetic wave of YR (`IsMagBeam=`) is still missing.
+
+A weapon whose warhead has `IsLocomotor=yes` does no damage. It lifts a vehicle and pulls it through the air to a free cell beside the firer, where it is dropped. There is no timer (as in YR). The vehicle falls earlier if the firer moves, gets another target, is disabled by EMP or low power, or dies.
+
+### Warhead
+
+| Key | Default | Meaning |
+|---|---|---|
+| `IsLocomotor=` | no | `yes`: lifts vehicles instead of doing damage (as in YR). |
+| `FallDamage=` | 0 | Fall damage in percent of the **maximum** strength, e.g. `25%`. In full only from full hover height, otherwise proportionally less. Ignores armor and can kill. 0 = no fall damage (as in YR). |
+| `CloakWhileLifted=` | yes | `yes`: a vehicle that can cloak may do so while it is held. The Magnetron then loses it and it falls. `no`: it cannot cloak until it has landed (as in YR). |
+
+`Locomotor=` on the warhead (YR) is not read; the hover locomotor is fixed.
+
+### Techno type
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Size=` | 1 | Size of the vehicle. The weapon only lifts vehicles whose `Size=` is **below** its `Damage=` (as in YR). |
+
+TS has no `Size=`. The key is new and only used here, not for transports.
+
+### Rules
+
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| `[CombatDamage]` | `FallingDamageMultiplier=` | 1.0 | If the vehicle is destroyed by the impact, its surroundings take strength × this value as damage (`C4Warhead`). 0 = none. |
+| `[CombatDamage]` | `CurrentStrengthDamage=` | yes | `yes`: current strength, `no`: maximum strength. |
+| `[JumpjetControls]` | `CruiseHeight=`, `Climb=`, `Speed=`, `Acceleration=` | – | Hover height, climb and pull speed, shared with the jumpjets. |
+
+### Landing
+
+| Ground | Result |
+|---|---|
+| free cell | survives, takes `FallDamage=` |
+| infantry | is crushed (own infantry too), the vehicle survives |
+| vehicle, building, wall, impassable | the vehicle is destroyed and damages its surroundings |
+| water | sinks if it cannot drive there |
+
+The Magnetron gets the credit for the kill.
+
+### Valid targets
+
+Ground vehicles with the Drive, Hover, Walk or Mech locomotor, including your own with a forced attack. Subterranean vehicles only on the surface (standing or driving), not while digging or below the ground. **Not:** infantry, buildings, aircraft, jumpjets, trains, visceroids, and vehicles that are under the Iron Curtain, in the war factory, unloading, carried by a carryall or already lifted. Against infantry and buildings the unit uses its secondary weapon, if that one works there.
+
+Against vehicles it **always** uses the magnetic weapon, never the secondary one (as in YR). It therefore does not attack vehicles that cannot be lifted.
+
+**Several Magnetrons on one vehicle** (as in YR): only one can hold it. The others cannot attack it meanwhile. After the landing it can be lifted again, also by another Magnetron.
+
+**Difference from YR:** landed aircraft cannot be lifted.
+
+A held vehicle cannot be selected, fire or follow orders, and leaves its team. It counts as flying, so other units need a weapon with `AA=yes` against it. After the landing, harvesters go back to work and combat vehicles of the computer go hunting.
+
+### Technical notes
+
+- `MagnetLocomotionClass` (`src/new/locomotion/magnetlocomotion.*`) replaces the locomotor on a hit. After the landing the vehicle gets a **new** locomotor of its type through `IPiggyback`, while YR keeps the old one. Nothing of the old move is left that way.
+- Hit: `BulletClass::Detonate` (hook 0x00446652); `Explosion_Damage` is skipped by returning to 0x004468E6.
+- Selection lock: `TechnoClass::Select` (0x0062F900).
+- The link (`MagnetTarget`, `MagnetSource`) and the hover state are saved → saves of older DLLs can no longer be loaded.
+
+Test:
+```ini
+[Weapons]
+; add MagnetBeam and MagnetShake
+
+[MAGTANK]
+Primary=MagnetBeam
+Secondary=MagnetShake   ; for buildings and infantry, never against vehicles
+
+[MagnetBeam]
+Damage=50               ; lifts Size up to 49
+ROF=120
+Range=10
+Projectile=Invisible
+Speed=100
+Warhead=MagnetWH
+
+[MagnetWH]
+IsLocomotor=yes
+FallDamage=25%
+Verses=100%,100%,100%,100%,100%
+
+[MagnetShake]
+Damage=40
+ROF=60
+Range=10
+Projectile=Invisible
+Speed=100
+Warhead=AP
+```
+
+1. Attack an enemy vehicle → it rises, floats over, falls beside the Magnetron and loses 25% of its maximum strength.
+2. Move the Magnetron while it pulls → the vehicle falls at once.
+3. Destroy the Magnetron while it pulls → the vehicle falls.
+4. Drop it over infantry, a vehicle, a building and water → see the "Landing" table.
+5. Drive after the landing, also on a ramp and a bridge → normal movement, the cell is free afterwards.
+6. Two Magnetrons side by side with one target each → both vehicles land on different cells.
+7. Attack infantry and buildings → secondary weapon.
+8. Save and load while pulling and while falling → goes on.
+9. Lift a harvester → it goes on harvesting after the landing.
+10. Computer player with a Magnetron → only attacks targets that one of its weapons works on.
+11. Several Magnetrons on the same vehicle → only one holds it, none fires its secondary weapon at it, not even during the takeoff or right before the impact.
+12. Lift a subterranean vehicle on the surface → it falls normally, can drive and dig again afterwards. No attack while it digs or is below the ground.
+13. Lift a vehicle that can cloak → with `CloakWhileLifted=yes` it cloaks and falls, with `no` it stays visible and is pulled all the way to the Magnetron.
+
 ## Shadows for turrets and animations
 
 Status: 2026-12-27, branch `feature/shadows`. Tested in game.

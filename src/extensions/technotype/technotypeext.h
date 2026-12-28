@@ -579,4 +579,10 @@ public:
     int GattlingEliteStage[GATTLING_STAGES_MAX];
     GattlingWeaponData GattlingWeapons[GATTLING_STAGES_MAX * 2];
     GattlingWeaponData GattlingEliteWeapons[GATTLING_STAGES_MAX * 2];
+
+    /**
+     *  Aftermath: Size of this object. A Magnetron only lifts vehicles whose
+     *  size is below the damage of its weapon, as in Yuri's Revenge.
+     */
+    double Size;
 };

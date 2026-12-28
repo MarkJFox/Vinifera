@@ -59,7 +59,10 @@ WarheadTypeClassExtension::WarheadTypeClassExtension(const WarheadTypeClass *thi
     IsVolumetric(false),
     IsSnapToCellCenter(false),
     RadLevel(0),
-    RadSpread(-1)
+    RadSpread(-1),
+    IsLocomotor(false),
+    IsCloakWhileLifted(true),
+    FallDamage(0.0)
 {
     WarheadTypeExtensions.Add(this);
 }
@@ -192,6 +195,9 @@ void WarheadTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsSnapToCellCenter);
     crc(RadLevel);
     crc(RadSpread);
+    crc(IsLocomotor);
+    crc(IsCloakWhileLifted);
+    crc(FallDamage);
 }
 
 
@@ -324,6 +330,13 @@ bool WarheadTypeClassExtension::Read_INI(CCINIClass &ini)
     RadLevel = ini.Get_Int(ini_name, "RadLevel", RadLevel);
     if (RadLevel < 0) RadLevel = 0;
     RadSpread = ini.Get_Int(ini_name, "RadSpread", RadSpread);
+
+    /**
+     *  Aftermath: Magnetron.
+     */
+    IsLocomotor = ini.Get_Bool(ini_name, "IsLocomotor", IsLocomotor);
+    IsCloakWhileLifted = ini.Get_Bool(ini_name, "CloakWhileLifted", IsCloakWhileLifted);
+    FallDamage = std::max(ini.Get_Float(ini_name, "FallDamage", FallDamage), 0.0);
 
     IsInitialized = true;
 

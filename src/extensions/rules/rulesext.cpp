@@ -188,7 +188,9 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     RadLightFactor(0.1),
     RadTintFactor(1.0),
     RadColor(0, 255, 0),
-    RadSiteWarhead(nullptr)
+    RadSiteWarhead(nullptr),
+    FallingDamageMultiplier(1.0),
+    IsCurrentStrengthDamage(true)
 {
     /**
      *  Due to the changes made when addressing issues #632, 633, and 635, we
@@ -408,6 +410,8 @@ void RulesClassExtension::Object_CRC(CRCEngine &crc) const
     crc(RadLightDelay);
     crc(RadLevelFactor);
     crc(RadSiteWarhead != nullptr);
+    crc(FallingDamageMultiplier);
+    crc(IsCurrentStrengthDamage);
 }
 
 
@@ -1053,6 +1057,8 @@ bool RulesClassExtension::CombatDamage(CCINIClass & ini)
     BuildingFlameSpawnBlockFrames = ini.Get_Int(COMBATDAMAGE, "BuildingFlameSpawnBlockFrames", BuildingFlameSpawnBlockFrames);
     IsUseBridgeHealth = ini.Get_Bool(COMBATDAMAGE, "UseBridgeHealth", IsUseBridgeHealth);
     BridgeArmor = ini.Get_ArmorType(COMBATDAMAGE, "BridgeArmor", BridgeArmor);
+    FallingDamageMultiplier = ini.Get_Float(COMBATDAMAGE, "FallingDamageMultiplier", FallingDamageMultiplier);
+    IsCurrentStrengthDamage = ini.Get_Bool(COMBATDAMAGE, "CurrentStrengthDamage", IsCurrentStrengthDamage);
 
     return true;
 }

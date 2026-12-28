@@ -69,6 +69,10 @@ class TechnoClassExtension : public RadioClassExtension,
         void Gap_Generator_AI();
         void Gattling_AI();
         WeaponInfoStruct *Gattling_Weapon(WeaponSlotType slot) const;
+        void Magnet_AI();
+        void Magnet_Release(bool drop_target);
+        const WeaponTypeClass *Magnet_Weapon(WeaponSlotType *slot = nullptr) const;
+        bool Is_Magnet_Cloak_Blocked() const;
 
     private:
         const TechnoTypeClass *Techno_Type_Class() const;
@@ -157,6 +161,23 @@ class TechnoClassExtension : public RadioClassExtension,
          */
         int GattlingStage;
         int GattlingValue;
+
+        /**
+         *  Aftermath: The vehicle this object holds with a warhead that has
+         *  IsLocomotor=yes (Magnetron).
+         */
+        TechnoClass *MagnetTarget;
+
+        /**
+         *  Aftermath: The Magnetron that lifted this vehicle. Stays set during
+         *  the fall, it gets the credit for the kill.
+         */
+        TechnoClass *MagnetSource;
+
+        /**
+         *  Aftermath: Is this vehicle held in the air or falling?
+         */
+        bool IsMagnetLifted;
 };
 
 
