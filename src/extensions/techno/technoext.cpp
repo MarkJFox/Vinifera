@@ -23,7 +23,6 @@
 #include "foot.h"
 #include "house.h"
 #include "houseext.h"
-#include "laserdraw.h"
 #include "mouse.h"
 #include "rules.h"
 #include "rulesext.h"
@@ -46,7 +45,10 @@
 #include "voc.h"
 #include "warheadtype.h"
 #include "warheadtypeext.h"
+#include "wave.h"
+#include "waveext.h"
 #include "weapontype.h"
+#include "weapontypeext.h"
 #include "wwcrc.h"
 
 #include <algorithm>
@@ -1123,10 +1125,11 @@ void TechnoClassExtension::Magnet_AI()
 
     TechnoClass *techno = This();
     WeaponSlotType slot = WEAPON_SLOT_PRIMARY;
+    const WeaponTypeClass *weapon = Magnet_Weapon(&slot);
 
     bool release = techno->TarCom != MagnetTarget || techno->Is_Immobilized() || IsMagnetLifted ||
         MagnetTarget->IsInLimbo || Extension::Fetch(MagnetTarget)->MagnetSource != techno ||
-        Magnet_Weapon(&slot) == nullptr;
+        weapon == nullptr;
 
     if (techno->RTTI == RTTI_BUILDING) {
         release |= !static_cast<BuildingClass *>(techno)->Is_Powered_On();
@@ -1140,11 +1143,38 @@ void TechnoClassExtension::Magnet_AI()
         return;
     }
 
+    if (Extension::Fetch(weapon)->IsMagBeam && !weapon->IsSonic) {
+        Magnetic_Beam(MagnetTarget, weapon, slot);
+    }
+}
+
+
+/**
+ *  Aftermath: Shows the magnetic beam of a weapon with IsMagBeam=yes. Keeps the
+ *  beam that is already on this target.
+ *
+ *  @author: Aftermath
+ */
+void TechnoClassExtension::Magnetic_Beam(AbstractClass *target, const WeaponTypeClass *weapon, WeaponSlotType slot)
+{
+    TechnoClass *techno = This();
+
+    if (techno->TarCom != target && MagnetTarget != target) {
+        return;
+    }
+
+    const WaveClass *old_wave = techno->Wave;
+    if (old_wave != nullptr && old_wave->field_CC && old_wave->xTarget == target && Extension::Fetch(old_wave)->IsMagneticBeam) {
+        return;
+    }
+
     /**
-     *  Preliminary beam, until the magnetic wave of Yuri's Revenge is in.
+     *  An older beam fades out on its own.
      */
-    new LaserDrawClass(techno->Fire_Coord(slot), MagnetTarget->Center_Coord(), 0, true,
-        RGBClass(200, 120, 255), RGBClass(110, 40, 200), RGBClass(60, 20, 60), 2, false, false, 1.0f, 1.0f);
+    WaveClass *wave = WaveClassExtension::Create_Magnetic_Beam(techno, target, weapon, slot);
+    if (wave != nullptr) {
+        techno->Wave = wave;
+    }
 }
 
 

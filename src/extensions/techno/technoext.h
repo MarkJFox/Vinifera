@@ -71,6 +71,7 @@ class TechnoClassExtension : public RadioClassExtension,
         WeaponInfoStruct *Gattling_Weapon(WeaponSlotType slot) const;
         void Magnet_AI();
         void Magnet_Release(bool drop_target);
+        void Magnetic_Beam(AbstractClass *target, const WeaponTypeClass *weapon, WeaponSlotType slot);
         const WeaponTypeClass *Magnet_Weapon(WeaponSlotType *slot = nullptr) const;
         bool Is_Magnet_Cloak_Blocked() const;
 

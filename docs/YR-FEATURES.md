@@ -142,7 +142,7 @@ Die sechs Waffen in `[Weapons]` eintragen und deutlich unterschiedlich machen (z
 
 ## Magnetron
 
-Stand: 2026-12-28, Branch `feature/magnetron`. Im Spiel getestet. Der Strahl ist vorläufig (violetter Laser), die magnetische Welle aus YR (`IsMagBeam=`) fehlt noch.
+Stand: 2026-12-28, Branch `feature/magnetron`. Im Spiel getestet. Den sichtbaren Strahl schaltet `IsMagBeam=yes` an der Waffe ein, siehe [Magnetstrahl](#magnetstrahl-und-schallstrahl).
 
 Eine Waffe, deren Sprengkopf `IsLocomotor=yes` hat, macht keinen Schaden. Sie hebt ein Fahrzeug an und zieht es schwebend auf eine freie Zelle neben dem Schützen. Dort lässt sie es fallen. Einen Zeitablauf gibt es nicht (wie YR). Früher fällt das Fahrzeug, wenn der Schütze sich bewegt, ein anderes Ziel bekommt, durch EMP oder Strommangel ausfällt oder stirbt.
 
@@ -218,6 +218,7 @@ Range=10
 Projectile=Invisible
 Speed=100
 Warhead=MagnetWH
+IsMagBeam=yes
 
 [MagnetWH]
 IsLocomotor=yes
@@ -231,6 +232,7 @@ Range=10
 Projectile=Invisible
 Speed=100
 Warhead=AP
+IsMagBeam=yes
 ```
 
 1. Feindliches Fahrzeug angreifen → steigt auf, schwebt heran, fällt neben dem Magnetron, verliert 25 % der maximalen Stärke.
@@ -246,6 +248,78 @@ Warhead=AP
 11. Mehrere Magnetrons auf dasselbe Fahrzeug → nur eines hält es, keines feuert die Zweitwaffe darauf, auch nicht beim Abheben oder kurz vor dem Aufprall.
 12. Tunnelfahrzeug an der Oberfläche anheben → fällt normal, kann danach fahren und wieder graben. Beim Graben und unter der Erde kein Angriff.
 13. Tarnfähiges Fahrzeug anheben → mit `CloakWhileLifted=yes` tarnt es sich und fällt, mit `no` bleibt es sichtbar und wird bis zum Magnetron gezogen.
+
+## Magnetstrahl und Schallstrahl
+
+Stand: 2026-12-29, Branch `feature/magnetron`. Im Spiel getestet.
+
+Der Magnetstrahl aus YR ist eine zweite Art der Schallwelle (`IsSonic=`): dieselbe Verzerrung des Bildes, aber schmaler und violett. Unterschiede:
+
+| | `IsSonic=yes` | `IsMagBeam=yes` |
+|---|---|---|
+| Breite | 200 Lepton | 100 Lepton |
+| Farbe | grün-blau | violett |
+| Dauer | höchstens 80 Frames, Reichweite rund 8,5 Zellen | solange das Fahrzeug gehalten wird, sonst solange das Ziel angegriffen wird und in Reichweite ist |
+| Schaden unterwegs | ja (`AmbientDamage=`) | nein |
+| Richtung | Schütze → Ziel | bei Fahrzeugen Ziel → Schütze, sonst Schütze → Ziel |
+
+Näher als 240 Lepton (knapp eine Zelle) entsteht kein Strahl (wie YR). `IsMagBeam=` ist nur die Optik und funktioniert an jeder Waffe. Angehoben wird allein durch `IsLocomotor=` am Sprengkopf. Ohne `IsMagBeam=yes` ist ein Magnetron **ohne sichtbaren Strahl**. Hat eine Waffe beides, gilt `IsSonic=`.
+
+### Waffe
+
+Alle Schlüssel `SonicBeam…` gelten für beide Strahlen. Vorlage: Vinifera [PR 548](https://github.com/Vinifera-Developers/Vinifera/pull/548).
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `IsMagBeam=` | no | `yes`: Magnetstrahl. |
+| `SonicBeamColor=` | – | Farbe `R,G,B`. Ohne den Schlüssel bleibt die Tönung der Strahlart. |
+| `SonicBeamAlpha=` | 0.5 | Deckkraft von `SonicBeamColor=`, 0.0 bis 1.0. |
+| `SonicBeamIsClear=` | no | `yes`: keine Farbe, nur Verzerrung. |
+| `SonicBeamSineDuration=` | 0.125 (Magnet: 0.1) | Dichte und Tempo der Wellen. Größer = enger. 0.01 bis 3.0. |
+| `SonicBeamSineAmplitude=` | 12.0 | Stärke der Wellen. Werte über 9 werden gekappt. |
+| `SonicBeamOffset=` | 0.49 | Wird zur Welle addiert. |
+| `SonicBeamSurfacePattern=` | circle | Form der Wellen: `circle`, `ellipse`, `rhombus`, `square`. |
+| `SonicBeamSinePattern=` | circle | Verlauf der Wellen: `circle` (Sinus), `square`, `sawtooth`, `triangle`. |
+| `SonicBeamStartPinLeft=`, `SonicBeamStartPinRight=` | 30,-100,0 und 30,100,0 (Magnet: 0,-50,0 und 0,50,0) | Ecken am Anfang des Strahls in Lepton. X längs, Y quer. |
+| `SonicBeamEndPinLeft=`, `SonicBeamEndPinRight=` | -30,-100,0 und -30,100,0 (Magnet: 0,-50,0 und 0,50,0) | Ecken am Ende des Strahls. Z wird ignoriert. |
+
+**Abweichungen von PR 548:**
+
+- `SonicBeamAlpha=` ist eine echte Deckkraft. Im PR änderte der Wert nur die Helligkeit.
+- Die Standardwerte der Pins haben andere Vorzeichen, damit ein Strahl ohne diese Schlüssel aussieht wie im Original.
+- Die Muster `ellipse`, `rhombus`, `square`, `sawtooth` und `triangle` sind neu berechnet, die Formeln im PR ergaben fast keine Wellen.
+
+**Bildrand:** Der Strahl übernimmt keine Pixel mehr von außerhalb des Bildes. Das Original tut das und kann dabei abstürzen, wenn ein Disruptor am Bildrand feuert. Das gilt für jeden Schallstrahl, auch ohne neue Schlüssel.
+
+**Abweichung von YR:** Die Wellen laufen ohne Sprung durch (YR setzt den Zähler ungenau zurück). Der Strahl endet auch, wenn das Ziel außer Reichweite gerät.
+
+### Technisches
+
+- Der Magnetstrahl ist für das Spiel eine `WAVE_SONIC`; `WaveClassExtension` merkt sich Waffe und Art. Eigene Logik über die Hooks 0x00671B00 (`AI`) und 0x00672AA0 (`Wave_Shape_AI`).
+- Zeichnen: `Set_Sonic_Pixel` (0x00670370) ist ersetzt, vorbereitet in 0x00670F34. Größe: 0x00672171. Abschuss: `TechnoClass::Fire_At`, 0x00631193.
+- Neue gespeicherte Daten → Spielstände älterer DLLs sind nicht mehr ladbar.
+
+Test:
+```ini
+[MagnetBeam]
+IsMagBeam=yes
+
+[MagnetShake]
+IsMagBeam=yes
+
+[SonicZap]                  ; Waffe des Disruptors, IsSonic=yes
+SonicBeamColor=255,80,0
+SonicBeamAlpha=0.6
+```
+
+1. Fahrzeug anheben → violetter Strahl wächst vom Fahrzeug zum Magnetron, folgt ihm und verblasst beim Fallenlassen.
+2. Gebäude angreifen → Strahl vom Magnetron zum Gebäude, bleibt zwischen den Schüssen stehen, verschwindet bei Stopp oder Zerstörung.
+3. Einheiten zwischen Magnetron und Ziel → nehmen keinen Schaden durch den Strahl.
+4. Magnetron während des Ziehens zerstören oder bewegen → Strahl verblasst.
+5. Beim Ziehen speichern und laden → Strahl ist noch da.
+6. Disruptor ohne neue Schlüssel → sieht aus wie bisher, macht Schaden.
+7. Disruptor und Magnetron an allen vier Bildrändern feuern lassen → kein Absturz, keine Bildfehler.
+8. `SonicBeamColor`, `SonicBeamIsClear`, Pins und Muster einzeln ausprobieren.
 
 ## Schatten für Türme und Animationen
 

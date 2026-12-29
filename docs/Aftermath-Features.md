@@ -54,6 +54,7 @@ mit welchem Schritt die Grenze eingeführt wurde.
   - [Veinhole-Todesanimation und Sinkgeschwindigkeit](#veinhole-todesanimation-und-sinkgeschwindigkeit)
 - [Waffen: Gatling](#waffen-gatling)
 - [Waffen: Magnetron](#waffen-magnetron)
+- [Waffen: Magnetstrahl und Schallstrahl](#waffen-magnetstrahl-und-schallstrahl)
 - [Sprengköpfe: Strahlung](#sprengköpfe-strahlung)
 - [Grafik](#grafik)
   - [Eigene Paletten](#eigene-paletten)
@@ -759,14 +760,56 @@ Auf Fahrzeugen, Gebäuden und unpassierbarem Boden zerschellt es, im Wasser sink
 Schwebehöhe und Tempo kommen aus `[JumpjetControls]`.
 
 **Abweichung von YR:** Sturzschaden (`FallDamage=`) ist neu, gelandete Flugzeuge
-lassen sich nicht anheben. Noch nicht eingebaut: die magnetische Welle, der Strahl
-ist vorläufig ein Laser.
+lassen sich nicht anheben. Den sichtbaren Strahl schaltet `IsMagBeam=yes` ein, siehe
+[Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl).
 
-**Status:** **offen.** Gebaut, noch nicht im Spiel getestet.
+**Status:** Im Spiel getestet.
 
 **Spielstände:** Neue gespeicherte Daten, ältere Spielstände nicht ladbar.
 
 **Details:** [YR-FEATURES](YR-FEATURES.md#magnetron) ([englisch](YR-FEATURES-EN.md)).
+
+---
+
+## Waffen: Magnetstrahl und Schallstrahl
+
+**Zweck:** Der violette Magnetstrahl aus Yuri's Revenge und Einstellungen für das
+Aussehen des Schallstrahls (Disruptor). Vorlage für die `SonicBeam…`-Schlüssel ist
+Vinifera [PR 548](https://github.com/Vinifera-Developers/Vinifera/pull/548).
+
+**INI** (RULES.INI)
+
+```ini
+[MyWeapon]
+IsMagBeam=yes                       ; Magnetstrahl; Standard no
+
+; für IsSonic=yes und IsMagBeam=yes, alle optional
+SonicBeamColor=255,80,0             ; ohne: Tönung der Strahlart
+SonicBeamAlpha=0.5                  ; Deckkraft der Farbe
+SonicBeamIsClear=no                 ; yes = nur Verzerrung, keine Farbe
+SonicBeamSineDuration=0.125         ; Dichte und Tempo der Wellen
+SonicBeamSineAmplitude=12.0         ; Stärke der Wellen
+SonicBeamOffset=0.49
+SonicBeamSurfacePattern=circle      ; circle, ellipse, rhombus, square
+SonicBeamSinePattern=circle         ; circle, square, sawtooth, triangle
+SonicBeamStartPinLeft=30,-100,0     ; Ecken in Lepton: längs, quer
+SonicBeamStartPinRight=30,100,0
+SonicBeamEndPinLeft=-30,-100,0
+SonicBeamEndPinRight=-30,100,0
+```
+
+**Bedingungen:** `IsMagBeam=` ist nur die Optik, der Strahl macht unterwegs keinen
+Schaden. Er bleibt, solange das Fahrzeug gehalten oder das Ziel angegriffen wird.
+Näher als 240 Lepton entsteht kein Strahl (wie YR).
+
+**Fehlerbehebung:** Schallstrahlen lesen keine Pixel mehr außerhalb des Bildes
+(möglicher Absturz am Bildrand).
+
+**Status:** Im Spiel getestet.
+
+**Spielstände:** Neue gespeicherte Daten, ältere Spielstände nicht ladbar.
+
+**Details:** [YR-FEATURES](YR-FEATURES.md#magnetstrahl-und-schallstrahl) ([englisch](YR-FEATURES-EN.md)).
 
 ---
 
@@ -1113,4 +1156,4 @@ Nur im Commit-Verlauf belegt, ohne eigenes Dokument:
 | [SLAVE-MINER](SLAVE-MINER.md) | [Slave Miner](#slave-miner) |
 | [CUSTOM-PALETTES](CUSTOM-PALETTES.md) | [Eigene Paletten](#eigene-paletten) |
 | [NEW-SUPERWEAPON-TYPES](NEW-SUPERWEAPON-TYPES.md) | [Superwaffen](#superwaffen) |
-| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |
+| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |
