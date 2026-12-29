@@ -58,8 +58,9 @@ MagnetLocomotionClass::MagnetLocomotionClass() :
     DestinationCoord(COORD_NONE),
     CurrentSpeed(0.0),
     FallSpeed(0),
+    BounceSpeed(0),
     FallHeight(0),
-    FallDamage(0.0)
+    Warhead(WARHEAD_NONE)
 {
 }
 
@@ -110,13 +111,43 @@ IFACEMETHODIMP_(Coord) MagnetLocomotionClass::Head_To_Coord()
 /**
  *  The height of the ground below, or of the bridge if the vehicle is above it.
  */
-int MagnetLocomotionClass::Floor_Height(const Coord &coord) const
+int MagnetLocomotionClass::Floor_Height(const Coord &coord)
 {
     int floor = Map.Get_Height_GL(coord);
     if (Map[coord].IsUnderBridge && coord.Z >= floor + BRIDGE_LEPTON_HEIGHT) {
         floor += BRIDGE_LEPTON_HEIGHT;
     }
     return floor;
+}
+
+
+/**
+ *  How far a Magnetron has this object off the ground or bridge. 0 if it stands
+ *  there or is not lifted.
+ */
+int MagnetLocomotionClass::Lifted_Height(const FootClass *foot)
+{
+    if (!Extension::Fetch(static_cast<const TechnoClass *>(foot))->IsMagnetLifted) {
+        return 0;
+    }
+    return std::max(foot->PositionCoord.Z - Floor_Height(foot->PositionCoord), 0);
+}
+
+
+/**
+ *  Did a Magnetron drop this object, and it now bounces on the ground?
+ */
+bool MagnetLocomotionClass::Is_Bouncing(const FootClass *foot)
+{
+    if (!Extension::Fetch(static_cast<const TechnoClass *>(foot))->IsMagnetLifted) {
+        return false;
+    }
+
+    /**
+     *  A lifted object always has this locomotor.
+     */
+    const ILocomotion *locomotion = foot->Locomotion;
+    return locomotion != nullptr && static_cast<const MagnetLocomotionClass *>(locomotion)->State == STATE_BOUNCING;
 }
 
 
@@ -128,6 +159,67 @@ IFACEMETHODIMP_(LayerType) MagnetLocomotionClass::In_Which_Layer()
         return LAYER_GROUND;
     }
     return height < Rule->JumpjetCruiseHeight ? LAYER_AIR : LAYER_TOP;
+}
+
+
+/**
+ *  Shows the vehicle tilted while it rocks after the impact, as the drive
+ *  locomotor does.
+ */
+IFACEMETHODIMP_(Matrix3D) MagnetLocomotionClass::Draw_Matrix(int *key)
+{
+    if (State != STATE_BOUNCING) {
+        return LocomotionClass::Draw_Matrix(key);
+    }
+
+    /**
+     *  The shadow lies on the slope of the ground, and so does the vehicle.
+     *  Hover vehicles stay level.
+     */
+    const bool level = LinkedTo->TClass->Locomotor == __uuidof(HoverLocomotionClass);
+
+    const float forwards = LinkedTo->AngleRotatedForwards;
+    const float sideways = LinkedTo->AngleRotatedSideways;
+    if (std::fabs(forwards) < 0.005f && std::fabs(sideways) < 0.005f) {
+        return level ? LocomotionClass::Draw_Matrix(key) : LocomotionClass::Shadow_Matrix(key);
+    }
+
+    if (key != nullptr) {
+        *key = -1;
+    }
+
+    /**
+     *  Tilt over the lower edge instead of the center. The fields are half the
+     *  size of the voxel body, set when the game loads it.
+     */
+    const float length = float(LinkedTo->TClass->field_200);
+    const float width = float(LinkedTo->TClass->field_1F8);
+    const float shift_x = length - std::cos(forwards) * length;
+    const float shift_y = width - std::cos(sideways) * width;
+
+    Matrix3D lift(true);
+    lift.Translate_Z(std::fabs(std::sin(sideways)) * width + std::fabs(std::sin(forwards)) * length);
+
+    Matrix3D tilt(true);
+    tilt.Translate_X(forwards < 0.0f ? -shift_x : shift_x);
+    tilt.Translate_Y(sideways > 0.0f ? -shift_y : shift_y);
+    tilt.Rotate_X(sideways);
+    tilt.Rotate_Y(forwards);
+
+    const Matrix3D base = level ? LocomotionClass::Draw_Matrix(key) : LocomotionClass::Shadow_Matrix(key);
+    return lift * base * tilt;
+}
+
+
+/**
+ *  A vehicle that is taken off the map while it bounces frees its cell. The
+ *  game itself only does so for objects on the ground.
+ */
+IFACEMETHODIMP_(void) MagnetLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+{
+    if (State == STATE_BOUNCING && mark == MARK_UP) {
+        LinkedTo->Clear_Occupy_Bit(DestinationCoord);
+    }
 }
 
 
@@ -235,6 +327,10 @@ IFACEMETHODIMP_(bool) MagnetLocomotionClass::Process()
             Process_Falling();
             break;
 
+        case STATE_BOUNCING:
+            Process_Bouncing();
+            break;
+
         default:
             break;
     }
@@ -337,6 +433,50 @@ void MagnetLocomotionClass::Process_Falling()
 
 
 /**
+ *  The vehicle bounces off the ground, lower each time. Its cell stays reserved
+ *  meanwhile.
+ */
+void MagnetLocomotionClass::Process_Bouncing()
+{
+    if (BounceSpeed > 0) {
+        Coord coord = DestinationCoord;
+        FallSpeed++;
+        coord.Z = LinkedTo->PositionCoord.Z - FallSpeed;
+
+        if (coord.Z > DestinationCoord.Z) {
+            Move(coord);
+            LinkedTo->Set_Occupy_Bit(DestinationCoord);
+            return;
+        }
+
+        /**
+         *  On the ground again.
+         */
+        Move(DestinationCoord);
+        LinkedTo->Set_Occupy_Bit(DestinationCoord);
+        BounceSpeed = BounceSpeed * 2 / 5;
+        if (BounceSpeed < 4) {
+            BounceSpeed = 0;
+        }
+        FallSpeed = -BounceSpeed;
+        if (BounceSpeed > 0) {
+            return;
+        }
+    }
+
+    /**
+     *  Only the drive locomotor shows the rest of the rocking by itself.
+     */
+    if (LinkedTo->TClass->Locomotor != __uuidof(DriveLocomotionClass) && ++FallSpeed < 60 &&
+        (LinkedTo->RockingForwardsPerFrame != 0.0f || LinkedTo->RockingSidewaysPerFrame != 0.0f)) {
+        return;
+    }
+
+    Finish();
+}
+
+
+/**
  *  The vehicle hits the ground. The results are those of Yuri's Revenge: it is
  *  destroyed on vehicles, buildings and impassable ground, sinks in water,
  *  crushes infantry and otherwise survives.
@@ -422,6 +562,8 @@ void MagnetLocomotionClass::Land()
     LinkedTo->Set_Occupy_Bit(coord);
     LinkedTo->Assign_Destination(nullptr);
 
+    const WarheadTypeClassExtension *warhead = Warhead != WARHEAD_NONE ? Extension::Fetch(Warheads[Warhead]) : nullptr;
+
     /**
      *  Fall damage in relation to the height. No armor, it is no weapon.
      */
@@ -429,12 +571,88 @@ void MagnetLocomotionClass::Land()
     extension->MagnetSource = nullptr;
     const int cruise = std::max(Rule->JumpjetCruiseHeight, 2 * LEVEL_LEPTON_H);
     const double share = std::min(double(FallHeight) / cruise, 1.0);
-    int damage = int(FallDamage * share * LinkedTo->TClass->MaxStrength);
+    int damage = warhead != nullptr ? int(warhead->FallDamage * share * LinkedTo->TClass->MaxStrength) : 0;
     if (damage > 0) {
         LinkedTo->Take_Damage(damage, 0, Rule->C4Warhead, source, true);
         if (!LinkedTo->IsActive || LinkedTo->IsInLimbo || LinkedTo->Strength <= 0 || unit->DeathCounter >= 0) {
             return;
         }
+    }
+
+    if (warhead != nullptr) {
+        Impact(warhead, share);
+        if (State == STATE_BOUNCING) {
+            return;
+        }
+    }
+
+    Finish();
+}
+
+
+/**
+ *  The visible part of the impact. A fall from a low height does less.
+ */
+void MagnetLocomotionClass::Impact(const WarheadTypeClassExtension *warhead, double share)
+{
+    const Coord coord = LinkedTo->PositionCoord;
+
+    if (warhead->FallAnim != nullptr) {
+        new AnimClass(warhead->FallAnim, coord);
+    }
+    if (warhead->FallSound != VOC_NONE) {
+        Static_Sound(warhead->FallSound, coord);
+    }
+
+    /**
+     *  Tilt to a random side. The game lets it swing back.
+     */
+    const bool rocks = warhead->FallRocking > 0.0 && LinkedTo->TClass->IsVoxel;
+    if (rocks) {
+        const double speed = std::min(0.03 * warhead->FallRocking * share, 0.1);
+        const double angle = Random_Pick(0, 359) * 3.14159265358979 / 180.0;
+        LinkedTo->AngleRotatedForwards = 0.0f;
+        LinkedTo->AngleRotatedSideways = 0.0f;
+        LinkedTo->RockingForwardsPerFrame = float(speed * std::cos(angle));
+        LinkedTo->RockingSidewaysPerFrame = float(speed * std::sin(angle));
+    }
+
+    /**
+     *  FallSpeed is the speed of the impact.
+     */
+    BounceSpeed = warhead->IsFallBounce ? std::min(FallSpeed * 2 / 5, 14) : 0;
+    if (BounceSpeed < 4) {
+        BounceSpeed = 0;
+    }
+    if (BounceSpeed == 0 && !rocks) {
+        return;
+    }
+
+    /**
+     *  Still no orders until it lies still.
+     */
+    FallSpeed = -BounceSpeed;
+    DestinationCoord = coord;
+    State = STATE_BOUNCING;
+    Extension::Fetch(static_cast<TechnoClass *>(LinkedTo))->IsMagnetLifted = true;
+}
+
+
+/**
+ *  The vehicle lies still and can be used again.
+ */
+void MagnetLocomotionClass::Finish()
+{
+    UnitClass *unit = static_cast<UnitClass *>(LinkedTo);
+
+    State = STATE_LANDED;
+    Extension::Fetch(static_cast<TechnoClass *>(LinkedTo))->IsMagnetLifted = false;
+
+    /**
+     *  Destroyed while it bounced.
+     */
+    if (LinkedTo->Strength <= 0 || unit->DeathCounter >= 0) {
+        return;
     }
 
     /**
@@ -635,7 +853,7 @@ bool MagnetLocomotionClass::Bullet_Detonated(BulletClass *bullet)
 
     const WeaponTypeClass *weapon = source_ext->Magnet_Weapon();
     if (weapon != nullptr && Can_Lift(source, bullet->TarCom, weapon)) {
-        Lift(source, static_cast<UnitClass *>(bullet->TarCom), warhead_ext->FallDamage);
+        Lift(source, static_cast<UnitClass *>(bullet->TarCom), bullet->Warhead);
     }
     return true;
 }
@@ -644,7 +862,7 @@ bool MagnetLocomotionClass::Bullet_Detonated(BulletClass *bullet)
 /**
  *  Takes the vehicle off the ground.
  */
-bool MagnetLocomotionClass::Lift(TechnoClass *source, FootClass *target, double fall_damage)
+bool MagnetLocomotionClass::Lift(TechnoClass *source, FootClass *target, const WarheadTypeClass *warhead)
 {
     ILocomotionPtr locomotion;
     if (FAILED(locomotion.CreateInstance(__uuidof(MagnetLocomotionClass)))) {
@@ -687,7 +905,7 @@ bool MagnetLocomotionClass::Lift(TechnoClass *source, FootClass *target, double 
     locomotion->Link_To_Object(target);
     MagnetLocomotionClass *magnet = static_cast<MagnetLocomotionClass *>(static_cast<ILocomotion *>(locomotion));
     magnet->DestinationCoord = Landing_Spot(source, target);
-    magnet->FallDamage = fall_damage;
+    magnet->Warhead = WarheadType(Warheads.ID(const_cast<WarheadTypeClass *>(warhead)));
 
     target->Locomotion = locomotion;
 

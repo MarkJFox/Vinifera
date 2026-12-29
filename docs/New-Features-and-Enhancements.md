@@ -2308,6 +2308,8 @@ EliteWeaponN=       ; WeaponType, the same for elite objects; defaults to Weapon
 - The vehicle is destroyed on vehicles, buildings and impassable ground, sinks in water, crushes infantry and otherwise survives, minus the optional `FallDamage`.
 - Against vehicles the unit always uses this weapon, never its other one. Only one Magnetron can hold a vehicle at a time.
 - Hover height and speed come from `[JumpjetControls]`.
+- A vehicle that survives the fall bounces and rocks.
+- Lifted shape (SHP) vehicles cast their silhouette on the ground, like jumpjet infantry.
 - `IsMagBeam=yes` on the weapon turns on the visible beam, see below.
 - Status: tested in game. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
 
@@ -2317,6 +2319,10 @@ In `RULES.INI`:
 IsLocomotor=no               ; boolean, does this warhead lift vehicles instead of damaging them?
 FallDamage=0                 ; float or percentage, share of the maximum strength lost by a fall from full height
 CloakWhileLifted=yes         ; boolean, can a lifted vehicle cloak? The firer loses it then and it falls.
+FallBounce=yes               ; boolean, does a dropped vehicle bounce after the impact?
+FallRocking=1.0              ; float, strength of the rocking after the impact, 0 turns it off. Voxel vehicles only
+FallAnim=                    ; AnimType, played on the ground at the impact. Must not loop endlessly
+FallSound=                   ; VocType, sound of the impact
 
 [SOMETECHNO]                 ; TechnoType
 Size=1                       ; float, only weapons with a higher Damage can lift this vehicle

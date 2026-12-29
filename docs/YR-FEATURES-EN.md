@@ -153,6 +153,10 @@ A weapon whose warhead has `IsLocomotor=yes` does no damage. It lifts a vehicle 
 | `IsLocomotor=` | no | `yes`: lifts vehicles instead of doing damage (as in YR). |
 | `FallDamage=` | 0 | Fall damage in percent of the **maximum** strength, e.g. `25%`. In full only from full hover height, otherwise proportionally less. Ignores armor and can kill. 0 = no fall damage (as in YR). |
 | `CloakWhileLifted=` | yes | `yes`: a vehicle that can cloak may do so while it is held. The Magnetron then loses it and it falls. `no`: it cannot cloak until it has landed (as in YR). |
+| `FallBounce=` | yes | The vehicle bounces once or twice after the impact. |
+| `FallRocking=` | 1.0 | Strength of the rocking after the impact, 0 = off. Voxel vehicles only. |
+| `FallAnim=` | – | Animation on the ground at the impact, e.g. dust. It has to end by itself (no endless loop). |
+| `FallSound=` | – | Sound of the impact. |
 
 `Locomotor=` on the warhead (YR) is not read; the hover locomotor is fixed.
 
@@ -183,6 +187,18 @@ TS has no `Size=`. The key is new and only used here, not for transports.
 
 The Magnetron gets the credit for the kill.
 
+### Shadow of lifted vehicles
+
+Status: 2026-12-29, branch `feature/magnetron-impact`. Tested in game.
+
+The shadow stays on the ground (or on the bridge) while the vehicle rises. For voxel vehicles the game does so itself. Shape (SHP) vehicles in the air get the same shadow as jumpjet infantry: their darkened picture on the ground. The shadow from the shape file is only drawn on the ground and while the vehicle bounces. For shape vehicles with a turret the shadow only shows the body. There is no key for this.
+
+### Impact
+
+Status: 2026-12-29, branch `feature/magnetron-impact`. Tested in game. YR does not have this effect.
+
+If the vehicle survives the fall, it bounces and tilts to a random side until it has settled. The lower the fall, the weaker the effect. `FallAnim=`, `FallSound=`, fall damage and crushed infantry only happen at the first impact. Until it lies still (a good second), the vehicle takes no orders, does not fire and cannot be lifted again. Its cell stays reserved meanwhile. A vehicle that is destroyed or sinks shows none of these effects.
+
 ### Valid targets
 
 Ground vehicles with the Drive, Hover, Walk or Mech locomotor, including your own with a forced attack. Subterranean vehicles only on the surface (standing or driving), not while digging or below the ground. **Not:** infantry, buildings, aircraft, jumpjets, trains, visceroids, and vehicles that are under the Iron Curtain, in the war factory, unloading, carried by a carryall or already lifted. Against infantry and buildings the unit uses its secondary weapon, if that one works there.
@@ -200,6 +216,8 @@ A held vehicle cannot be selected, fire or follow orders, and leaves its team. I
 - `MagnetLocomotionClass` (`src/new/locomotion/magnetlocomotion.*`) replaces the locomotor on a hit. After the landing the vehicle gets a **new** locomotor of its type through `IPiggyback`, while YR keeps the old one. Nothing of the old move is left that way.
 - Hit: `BulletClass::Detonate` (hook 0x00446652); `Explosion_Damage` is skipped by returning to 0x004468E6.
 - Selection lock: `TechnoClass::Select` (0x0062F900).
+- Shadow: hooks 0x00635276 (`TechnoClass::Techno_Draw_Object`) and 0x00653236 (`UnitClass::Unit_Draw_Shape`), plus the `Draw_Shape` calls 0x006352ED, 0x0063538D, 0x006354A8 and 0x00653282.
+- Impact: state `STATE_BOUNCING`. The rocking is calculated by `TechnoClass::Rocking_AI` of the game.
 - The link (`MagnetTarget`, `MagnetSource`) and the hover state are saved → saves of older DLLs can no longer be loaded.
 
 Test:
@@ -248,6 +266,10 @@ IsMagBeam=yes
 11. Several Magnetrons on the same vehicle → only one holds it, none fires its secondary weapon at it, not even during the takeoff or right before the impact.
 12. Lift a subterranean vehicle on the surface → it falls normally, can drive and dig again afterwards. No attack while it digs or is below the ground.
 13. Lift a vehicle that can cloak → with `CloakWhileLifted=yes` it cloaks and falls, with `no` it stays visible and is pulled all the way to the Magnetron.
+14. Drop a vehicle from full height and shortly after the lift → bounces and rocks strongly or hardly at all, takes orders afterwards.
+15. Send another unit to the cell while it bounces → it goes around. Destroy the vehicle meanwhile → the cell is free afterwards.
+16. Save and load while it bounces → it goes on.
+17. Lift a shape vehicle, also above a slope and a bridge → silhouette on the ground, no shadow floating along. From the first impact on the shadow from the shape file, without flickering while it bounces.
 
 ## Magnetic beam and sonic beam
 

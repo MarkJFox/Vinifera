@@ -153,6 +153,10 @@ Eine Waffe, deren Sprengkopf `IsLocomotor=yes` hat, macht keinen Schaden. Sie he
 | `IsLocomotor=` | no | `yes`: hebt Fahrzeuge an, statt Schaden zu machen (wie YR). |
 | `FallDamage=` | 0 | Sturzschaden in Prozent der **maximalen** Stärke, z. B. `25%`. Voll nur aus voller Schwebehöhe, sonst anteilig. Panzerung zählt nicht, der Schaden kann töten. 0 = kein Sturzschaden (wie YR). |
 | `CloakWhileLifted=` | yes | `yes`: Ein tarnfähiges Fahrzeug darf sich tarnen, während es gehalten wird. Das Magnetron verliert es dann und es fällt. `no`: Es kann sich bis zur Landung nicht tarnen (wie YR). |
+| `FallBounce=` | yes | Das Fahrzeug federt nach dem Aufprall ein- bis zweimal nach. |
+| `FallRocking=` | 1.0 | Stärke des Wippens beim Aufprall, 0 = aus. Nur Voxel-Fahrzeuge. |
+| `FallAnim=` | – | Animation am Boden beim Aufprall, z. B. Staub. Sie muss von selbst enden (keine Endlosschleife). |
+| `FallSound=` | – | Ton beim Aufprall. |
 
 `Locomotor=` am Sprengkopf (YR) wird nicht gelesen, die Schwebe-Fortbewegung ist fest.
 
@@ -183,6 +187,18 @@ TS kennt `Size=` nicht. Der Schlüssel ist neu und wirkt nur hier, nicht auf Tra
 
 Den Abschuss bekommt das Magnetron.
 
+### Schatten angehobener Fahrzeuge
+
+Stand: 2026-12-29, Branch `feature/magnetron-impact`. Im Spiel getestet.
+
+Der Schatten bleibt am Boden (oder auf der Brücke), während das Fahrzeug steigt. Bei Voxel-Fahrzeugen macht das Spiel das selbst. SHP-Fahrzeuge bekommen in der Luft denselben Schatten wie Jumpjet-Infanterie: ihr abgedunkeltes Bild auf dem Boden. Der Schatten aus der SHP wird nur am Boden und beim Nachfedern gezeichnet. Bei SHP-Fahrzeugen mit Turm zeigt der Schatten nur den Rumpf. Einen Schlüssel gibt es dafür nicht.
+
+### Aufprall
+
+Stand: 2026-12-29, Branch `feature/magnetron-impact`. Im Spiel getestet. YR hat diesen Effekt nicht.
+
+Überlebt das Fahrzeug den Sturz, federt es nach und kippt in eine zufällige Richtung, bis es sich eingependelt hat. Je geringer die Fallhöhe, desto schwächer. `FallAnim=`, `FallSound=`, Sturzschaden und zerquetschte Infanterie gibt es nur beim ersten Aufschlag. Bis es ruhig steht (gut eine Sekunde), nimmt das Fahrzeug keine Befehle an, feuert nicht und kann nicht erneut angehoben werden. Seine Zelle bleibt so lange reserviert. Zerschellt oder sinkt es, bleibt alles ohne diese Effekte.
+
 ### Gültige Ziele
 
 Bodenfahrzeuge mit Drive-, Hover-, Walk- oder Mech-Locomotor, auch eigene mit erzwungenem Angriff. Tunnelfahrzeuge nur an der Oberfläche (stehend oder fahrend), nicht beim Graben oder unter der Erde. **Nicht:** Infanterie, Gebäude, Flugzeuge, Jumpjets, Züge, Visceroide, Fahrzeuge unter Iron Curtain, in der Waffenfabrik, beim Abladen, am Carryall oder bereits angehobene. Gegen Infanterie und Gebäude nimmt die Einheit automatisch die Zweitwaffe, falls diese dort wirkt.
@@ -200,6 +216,8 @@ Ein gehaltenes Fahrzeug kann nicht ausgewählt werden, nicht feuern und keine Be
 - `MagnetLocomotionClass` (`src/new/locomotion/magnetlocomotion.*`) ersetzt den Locomotor beim Treffer. Nach der Landung bekommt das Fahrzeug über `IPiggyback` einen **neuen** Locomotor seines Typs; YR hebt dagegen den alten auf. Von der alten Fahrt bleibt dadurch nichts übrig.
 - Treffer: `BulletClass::Detonate` (Hook 0x00446652), `Explosion_Damage` wird mit 0x004468E6 übersprungen.
 - Auswahlsperre: `TechnoClass::Select` (0x0062F900).
+- Schatten: Hooks 0x00635276 (`TechnoClass::Techno_Draw_Object`) und 0x00653236 (`UnitClass::Unit_Draw_Shape`), dazu die `Draw_Shape`-Aufrufe 0x006352ED, 0x0063538D, 0x006354A8 und 0x00653282.
+- Aufprall: Zustand `STATE_BOUNCING`. Das Wippen rechnet `TechnoClass::Rocking_AI` des Spiels.
 - Verbindung (`MagnetTarget`, `MagnetSource`) und Schwebezustand werden gespeichert → Spielstände älterer DLLs sind nicht mehr ladbar.
 
 Test:
@@ -248,6 +266,10 @@ IsMagBeam=yes
 11. Mehrere Magnetrons auf dasselbe Fahrzeug → nur eines hält es, keines feuert die Zweitwaffe darauf, auch nicht beim Abheben oder kurz vor dem Aufprall.
 12. Tunnelfahrzeug an der Oberfläche anheben → fällt normal, kann danach fahren und wieder graben. Beim Graben und unter der Erde kein Angriff.
 13. Tarnfähiges Fahrzeug anheben → mit `CloakWhileLifted=yes` tarnt es sich und fällt, mit `no` bleibt es sichtbar und wird bis zum Magnetron gezogen.
+14. Fahrzeug aus voller Höhe und kurz nach dem Abheben fallen lassen → federt und wippt stark bzw. kaum, danach normal steuerbar.
+15. Während des Nachfederns eine andere Einheit auf die Zelle schicken → sie weicht aus. Fahrzeug dabei zerstören → die Zelle ist danach frei.
+16. Während des Nachfederns speichern und laden → läuft weiter.
+17. SHP-Fahrzeug anheben, auch über Rampe und Brücke → Silhouette am Boden, kein mitschwebender Schatten. Ab dem ersten Aufschlag der Schatten aus der SHP, ohne Flackern beim Nachfedern.
 
 ## Magnetstrahl und Schallstrahl
 
