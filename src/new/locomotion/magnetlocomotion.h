@@ -15,6 +15,8 @@
 
 class BulletClass;
 class TechnoClass;
+class WarheadTypeClass;
+class WarheadTypeClassExtension;
 class WeaponTypeClass;
 
 
@@ -53,6 +55,8 @@ MagnetLocomotionClass : public LocomotionClass, public IPiggyback
         IFACEMETHOD_(Coord, Head_To_Coord)() override;
         IFACEMETHOD_(bool, Process)() override;
         IFACEMETHOD_(LayerType, In_Which_Layer)() override;
+        IFACEMETHOD_(Matrix3D, Draw_Matrix)(int *key) override;
+        IFACEMETHOD_(void, Mark_All_Occupation_Bits)(MarkType mark) override;
 
         /**
          *  IPiggyback
@@ -72,25 +76,31 @@ MagnetLocomotionClass : public LocomotionClass, public IPiggyback
         static bool Bullet_Detonated(BulletClass *bullet);
         static bool Can_Lift(const TechnoClass *source, const AbstractClass *target, const WeaponTypeClass *weapon);
         static void Abort(FootClass *foot);
+        static int Lifted_Height(const FootClass *foot);
+        static bool Is_Bouncing(const FootClass *foot);
 
     private:
         static Coord Landing_Spot(const TechnoClass *source, const FootClass *target);
-        static bool Lift(TechnoClass *source, FootClass *target, double fall_damage);
+        static bool Lift(TechnoClass *source, FootClass *target, const WarheadTypeClass *warhead);
 
-        int Floor_Height(const Coord &coord) const;
+        static int Floor_Height(const Coord &coord);
         TechnoClass *Holder() const;
         bool Is_Spot_Taken() const;
         void Move(const Coord &coord);
         bool Slide_To(Coord &coord, const Coord &to, double speed) const;
         void Process_Held();
         void Process_Falling();
+        void Process_Bouncing();
         void Land();
+        void Impact(const WarheadTypeClassExtension *warhead, double share);
+        void Finish();
         void Crash();
 
     private:
         typedef enum MagnetStateType {
             STATE_HELD,         // Rises and floats to the firer.
             STATE_FALLING,      // Let go: centers on its cell, then drops.
+            STATE_BOUNCING,     // Hit the ground: bounces and rocks.
             STATE_LANDED        // Done, FootClass::AI swaps the locomotor.
         } MagnetStateType;
 
@@ -108,12 +118,18 @@ MagnetLocomotionClass : public LocomotionClass, public IPiggyback
         int FallSpeed;
 
         /**
+         *  Upward speed at the start of the current bounce, 0 on the ground.
+         */
+        int BounceSpeed;
+
+        /**
          *  Height above the ground where the fall began.
          */
         int FallHeight;
 
         /**
-         *  Share of the maximum strength lost by a fall from full height.
+         *  The warhead that lifted the vehicle. Its settings decide about the
+         *  impact. An index, so that it needs no remap after loading.
          */
-        double FallDamage;
+        WarheadType Warhead;
 };

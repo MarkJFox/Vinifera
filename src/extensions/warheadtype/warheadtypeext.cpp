@@ -63,6 +63,10 @@ WarheadTypeClassExtension::WarheadTypeClassExtension(const WarheadTypeClass *thi
     IsLocomotor(false),
     IsCloakWhileLifted(true),
     FallDamage(0.0),
+    IsFallBounce(true),
+    FallRocking(1.0),
+    FallAnim(nullptr),
+    FallSound(VOC_NONE),
     IsMindControl(false)
 {
     WarheadTypeExtensions.Add(this);
@@ -128,6 +132,7 @@ HRESULT WarheadTypeClassExtension::Load(IStream *pStm)
     CellAnim.Load_Self(pStm);
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(CellAnim, "CellAnim");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(FallAnim, "FallAnim");
     
     return hr;
 }
@@ -199,6 +204,8 @@ void WarheadTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsLocomotor);
     crc(IsCloakWhileLifted);
     crc(FallDamage);
+    crc(IsFallBounce);
+    crc(FallRocking);
     crc(IsMindControl);
 }
 
@@ -339,6 +346,10 @@ bool WarheadTypeClassExtension::Read_INI(CCINIClass &ini)
     IsLocomotor = ini.Get_Bool(ini_name, "IsLocomotor", IsLocomotor);
     IsCloakWhileLifted = ini.Get_Bool(ini_name, "CloakWhileLifted", IsCloakWhileLifted);
     FallDamage = std::max(ini.Get_Float(ini_name, "FallDamage", FallDamage), 0.0);
+    IsFallBounce = ini.Get_Bool(ini_name, "FallBounce", IsFallBounce);
+    FallRocking = std::max(ini.Get_Float(ini_name, "FallRocking", FallRocking), 0.0);
+    FallAnim = TGet_Class(ini, ini_name, "FallAnim", FallAnim);
+    FallSound = ini.Get_VocType(ini_name, "FallSound", FallSound);
 
     IsMindControl = ini.Get_Bool(ini_name, "MindControl", IsMindControl);
 

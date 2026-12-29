@@ -15,6 +15,7 @@
 #include "building.h"
 #include "ccini.h"
 #include "debughandler.h"
+#include "drawshape.h"
 #include "mindcontrol.h"
 #include "extension.h"
 #include "findmake.h"
@@ -24,6 +25,7 @@
 #include "housetypeext.h"
 #include "infantry.h"
 #include "iomap.h"
+#include "magnetlocomotion.h"
 #include "options.h"
 #include "rules.h"
 #include "rulesext.h"
@@ -1886,6 +1888,117 @@ DEFINE_HOOK(0x006387EB, _TechnoClass_Rocking_AI_Sinking_Tilt_Patch, 6)
 
 
 /**
+ *  Aftermath: The shape vehicle that is drawn right now, if a Magnetron has it
+ *  off the ground. Its shadow then lies on the ground like that of infantry
+ *  with a jumpjet: the darkened picture of the vehicle instead of the shadow
+ *  from the shape file, which would float along with the vehicle.
+ */
+static const UnitClass *LiftedShapeUnit = nullptr;
+
+
+static void Set_Lifted_Shape_Unit(const TechnoClass *techno)
+{
+    LiftedShapeUnit = nullptr;
+    if (techno->RTTI == RTTI_UNIT) {
+        const UnitClass *unit = static_cast<const UnitClass *>(techno);
+        if (MagnetLocomotionClass::Lifted_Height(unit) > 0) {
+            LiftedShapeUnit = unit;
+        }
+    }
+}
+
+
+/**
+ *  The values are those of InfantryClass::Draw_It. While the vehicle bounces on
+ *  the ground, the shadow from the shape file (its second half) stays, as the
+ *  quick change between both shadows would flicker.
+ */
+static void Draw_Lifted_Shape_Shadow(const ShapeSet *shapefile, int shapenum, const Point2D &point, const Rect &window)
+{
+    const int height = MagnetLocomotionClass::Lifted_Height(LiftedShapeUnit);
+    const Point2D shadow(point.X, point.Y + Tactical::Z_Lepton_To_Pixel(height));
+
+    if (MagnetLocomotionClass::Is_Bouncing(LiftedShapeUnit)) {
+        shapenum += shapefile->Get_Count() / 2;
+    }
+
+    Draw_Shape(*LogicalSurface, *NormalDrawer, shapefile, shapenum, shadow, window,
+        ShapeFlags_Type(SHAPE_FLAT|SHAPE_WIN_REL|SHAPE_CENTER|SHAPE_DARKEN), nullptr,
+        -5 - Tactical::Z_Lepton_To_Pixel(LiftedShapeUnit->PositionCoord.Z - height));
+}
+
+
+/**
+ *  TechnoClass::Techno_Draw_Object, before it draws anything.
+ *  8B 8C 24 80 00 00 00 (7)
+ */
+DEFINE_HOOK(0x00635276, _TechnoClass_Draw_Object_Lifted_Unit_Patch, 7)
+{
+    GET(const TechnoClass *, this_ptr, ESI);
+    Set_Lifted_Shape_Unit(this_ptr);
+    return 0;
+}
+
+
+/**
+ *  UnitClass::Unit_Draw_Shape, before the shadow of a vehicle with a turret.
+ *  8B 55 00 33 C9 (5)
+ */
+DEFINE_HOOK(0x00653236, _UnitClass_Draw_Shape_Lifted_Unit_Patch, 5)
+{
+    GET(const UnitClass *, this_ptr, EBP);
+    Set_Lifted_Shape_Unit(this_ptr);
+    return 0;
+}
+
+
+/**
+ *  Draws the vehicle. The shadow comes first, so that it does not darken the
+ *  vehicle. One with a turret is put together on another surface (field_36F)
+ *  and already has its shadow.
+ */
+static void __fastcall Draw_Techno_Body(Surface &surface, ConvertClass &convert, const ShapeSet *shapefile, int shapenum,
+    const Point2D &point, const Rect &window, ShapeFlags_Type flags, const char *remap, int height_offset, ZGradientType zgrad,
+    int intensity, const ShapeSet *z_shapefile, int z_shapenum, Point2D z_off)
+{
+    if (LiftedShapeUnit != nullptr && !LiftedShapeUnit->field_36F) {
+        Draw_Lifted_Shape_Shadow(shapefile, shapenum, point, window);
+    }
+    Draw_Shape(surface, convert, shapefile, shapenum, point, window, flags, remap, height_offset, zgrad, intensity, z_shapefile, z_shapenum, z_off);
+}
+
+
+/**
+ *  Draws the shadow from the shape file, or a cloaked object.
+ */
+static void __fastcall Draw_Techno_Shadow(Surface &surface, ConvertClass &convert, const ShapeSet *shapefile, int shapenum,
+    const Point2D &point, const Rect &window, ShapeFlags_Type flags, const char *remap, int height_offset, ZGradientType zgrad,
+    int intensity, const ShapeSet *z_shapefile, int z_shapenum, Point2D z_off)
+{
+    if (LiftedShapeUnit != nullptr && (flags & SHAPE_DARKEN) != 0) {
+        return;
+    }
+    Draw_Shape(surface, convert, shapefile, shapenum, point, window, flags, remap, height_offset, zgrad, intensity, z_shapefile, z_shapenum, z_off);
+}
+
+
+/**
+ *  Draws the shadow of a vehicle with a turret. The shadows are the second half
+ *  of the shape file.
+ */
+static void __fastcall Draw_Turret_Unit_Shadow(Surface &surface, ConvertClass &convert, const ShapeSet *shapefile, int shapenum,
+    const Point2D &point, const Rect &window, ShapeFlags_Type flags, const char *remap, int height_offset, ZGradientType zgrad,
+    int intensity, const ShapeSet *z_shapefile, int z_shapenum, Point2D z_off)
+{
+    if (LiftedShapeUnit != nullptr) {
+        Draw_Lifted_Shape_Shadow(shapefile, shapenum - shapefile->Get_Count() / 2, point, window);
+        return;
+    }
+    Draw_Shape(surface, convert, shapefile, shapenum, point, window, flags, remap, height_offset, zgrad, intensity, z_shapefile, z_shapenum, z_off);
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void UnitClassExtension_Hooks()
@@ -1902,6 +2015,14 @@ void UnitClassExtension_Hooks()
     Patch_Jump(0x006585C0, &UnitClassExt::_Read_INI);
 
     VoxelShadow_Hooks();
+
+    /**
+     *  Aftermath: Ground shadow of shape vehicles lifted by a Magnetron.
+     */
+    Patch_Call(0x006352ED, &Draw_Techno_Body);          // TechnoClass::Techno_Draw_Object
+    Patch_Call(0x0063538D, &Draw_Techno_Body);
+    Patch_Call(0x006354A8, &Draw_Techno_Shadow);
+    Patch_Call(0x00653282, &Draw_Turret_Unit_Shadow);   // UnitClass::Unit_Draw_Shape
 
     Patch_Byte(0x00658961, 0xEB); // Allow pre-placed units to have missions in multiplayer, change JZ to JMP
     /*

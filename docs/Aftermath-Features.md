@@ -745,6 +745,10 @@ es schwebend zum Schützen und lässt es dort fallen.
 IsLocomotor=yes             ; Standard no; hebt an, statt Schaden zu machen
 FallDamage=25%              ; Sturzschaden (Anteil der maximalen Stärke); Standard 0 wie YR
 CloakWhileLifted=yes        ; no = gehaltene Fahrzeuge können sich nicht tarnen (wie YR)
+FallBounce=yes              ; federt nach dem Aufprall nach
+FallRocking=1.0             ; Stärke des Wippens, 0 = aus (nur Voxel)
+FallAnim=                   ; Staub beim Aufprall, muss von selbst enden
+FallSound=                  ; Ton beim Aufprall
 
 [MyVehicle]
 Size=1                      ; muss kleiner sein als Damage= der Waffe
@@ -760,7 +764,10 @@ Ein Fahrzeug kann nur von einem Magnetron gleichzeitig gehalten werden. Bewegt s
 Auf Fahrzeugen, Gebäuden und unpassierbarem Boden zerschellt es, im Wasser sinkt es.
 Schwebehöhe und Tempo kommen aus `[JumpjetControls]`.
 
-**Abweichung von YR:** Sturzschaden (`FallDamage=`) ist neu, gelandete Flugzeuge
+**Schatten:** SHP-Fahrzeuge werfen in der Luft ihre Silhouette auf den Boden, wie Jumpjet-Infanterie.
+Beim Nachfedern gilt der Schatten aus der SHP.
+
+**Abweichung von YR:** Sturzschaden (`FallDamage=`) und Aufprall (`FallBounce=` usw.) sind neu, gelandete Flugzeuge
 lassen sich nicht anheben. Den sichtbaren Strahl schaltet `IsMagBeam=yes` ein, siehe
 [Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl).
 

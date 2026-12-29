@@ -156,6 +156,16 @@ WarheadTypeClassExtension final : public AbstractTypeClassExtension
         double FallDamage;
 
         /**
+         *  Aftermath: What a dropped vehicle does when it hits the ground:
+         *  bounce, rock (1.0 = normal, 0 = not at all), show an animation and
+         *  play a sound.
+         */
+        bool IsFallBounce;
+        double FallRocking;
+        AnimTypeClass *FallAnim;
+        VocType FallSound;
+
+        /**
          *  Aftermath: Does this warhead take control of its target, as in
          *  Yuri's Revenge? It does no damage then; the damage of the weapon
          *  is the number of objects its owner can control.
