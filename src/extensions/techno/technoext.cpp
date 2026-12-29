@@ -23,6 +23,7 @@
 #include "foot.h"
 #include "house.h"
 #include "houseext.h"
+#include "mindcontrol.h"
 #include "mouse.h"
 #include "rules.h"
 #include "rulesext.h"
@@ -83,7 +84,16 @@ TechnoClassExtension::TechnoClassExtension(const TechnoClass *this_ptr) :
     GattlingValue(0),
     MagnetTarget(nullptr),
     MagnetSource(nullptr),
-    IsMagnetLifted(false)
+    IsMagnetLifted(false),
+    IsMindControlled(false),
+    MindController(nullptr),
+    MindControlHouse(nullptr),
+    MindControlOriginalHouse(nullptr),
+    MindControlRing(nullptr),
+    MindControlLinkFrame(0),
+    MindOverloadFrame(0),
+    MindOverloadPipFrame(0),
+    IsMindOverloadSoundPlayed(false)
 {
     for (int i = 0; i < Tiberiums.Count(); i++)
     {
@@ -174,6 +184,10 @@ HRESULT TechnoClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(SlaveManager, "SlaveManager");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MagnetTarget, "MagnetTarget");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MagnetSource, "MagnetSource");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MindController, "MindController");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MindControlHouse, "MindControlHouse");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MindControlOriginalHouse, "MindControlOriginalHouse");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MindControlRing, "MindControlRing");
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(IdleWakeAnim, "IdleWakeAnim");
     
@@ -215,16 +229,26 @@ void TechnoClassExtension::On_Detach(TechnoClass *target, bool all)
     if (target == MagnetSource) {
         MagnetSource = nullptr;
     }
+
+    /**
+     *  "all" is false when the controller only cloaks; it keeps its victims.
+     */
+    if (all && target == MindController) {
+        MindController = nullptr;
+    }
 }
 
 
 /**
- *  Clears IdleWakeAnim if it pointed at the destroyed anim.
+ *  Clears the animation pointers if they pointed at the destroyed anim.
  */
 void TechnoClassExtension::On_Detach(AnimClass *target, bool all)
 {
     if (target == IdleWakeAnim) {
         IdleWakeAnim = nullptr;
+    }
+    if (target == MindControlRing) {
+        MindControlRing = nullptr;
     }
 }
 
@@ -245,6 +269,9 @@ void TechnoClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsMagnetLifted);
     crc(MagnetTarget != nullptr);
     crc(MagnetSource != nullptr);
+    crc(IsMindControlled);
+    crc(MindController != nullptr);
+    crc(MindOverloadFrame);
 
     if (SpawnOwner) {
         crc(SpawnOwner->Fetch_Heap_ID());
@@ -497,6 +524,14 @@ void TechnoClassExtension::Response_Harvest()
  */
 bool TechnoClassExtension::Can_Passive_Acquire() const
 {
+    /**
+     *  Aftermath: A mind controller without a free slot does not look for
+     *  another victim on its own, as in Yuri's Revenge.
+     */
+    if (MindControlClass::Is_Full(This())) {
+        return false;
+    }
+
     if ((!This()->Is_Renovator() || !This()->House->Is_Human_Player() ||
         (This()->RTTI == RTTI_INFANTRY && This()->Combat_Damage() < 0)) && This()->Is_Weapon_Equipped()) {
         /**

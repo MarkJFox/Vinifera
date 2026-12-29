@@ -15,6 +15,7 @@
 #include "building.h"
 #include "ccini.h"
 #include "debughandler.h"
+#include "mindcontrol.h"
 #include "extension.h"
 #include "findmake.h"
 #include "hooker.h"
@@ -1785,6 +1786,7 @@ DEFINE_HOOK(0x00651122, _UnitClass_Try_To_Deploy_AI_Base_Node_And_Persist_Tag_Pa
      *  Slave Miner: hand the manager over to the building we deployed into.
      */
     SlaveManagerClass::Transfer(this_ptr, static_cast<TechnoClass *>(new_building));
+    MindControlClass::Transfer(this_ptr, static_cast<TechnoClass *>(new_building));
 
     if (!RuleExtension->PersistTagsOnAIDeploy) {
         return 0;

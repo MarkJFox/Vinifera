@@ -508,6 +508,19 @@ public:
     double FallingDamageMultiplier;
     bool IsCurrentStrengthDamage;
 
+    /**
+     *  Aftermath: Mind control, as in Yuri's Revenge.
+     */
+    const AnimTypeClass *ControlledAnimationType;   // Animation above a controlled object.
+    int MindControlAttackLineFrames;                // How long the line is always drawn after a capture.
+    TypeList<int> OverloadCount;                    // InfiniteMindControl=: stages by number of victims,
+    TypeList<int> OverloadDamage;                   // damage per stage,
+    TypeList<int> OverloadFrames;                   // frames between two hits per stage.
+    TypeList<int> AICaptureNormal;                  // Percentages: team, grinder, bio reactor, hunt, nothing.
+    VocType YuriMindControlSound;
+    VocType MindClearedSound;
+    VocType MasterMindOverloadDeathSound;
+
 private:
     void AdvancedAITactics(CCINIClass& ini);
 };

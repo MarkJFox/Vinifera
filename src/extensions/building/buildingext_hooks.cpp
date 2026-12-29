@@ -32,6 +32,7 @@
 #include "debughandler.h"
 #include "drawshape.h"
 #include "event.h"
+#include "mindcontrol.h"
 #include "extension.h"
 #include "factory.h"
 #include "fixedwing.h"
@@ -2478,6 +2479,7 @@ DEFINE_HOOK(0x00430A01, _BuildingClass_Mission_Deconstruction_ConYard_Unlimbo_Pa
          */
         GET(BuildingClass*, this_ptr, ESI);
         SlaveManagerClass::Transfer(this_ptr, mcv);
+        MindControlClass::Transfer(this_ptr, mcv);
 
         return 0x00430A1A;
     } else {

@@ -55,6 +55,7 @@ mit welchem Schritt die Grenze eingeführt wurde.
 - [Waffen: Gatling](#waffen-gatling)
 - [Waffen: Magnetron](#waffen-magnetron)
 - [Waffen: Magnetstrahl und Schallstrahl](#waffen-magnetstrahl-und-schallstrahl)
+- [Waffen: Mind Control](#waffen-mind-control)
 - [Sprengköpfe: Strahlung](#sprengköpfe-strahlung)
 - [Grafik](#grafik)
   - [Eigene Paletten](#eigene-paletten)
@@ -813,6 +814,55 @@ Näher als 240 Lepton entsteht kein Strahl (wie YR).
 
 ---
 
+## Waffen: Mind Control
+
+**Zweck:** Gedankenkontrolle wie in Yuri's Revenge: Die Waffe übernimmt ihr Ziel.
+Stirbt der Kontrolleur, kehrt es zu seinem Besitzer zurück.
+
+**INI** (RULES.INI)
+
+```ini
+[MyControlWarhead]
+MindControl=yes                     ; Standard no; übernimmt, statt Schaden zu machen
+
+[MyControlWeapon]
+Damage=1                            ; Anzahl gleichzeitig kontrollierter Ziele
+InfiniteMindControl=no              ; yes = beliebig viele, aber Überlastung (Superhirn)
+
+[MyUnit]
+ImmuneToPsionics=yes                ; nicht kontrollierbar; Standard no, bei Gebäuden yes
+PipScale=MindControl                ; belegte Plätze als Pips
+
+[CombatDamage]
+ControlledAnimationType=MYANIM      ; Animation über kontrollierten Einheiten
+MindControlAttackLineFrames=15      ; Linie nach der Übernahme
+OverloadCount=3,5,8,12              ; Überlastung: Stufen, Schaden, Abstand in Frames
+OverloadDamage=0,10,20,40
+OverloadFrames=30,30,30,30
+
+[AudioVisual]
+YuriMindControlSound=
+MindClearedSound=
+MasterMindOverloadDeathSound=
+
+[General]
+AICaptureNormal=100                 ; KI: Team, Grinder, Bioreaktor, Jagen, Nichts (Prozent)
+```
+
+**Bedingungen:** Kontrollierte Einheiten und Kontrolleure mit Zielen können nicht in
+Transporter. Iron Curtain, Force Shield und ein Magnetron schützen vor der Übernahme.
+Ein kontrolliertes MBF bleibt als Bauhof kontrolliert.
+
+**Abweichung von YR:** Kein Grinder und kein Bioreaktor. Auch an der Sekundärwaffe möglich.
+
+**Status:** Im Spiel getestet.
+
+**Spielstände:** Neue gespeicherte Daten, ältere Spielstände nicht ladbar.
+
+**Details:** [YR-FEATURES](YR-FEATURES.md#mind-control) ([englisch](YR-FEATURES-EN.md)).
+
+---
+
 ## Sprengköpfe: Strahlung
 
 **Zweck:** Strahlung wie in Yuri's Revenge: Ein Sprengkopf hinterlässt eine
@@ -1156,4 +1206,4 @@ Nur im Commit-Verlauf belegt, ohne eigenes Dokument:
 | [SLAVE-MINER](SLAVE-MINER.md) | [Slave Miner](#slave-miner) |
 | [CUSTOM-PALETTES](CUSTOM-PALETTES.md) | [Eigene Paletten](#eigene-paletten) |
 | [NEW-SUPERWEAPON-TYPES](NEW-SUPERWEAPON-TYPES.md) | [Superwaffen](#superwaffen) |
-| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |
+| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl), [Mind Control](#waffen-mind-control), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |

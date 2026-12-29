@@ -321,6 +321,111 @@ SonicBeamAlpha=0.6
 7. Fire Disruptor and Magnetron at all four edges of the screen → no crash, no artifacts.
 8. Try `SonicBeamColor`, `SonicBeamIsClear`, the pins and the patterns one by one.
 
+## Mind control
+
+Status: 2026-12-29, branch `feature/mind-control`. Tested in game.
+
+A weapon whose warhead has `MindControl=yes` does no damage, it takes over its target. The target then belongs to the house of the controller and takes orders as usual. When the controller dies, leaves the map or changes sides itself, the unit returns to its original owner, or to a neutral house if that owner has been defeated.
+
+As in YR, `Damage=` of the weapon is the **number of targets** that can be controlled at the same time:
+
+- `Damage=1` (Yuri): a new target replaces the old one, which is set free.
+- `Damage=3` (Yuri Prime): no further target once all slots are taken.
+- `InfiniteMindControl=yes` (Master Mind): any number of targets, but the controller takes damage if there are too many (overload).
+
+A controller without a free slot does not look for a target on its own and does not retaliate. Attack orders still work.
+
+### Keys
+
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| Warhead | `MindControl=` | no | Takes over the target instead of damaging it. |
+| Weapon | `InfiniteMindControl=` | no | More targets than `Damage=`, at the price of overload. |
+| Techno type | `ImmuneToPsionics=` | no, buildings yes | `yes`: cannot be controlled. Buildings only with `ImmuneToPsionics=no`. |
+| Techno type | `PipScale=MindControl` | – | Shows the used slots as pips (at most 10), and one more during overload. |
+| Techno type | `MindControlRingOffset=` | 140 | Height of the animation above the unit in leptons. Buildings use their own height. |
+| Techno type | `LeptonMindControlOffset=` | 70 | Height at which the link line ends, in leptons. |
+| Techno type | `MindClearedSound=` | – | Sound when set free, overrides the one from `[AudioVisual]`. |
+| `[CombatDamage]` | `ControlledAnimationType=` | – | Animation above controlled units. |
+| `[CombatDamage]` | `MindControlAttackLineFrames=` | 15 | How long the line is always visible after a capture. |
+| `[CombatDamage]` | `OverloadCount=` | 3,5,8,12 | Overload stages: stage 1 lasts up to 3 targets, stage 2 up to 5, and so on. |
+| `[CombatDamage]` | `OverloadDamage=` | 0,10,20,40 | Damage per hit for each stage (`C4Warhead`). |
+| `[CombatDamage]` | `OverloadFrames=` | 30,30,30,30 | Frames between two hits for each stage. |
+| `[AudioVisual]` | `YuriMindControlSound=` | – | Sound of a capture (only for the two players involved). |
+| `[AudioVisual]` | `MindClearedSound=` | – | Sound when a unit is set free. |
+| `[AudioVisual]` | `MasterMindOverloadDeathSound=` | – | Sound when the overload damage starts. |
+| `[General]` | `AICaptureNormal=` | 100 | What the AI does with captured units, in percent: team, grinder, bio reactor, hunt, nothing. |
+
+`ImmuneToPsionics=` also applies to the Psychic Dominator. For buildings, `Dominator.CaptureBuildings=` remains decisive there.
+
+### Rules
+
+- Cannot be taken over: own and already controlled units, units under the Iron Curtain or Force Shield, units held by a Magnetron, slaves of a Slave Miner, launched aircraft and missiles of a carrier, buildings while they are built up or torn down.
+- Controlled units, and controllers with at least one target, cannot enter transports (as in YR).
+- If somebody else takes over the unit (trigger, Psychic Dominator, vehicle thief), it is theirs for good.
+- A controlled MCV stays controlled as a construction yard, and vice versa.
+- The line to the controller is visible while one of the two is selected, and shortly after the capture.
+- If the unit has a second weapon, it uses that one against targets it cannot take over.
+- AI: if the team of the controller has room for the unit type, the unit joins it. Otherwise it attacks. Unarmed units such as harvesters go on with their normal work.
+
+### Differences from YR
+
+- No grinder and no bio reactor: those shares of `AICaptureNormal=` count as hunt. `AICaptureWounded=`, `AICaptureLowPower=`, `AICaptureLowMoney=` and `MindControlDecision=` on team types therefore do not exist.
+- `MindControl=yes` also works on the secondary weapon, YR only checks the primary.
+- All lines start at the firing position of the weapon, not at `AlternateFLH0` to `4`.
+- Overload shows sparks, but the vehicle does not rock.
+- Controlled infantry can enter hospitals and armories.
+- The default values of the `Overload…` keys are our own.
+
+### Technical notes
+
+- `src/new/mindcontrol/`. YR keeps a list at the controller (`CaptureManagerClass`). Here every controlled unit knows its controller, and once per frame it is checked whether the control still holds.
+- Hooks: 0x004BF910 (`HouseClass::Blowup_All`, sets everything free before a defeat), 0x0064F440 (`UnitClass::Receive_Message`, transports).
+- New saved data → saves of older DLLs can no longer be loaded.
+
+Test:
+```ini
+; RULES.INI
+[InfantryTypes]
+N=YURI
+
+[YURI]
+Primary=MindControlGun
+PipScale=MindControl
+ImmuneToPsionics=yes
+
+[MindControlGun]
+Damage=1
+ROF=200
+Range=7
+Projectile=Invisible
+Speed=100
+Warhead=Controller
+
+[Warheads]
+N=Controller
+
+[Controller]
+MindControl=yes
+Verses=100%,100%,100%,100%,100%
+
+[CombatDamage]
+ControlledAnimationType=MINDANIM
+```
+
+`N` is the next free number of the list. `MINDANIM` stands for an animation of your own; without the key there is only the line. The animation runs as long as the control lasts.
+
+1. Attack an enemy vehicle → it changes sides, line and animation appear, it takes orders.
+2. Attack a second target (`Damage=1`) → the first one returns. With `Damage=3`, hold three targets; a fourth is refused.
+3. Kill the controller → all units return.
+4. Send a controlled unit into a transport → refused.
+5. Take over an enemy MCV and deploy it, then kill the controller → the construction yard returns.
+6. Take over a harvester while it unloads → it leaves and works for the new house.
+7. `InfiniteMindControl=yes` with more than three targets → sparks and damage.
+8. Save and load during control → everything is kept; then kill the controller.
+9. AI opponent with a controller → it takes over units and attacks with them.
+10. Psychic Dominator on controlled units → they stay with the new owner.
+
 ## Shadows for turrets and animations
 
 Status: 2026-12-27, branch `feature/shadows`. Tested in game.

@@ -15,6 +15,7 @@
 #include "colorscheme.h"
 #include "debughandler.h"
 #include "ebolt.h"
+#include "mindcontrol.h"
 #include "extension.h"
 #include "extension_globals.h"
 #include "foot.h"
@@ -533,6 +534,7 @@ void TacticalExtension::Render_Post()
      *  Draw any new post effects here.
      */
     EBoltClass::Draw_All();
+    MindControlClass::Draw_Links();
     BeaconManager.Draw(LogicalSurface, TacticalRect);
 
     /**

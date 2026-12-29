@@ -14,6 +14,7 @@
 #include "extension.h"
 #include "hooker.h"
 #include "kamikazetracker.h"
+#include "mindcontrol.h"
 #include "spawnmanager.h"
 #include "syringe.h"
 #include "techno.h"
@@ -82,6 +83,11 @@ DEFINE_HOOK(0x00507000, _LogicClass_AI_Kamikaze_AI_Patch, 0)
      *  Aftermath: Radiation sites fade and hurt the units in them.
      */
     RadSiteClass::Update_All();
+
+    /**
+     *  Aftermath: Mind control ends, controllers get overloaded.
+     */
+    MindControlClass::Update_All();
 
     return 0x00507005;
 }

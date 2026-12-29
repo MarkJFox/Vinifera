@@ -2326,6 +2326,45 @@ FallingDamageMultiplier=1.0  ; float, damage to the surroundings per point of st
 CurrentStrengthDamage=yes    ; boolean, use the current strength for that damage instead of the maximum strength?
 ```
 
+### Mind Control (Aftermath)
+
+- A weapon whose warhead has `MindControl=yes` takes over its target instead of damaging it, as in Yuri's Revenge. `Damage` of the weapon is the number of targets it can control at the same time.
+- The target returns to its original owner when the controller dies, leaves the map or changes sides.
+- With `InfiniteMindControl=yes` there is no limit, but too many targets damage the controller.
+- Controlled objects, and controllers with a target, cannot enter transports.
+- `PipScale=MindControl` shows the used slots as pips.
+- Status: tested in game. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[SOMEWARHEAD]                     ; WarheadType
+MindControl=no                    ; boolean, does this warhead take control of its target?
+
+[SOMEWEAPON]                      ; WeaponType
+InfiniteMindControl=no            ; boolean, can it control more targets than its Damage?
+
+[SOMETECHNO]                      ; TechnoType
+ImmuneToPsionics=no               ; boolean, is it immune to mind control? Defaults to yes for buildings
+LeptonMindControlOffset=70        ; integer, height of the end of the link line in leptons
+MindControlRingOffset=140         ; integer, height of the animation in leptons
+MindClearedSound=                 ; VocType, sound when set free, defaults to [AudioVisual]->MindClearedSound
+
+[CombatDamage]
+ControlledAnimationType=          ; AnimType, animation above controlled objects
+MindControlAttackLineFrames=15    ; integer, frames the link line is always visible after a capture
+OverloadCount=3,5,8,12            ; list of integers, targets up to which each overload stage applies
+OverloadDamage=0,10,20,40         ; list of integers, damage per hit for each stage
+OverloadFrames=30,30,30,30        ; list of integers, frames between two hits for each stage
+
+[AudioVisual]
+YuriMindControlSound=             ; VocType, sound of a capture
+MindClearedSound=                 ; VocType, sound when an object is set free
+MasterMindOverloadDeathSound=     ; VocType, sound when the overload damage starts
+
+[General]
+AICaptureNormal=100               ; list of percentages, what the AI does with a captured unit: team, grinder, bio reactor, hunt, nothing
+```
+
 ### Magnetic Beam and Sonic Beam Controls (Aftermath)
 
 - `IsMagBeam=yes` draws the magnetic beam of Yuri's Revenge. It does no damage on its way and stays as long as the vehicle is held or the target is attacked.

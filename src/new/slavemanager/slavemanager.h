@@ -150,6 +150,7 @@ public:
     static bool Can_Slave_Enter_Cell(const InfantryClass *infantry, const CellClass *cell);
     static void Player_Order(TechnoClass *techno);
     static bool Is_Repairable(const BuildingClass *building);
+    static bool Is_Slave(const InfantryClass *infantry);
     static Cell Field_Edge(const Cell &ore, const Cell &toward);
 
     /**

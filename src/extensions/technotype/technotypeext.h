@@ -585,4 +585,15 @@ public:
      *  size is below the damage of its weapon, as in Yuri's Revenge.
      */
     double Size;
+
+    /**
+     *  Aftermath: Mind control. ImmuneToPsionics= protects from it; buildings
+     *  are immune unless the key says no, as in Yuri's Revenge. The offsets
+     *  are the height of the line and of the animation in leptons.
+     */
+    bool IsImmuneToMindControl;
+    bool IsMindControlPips;
+    int LeptonMindControlOffset;
+    int MindControlRingOffset;
+    VocType MindClearedSound;
 };

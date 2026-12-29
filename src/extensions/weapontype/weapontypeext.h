@@ -128,6 +128,12 @@ WeaponTypeClassExtension final : public AbstractTypeClassExtension
         bool IsSpawner;
 
         /**
+         *  Aftermath: Can this mind control weapon control more objects than
+         *  its damage says? The owner is overloaded then and takes damage.
+         */
+        bool IsInfiniteMindControl;
+
+        /**
          *  Should the firer of this weapon be revealed when firing?
          */
         bool IsRevealOnFire;

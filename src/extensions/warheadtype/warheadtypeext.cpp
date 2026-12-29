@@ -62,7 +62,8 @@ WarheadTypeClassExtension::WarheadTypeClassExtension(const WarheadTypeClass *thi
     RadSpread(-1),
     IsLocomotor(false),
     IsCloakWhileLifted(true),
-    FallDamage(0.0)
+    FallDamage(0.0),
+    IsMindControl(false)
 {
     WarheadTypeExtensions.Add(this);
 }
@@ -198,6 +199,7 @@ void WarheadTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsLocomotor);
     crc(IsCloakWhileLifted);
     crc(FallDamage);
+    crc(IsMindControl);
 }
 
 
@@ -337,6 +339,8 @@ bool WarheadTypeClassExtension::Read_INI(CCINIClass &ini)
     IsLocomotor = ini.Get_Bool(ini_name, "IsLocomotor", IsLocomotor);
     IsCloakWhileLifted = ini.Get_Bool(ini_name, "CloakWhileLifted", IsCloakWhileLifted);
     FallDamage = std::max(ini.Get_Float(ini_name, "FallDamage", FallDamage), 0.0);
+
+    IsMindControl = ini.Get_Bool(ini_name, "MindControl", IsMindControl);
 
     IsInitialized = true;
 

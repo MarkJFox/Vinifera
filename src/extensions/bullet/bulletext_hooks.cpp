@@ -22,6 +22,7 @@
 #include "extension.h"
 #include "hooker.h"
 #include "magnetlocomotion.h"
+#include "mindcontrol.h"
 #include "house.h"
 #include "infantry.h"
 #include "iomap.h"
@@ -277,6 +278,14 @@ DEFINE_HOOK(0x00446652, _BulletClass_Logic_ShakeScreen_Patch, 0)
      *  damaging it. 0x004468E6 is behind Explosion_Damage.
      */
     if (MagnetLocomotionClass::Bullet_Detonated(this_ptr)) {
+        return 0x004468E6;
+    }
+
+    /**
+     *  Aftermath: A warhead with MindControl= takes control of its target
+     *  instead of damaging it.
+     */
+    if (MindControlClass::Bullet_Detonated(this_ptr)) {
         return 0x004468E6;
     }
 
