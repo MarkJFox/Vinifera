@@ -321,6 +321,111 @@ SonicBeamAlpha=0.6
 7. Disruptor und Magnetron an allen vier Bildrändern feuern lassen → kein Absturz, keine Bildfehler.
 8. `SonicBeamColor`, `SonicBeamIsClear`, Pins und Muster einzeln ausprobieren.
 
+## Mind Control
+
+Stand: 2026-12-29, Branch `feature/mind-control`. Im Spiel getestet.
+
+Eine Waffe, deren Sprengkopf `MindControl=yes` hat, macht keinen Schaden, sondern übernimmt ihr Ziel. Es gehört dann dem Haus des Kontrolleurs und lässt sich normal steuern. Stirbt der Kontrolleur, verschwindet er von der Karte oder wechselt er selbst die Seite, kehrt die Einheit zu ihrem ursprünglichen Besitzer zurück. Ist der inzwischen besiegt, geht sie an ein neutrales Haus.
+
+`Damage=` der Waffe ist wie in YR die **Anzahl der Ziele**, die gleichzeitig kontrolliert werden können:
+
+- `Damage=1` (Yuri): Ein neues Ziel ersetzt das alte, das alte wird frei.
+- `Damage=3` (Yuri Prime): Sind alle Plätze belegt, geht kein weiteres Ziel.
+- `InfiniteMindControl=yes` (Superhirn): Unbegrenzt viele Ziele, aber bei zu vielen nimmt der Kontrolleur Schaden (Überlastung).
+
+Ein Kontrolleur ohne freien Platz sucht sich von selbst kein neues Ziel und wehrt sich nicht. Angriffsbefehle gehen weiterhin.
+
+### Schlüssel
+
+| Abschnitt | Schlüssel | Standard | Bedeutung |
+|---|---|---|---|
+| Sprengkopf | `MindControl=` | no | Übernimmt das Ziel, statt Schaden zu machen. |
+| Waffe | `InfiniteMindControl=` | no | Mehr Ziele als `Damage=`, dafür Überlastung. |
+| Technotyp | `ImmuneToPsionics=` | no, Gebäude yes | `yes`: kann nicht kontrolliert werden. Gebäude nur mit `ImmuneToPsionics=no`. |
+| Technotyp | `PipScale=MindControl` | – | Zeigt belegte Plätze als Pips (höchstens 10), bei Überlastung einen zusätzlichen. |
+| Technotyp | `MindControlRingOffset=` | 140 | Höhe der Animation über der Einheit in Lepton. Bei Gebäuden zählt die Gebäudehöhe. |
+| Technotyp | `LeptonMindControlOffset=` | 70 | Höhe, in der die Verbindungslinie endet, in Lepton. |
+| Technotyp | `MindClearedSound=` | – | Ton beim Freiwerden, überschreibt den aus `[AudioVisual]`. |
+| `[CombatDamage]` | `ControlledAnimationType=` | – | Animation über kontrollierten Einheiten. |
+| `[CombatDamage]` | `MindControlAttackLineFrames=` | 15 | So lange ist die Linie nach der Übernahme immer zu sehen. |
+| `[CombatDamage]` | `OverloadCount=` | 3,5,8,12 | Stufen der Überlastung: Stufe 1 gilt bis 3 Ziele, Stufe 2 bis 5 usw. |
+| `[CombatDamage]` | `OverloadDamage=` | 0,10,20,40 | Schaden pro Treffer je Stufe (`C4Warhead`). |
+| `[CombatDamage]` | `OverloadFrames=` | 30,30,30,30 | Frames zwischen zwei Treffern je Stufe. |
+| `[AudioVisual]` | `YuriMindControlSound=` | – | Ton bei der Übernahme (hören nur die beiden beteiligten Spieler). |
+| `[AudioVisual]` | `MindClearedSound=` | – | Ton beim Freiwerden. |
+| `[AudioVisual]` | `MasterMindOverloadDeathSound=` | – | Ton, wenn der Überlastungsschaden beginnt. |
+| `[General]` | `AICaptureNormal=` | 100 | Was die KI mit übernommenen Einheiten macht, in Prozent: Team, Grinder, Bioreaktor, Jagen, Nichts. |
+
+`ImmuneToPsionics=` gilt auch für den Psychic Dominator. Dort bleibt für Gebäude `Dominator.CaptureBuildings=` maßgeblich.
+
+### Regeln
+
+- Nicht übernehmbar: eigene und bereits kontrollierte Einheiten, Einheiten unter Iron Curtain oder Force Shield, vom Magnetron gehaltene, Sklaven des Slave Miners, gestartete Flugzeuge und Raketen eines Trägers, Gebäude während Auf- und Abbau.
+- Kontrollierte Einheiten und Kontrolleure mit mindestens einem Ziel können nicht in Transporter einsteigen (wie YR).
+- Übernimmt jemand anderes die Einheit (Trigger, Psychic Dominator, Fahrzeugdieb), gehört sie ihm endgültig.
+- Ein kontrolliertes MBF bleibt auch als Bauhof kontrolliert, und umgekehrt.
+- Die Linie zum Kontrolleur ist zu sehen, solange einer von beiden ausgewählt ist, und kurz nach der Übernahme.
+- Hat die Einheit eine zweite Waffe, nimmt sie diese gegen Ziele, die sie nicht übernehmen kann.
+- KI: Hat das Team des Kontrolleurs Platz für den Einheitentyp, tritt die Einheit bei. Sonst greift sie an. Unbewaffnete Einheiten wie Sammler gehen ihrer normalen Arbeit nach.
+
+### Abweichungen von YR
+
+- Kein Grinder und kein Bioreaktor: Diese Anteile in `AICaptureNormal=` zählen als Jagen. `AICaptureWounded=`, `AICaptureLowPower=`, `AICaptureLowMoney=` und `MindControlDecision=` am Teamtyp gibt es daher nicht.
+- `MindControl=yes` funktioniert auch an der Sekundärwaffe, YR prüft nur die Primärwaffe.
+- Alle Linien beginnen am Feuerpunkt der Waffe, nicht an `AlternateFLH0` bis `4`.
+- Bei Überlastung sprühen Funken, das Fahrzeug schaukelt aber nicht.
+- Kontrollierte Infanterie kann ins Lazarett und in die Waffenkammer.
+- Die Standardwerte der `Overload…`-Schlüssel sind eigene Werte.
+
+### Technisches
+
+- `src/new/mindcontrol/`. YR führt am Kontrolleur eine Liste (`CaptureManagerClass`). Hier merkt sich jede kontrollierte Einheit ihren Kontrolleur, und einmal pro Frame wird geprüft, ob die Kontrolle noch gilt.
+- Hooks: 0x004BF910 (`HouseClass::Blowup_All`, gibt vor der Niederlage alles frei), 0x0064F440 (`UnitClass::Receive_Message`, Transporter).
+- Neue gespeicherte Daten → Spielstände älterer DLLs sind nicht mehr ladbar.
+
+Test:
+```ini
+; RULES.INI
+[InfantryTypes]
+N=YURI
+
+[YURI]
+Primary=MindControlGun
+PipScale=MindControl
+ImmuneToPsionics=yes
+
+[MindControlGun]
+Damage=1
+ROF=200
+Range=7
+Projectile=Invisible
+Speed=100
+Warhead=Controller
+
+[Warheads]
+N=Controller
+
+[Controller]
+MindControl=yes
+Verses=100%,100%,100%,100%,100%
+
+[CombatDamage]
+ControlledAnimationType=MINDANIM
+```
+
+`N` ist die nächste freie Nummer der Liste. `MINDANIM` steht für eine eigene Animation, ohne den Schlüssel gibt es nur die Linie. Gibt es `ControlledAnimationType`, läuft sie, solange die Kontrolle besteht.
+
+1. Feindliches Fahrzeug angreifen → wechselt die Seite, Linie und Animation erscheinen, es ist steuerbar.
+2. Zweites Ziel angreifen (`Damage=1`) → das erste kehrt zurück. Mit `Damage=3` drei Ziele halten, das vierte geht nicht.
+3. Kontrolleur töten → alle Einheiten kehren zurück.
+4. Kontrollierte Einheit in einen Transporter schicken → geht nicht.
+5. Gegnerisches MBF übernehmen und aufbauen, dann den Kontrolleur töten → der Bauhof kehrt zurück.
+6. Sammler beim Entladen übernehmen → fährt weg und arbeitet für das neue Haus.
+7. `InfiniteMindControl=yes` mit mehr als drei Zielen → Funken und Schaden.
+8. Während der Kontrolle speichern und laden → alles bleibt erhalten, danach Kontrolleur töten.
+9. KI-Gegner mit Kontrolleur → übernimmt Einheiten und greift mit ihnen an.
+10. Psychic Dominator auf kontrollierte Einheiten → sie bleiben beim neuen Besitzer.
+
 ## Schatten für Türme und Animationen
 
 Stand: 2026-12-27, Branch `feature/shadows`. Im Spiel getestet.

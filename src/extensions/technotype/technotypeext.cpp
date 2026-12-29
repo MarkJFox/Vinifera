@@ -151,7 +151,12 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     GattlingEliteStage(),
     GattlingWeapons(),
     GattlingEliteWeapons(),
-    Size(1.0)
+    Size(1.0),
+    IsImmuneToMindControl(false),
+    IsMindControlPips(false),
+    LeptonMindControlOffset(70),
+    MindControlRingOffset(140),
+    MindClearedSound(VOC_NONE)
 {
 }
 
@@ -345,6 +350,7 @@ void TechnoTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(GapRadiusInCells);
     crc(DeathWeapon ? DeathWeapon->Fetch_Heap_ID() : -1);
     crc(Size);
+    crc(IsImmuneToMindControl);
     crc(IsGattling);
     if (IsGattling) {
         crc(WeaponStages);
@@ -566,9 +572,26 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     GapRadiusInCells = std::clamp(ini.Get_Int(ini_name, "GapRadiusInCells", GapRadiusInCells), 0, MAP_CELL_W + MAP_CELL_H);
 
     /**
-     *  Aftermath: Gattling weapons, as in Yuri's Revenge.
+     *  Aftermath: Size of the object for the Magnetron.
      */
     Size = ini.Get_Float(ini_name, "Size", Size);
+
+    /**
+     *  Aftermath: Mind control, as in Yuri's Revenge.
+     */
+    IsImmuneToMindControl = ini.Get_Bool(ini_name, "ImmuneToPsionics", IsImmuneToMindControl);
+    LeptonMindControlOffset = ini.Get_Int(ini_name, "LeptonMindControlOffset", LeptonMindControlOffset);
+    MindControlRingOffset = ini.Get_Int(ini_name, "MindControlRingOffset", MindControlRingOffset);
+    MindClearedSound = ini.Get_VocType(ini_name, "MindClearedSound", MindClearedSound);
+
+    char pip_scale[32];
+    if (ini.Get_String(ini_name, "PipScale", "", pip_scale, sizeof(pip_scale)) > 0) {
+        IsMindControlPips = stricmp(pip_scale, "MindControl") == 0;
+    }
+
+    /**
+     *  Aftermath: Gattling weapons, as in Yuri's Revenge.
+     */
     IsGattling = ini.Get_Bool(ini_name, "IsGattling", IsGattling);
     WeaponStages = std::clamp(ini.Get_Int(ini_name, "WeaponStages", WeaponStages), 1, GATTLING_STAGES_MAX);
     RateUp = ini.Get_Int(ini_name, "RateUp", RateUp);

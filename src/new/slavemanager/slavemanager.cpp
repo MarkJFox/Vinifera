@@ -2279,6 +2279,20 @@ bool SlaveManagerClass::Can_Slave_Enter_Cell(const InfantryClass *infantry, cons
 
 
 /**
+ *  Does this infantry belong to a Slave Miner?
+ */
+bool SlaveManagerClass::Is_Slave(const InfantryClass *infantry)
+{
+    for (int index = 0; index < SlaveManagers.Count(); ++index) {
+        if (SlaveManagers[index]->Find_Node(infantry) != nullptr) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
+/**
  *  The player gave one of our slaves an order: it obeys and goes back to work
  *  once it is idle again.
  */

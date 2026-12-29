@@ -154,4 +154,11 @@ WarheadTypeClassExtension final : public AbstractTypeClassExtension
          *  dropped from full height (0 = none, as in Yuri's Revenge).
          */
         double FallDamage;
+
+        /**
+         *  Aftermath: Does this warhead take control of its target, as in
+         *  Yuri's Revenge? It does no damage then; the damage of the weapon
+         *  is the number of objects its owner can control.
+         */
+        bool IsMindControl;
 };

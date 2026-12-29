@@ -182,6 +182,12 @@ BuildingTypeClassExtension::BuildingTypeClassExtension(const BuildingTypeClass *
     std::fill(std::begin(AircraftDockCells), std::end(AircraftDockCells), Cell(0, 0));
     Reset_Custom_Foundation();
     SingleDockAliasRequests[this] = true;
+
+    /**
+     *  Aftermath: Buildings can only be mind controlled with ImmuneToPsionics=no.
+     */
+    IsImmuneToMindControl = true;
+
     BuildingTypeExtensions.Add(this);
 }
 

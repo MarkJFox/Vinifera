@@ -20,6 +20,7 @@ class EBoltClass;
 class TechnoTypeClass;
 class TechnoTypeClassExtension;
 class AnimClass;
+class HouseClass;
 
 
 class TechnoClassExtension : public RadioClassExtension,
@@ -179,6 +180,31 @@ class TechnoClassExtension : public RadioClassExtension,
          *  Aftermath: Is this vehicle held in the air or falling?
          */
         bool IsMagnetLifted;
+
+        /**
+         *  Aftermath: Mind control (MindControlClass). At a controlled object:
+         *  its controller, the house it was taken over for, and the owner it
+         *  returns to. The controller is nullptr once it is gone.
+         */
+        bool IsMindControlled;
+        TechnoClass *MindController;
+        HouseClass *MindControlHouse;
+        HouseClass *MindControlOriginalHouse;
+
+        /**
+         *  Aftermath: The animation above the controlled object, and the frame
+         *  until which the line to the controller is always drawn.
+         */
+        AnimClass *MindControlRing;
+        int MindControlLinkFrame;
+
+        /**
+         *  Aftermath: Overload of a controller with InfiniteMindControl=yes:
+         *  frame of the next check, end of the flashing pip, sound played?
+         */
+        int MindOverloadFrame;
+        int MindOverloadPipFrame;
+        bool IsMindOverloadSoundPlayed;
 };
 
 

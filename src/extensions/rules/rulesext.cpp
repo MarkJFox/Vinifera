@@ -190,7 +190,12 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     RadColor(0, 255, 0),
     RadSiteWarhead(nullptr),
     FallingDamageMultiplier(1.0),
-    IsCurrentStrengthDamage(true)
+    IsCurrentStrengthDamage(true),
+    ControlledAnimationType(nullptr),
+    MindControlAttackLineFrames(15),
+    YuriMindControlSound(VOC_NONE),
+    MindClearedSound(VOC_NONE),
+    MasterMindOverloadDeathSound(VOC_NONE)
 {
     /**
      *  Due to the changes made when addressing issues #632, 633, and 635, we
@@ -227,6 +232,28 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     AIHarvestersPerRefinery.Add(2);
     AIHarvestersPerRefinery.Add(2);
     AIHarvestersPerRefinery.Add(1);
+
+    /**
+     *  Aftermath: No damage up to 3 controlled objects, more with every stage.
+     */
+    OverloadCount = TypeList<int>(4);
+    OverloadCount.Add(3);
+    OverloadCount.Add(5);
+    OverloadCount.Add(8);
+    OverloadCount.Add(12);
+    OverloadDamage = TypeList<int>(4);
+    OverloadDamage.Add(0);
+    OverloadDamage.Add(10);
+    OverloadDamage.Add(20);
+    OverloadDamage.Add(40);
+    OverloadFrames = TypeList<int>(4);
+    OverloadFrames.Add(30);
+    OverloadFrames.Add(30);
+    OverloadFrames.Add(30);
+    OverloadFrames.Add(30);
+
+    AICaptureNormal = TypeList<int>(1);
+    AICaptureNormal.Add(100);
 }
 
 
@@ -242,6 +269,10 @@ RulesClassExtension::RulesClassExtension(const NoInitClass &noinit) :
     IronCurtainPulseTable(noinit),
     AIHarvestersPerRefinery(noinit),
     BaseUnit(noinit),
+    OverloadCount(noinit),
+    OverloadDamage(noinit),
+    OverloadFrames(noinit),
+    AICaptureNormal(noinit),
     RadColor(noinit)
 {
 }
@@ -282,6 +313,10 @@ HRESULT RulesClassExtension::Load(IStream *pStm)
     IronCurtainPulseTable.Load_Self(pStm);
     AIHarvestersPerRefinery.Load_Self(pStm);
     BaseUnit.Load_Self(pStm);
+    OverloadCount.Load_Self(pStm);
+    OverloadDamage.Load_Self(pStm);
+    OverloadFrames.Load_Self(pStm);
+    AICaptureNormal.Load_Self(pStm);
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP_LIST(BaseUnit, "BaseUnit");
     
@@ -290,6 +325,8 @@ HRESULT RulesClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(VeinholeDeathAnim, "VeinholeDeathAnim");
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(RadSiteWarhead, "RadSiteWarhead");
+
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ControlledAnimationType, "ControlledAnimationType");
 
     return hr;
 }
@@ -312,6 +349,10 @@ HRESULT RulesClassExtension::Save(IStream *pStm, BOOL fClearDirty)
     IronCurtainPulseTable.Save_Self(pStm);
     AIHarvestersPerRefinery.Save_Self(pStm);
     BaseUnit.Save_Self(pStm);
+    OverloadCount.Save_Self(pStm);
+    OverloadDamage.Save_Self(pStm);
+    OverloadFrames.Save_Self(pStm);
+    AICaptureNormal.Save_Self(pStm);
 
     return hr;
 }
@@ -412,6 +453,10 @@ void RulesClassExtension::Object_CRC(CRCEngine &crc) const
     crc(RadSiteWarhead != nullptr);
     crc(FallingDamageMultiplier);
     crc(IsCurrentStrengthDamage);
+    for (int index = 0; index < OverloadCount.Count(); ++index) crc(OverloadCount[index]);
+    for (int index = 0; index < OverloadDamage.Count(); ++index) crc(OverloadDamage[index]);
+    for (int index = 0; index < OverloadFrames.Count(); ++index) crc(OverloadFrames[index]);
+    for (int index = 0; index < AICaptureNormal.Count(); ++index) crc(AICaptureNormal[index]);
 }
 
 
@@ -953,6 +998,7 @@ bool RulesClassExtension::General(CCINIClass &ini)
      *  the original behaviour of BaseUnit.
      */
     BaseUnit = TGet_TypeList(ini, GENERAL, "BaseUnit", BaseUnit);
+    AICaptureNormal = ini.Get_IntList(GENERAL, "AICaptureNormal", AICaptureNormal);
 
     IsHasPlayerNormal = ini.Get_Bool(GENERAL, "HasPlayerNormal", IsHasPlayerNormal);
 
@@ -998,6 +1044,9 @@ bool RulesClassExtension::AudioVisual(CCINIClass &ini)
     IronCurtainFlashIntensityMultiplier = ini.Get_Int(AUDIOVISUAL, "IronCurtainFlashIntensityMultiplier", IronCurtainFlashIntensityMultiplier);
     IronCurtainPulseTable = ini.Get_IntList(AUDIOVISUAL, "IronCurtainPulseTable", IronCurtainPulseTable);
     IronCurtainSound = ini.Get_VocType(AUDIOVISUAL, "IronCurtainSound", IronCurtainSound);
+    YuriMindControlSound = ini.Get_VocType(AUDIOVISUAL, "YuriMindControlSound", YuriMindControlSound);
+    MindClearedSound = ini.Get_VocType(AUDIOVISUAL, "MindClearedSound", MindClearedSound);
+    MasterMindOverloadDeathSound = ini.Get_VocType(AUDIOVISUAL, "MasterMindOverloadDeathSound", MasterMindOverloadDeathSound);
 
     char tint_buffer[32];
     if (ini.Get_String(AUDIOVISUAL, "IronCurtainTint", "", tint_buffer, sizeof(tint_buffer)) > 0) {
@@ -1059,6 +1108,12 @@ bool RulesClassExtension::CombatDamage(CCINIClass & ini)
     BridgeArmor = ini.Get_ArmorType(COMBATDAMAGE, "BridgeArmor", BridgeArmor);
     FallingDamageMultiplier = ini.Get_Float(COMBATDAMAGE, "FallingDamageMultiplier", FallingDamageMultiplier);
     IsCurrentStrengthDamage = ini.Get_Bool(COMBATDAMAGE, "CurrentStrengthDamage", IsCurrentStrengthDamage);
+
+    ControlledAnimationType = TGet_Class(ini, COMBATDAMAGE, "ControlledAnimationType", const_cast<AnimTypeClass *>(ControlledAnimationType));
+    MindControlAttackLineFrames = ini.Get_Int(COMBATDAMAGE, "MindControlAttackLineFrames", MindControlAttackLineFrames);
+    OverloadCount = ini.Get_IntList(COMBATDAMAGE, "OverloadCount", OverloadCount);
+    OverloadDamage = ini.Get_IntList(COMBATDAMAGE, "OverloadDamage", OverloadDamage);
+    OverloadFrames = ini.Get_IntList(COMBATDAMAGE, "OverloadFrames", OverloadFrames);
 
     return true;
 }

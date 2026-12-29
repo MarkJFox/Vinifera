@@ -61,6 +61,7 @@ WeaponTypeClassExtension::WeaponTypeClassExtension(const WeaponTypeClass *this_p
     ElectricBoltIterationCount(EBOLT_DEFAULT_INTERATIONS),
     ElectricBoltDeviation(EBOLT_DEFAULT_DEVIATION),
     IsSpawner(false),
+    IsInfiniteMindControl(false),
     IsRevealOnFire(false),
     CursorAttack(ACTION_ATTACK),
     CursorStayAttack(ACTION_ATTACK),
@@ -173,6 +174,7 @@ void WeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsOmniFire);
     crc(IsElectricBolt);
     crc(IsSpawner);
+    crc(IsInfiniteMindControl);
     crc(IsRevealOnFire);
     crc(IsMagBeam);
 }
@@ -225,6 +227,7 @@ bool WeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     ElectricBoltIterationCount = ini.Get_Int(ini_name, "EBoltIterations", ElectricBoltIterationCount);
     ElectricBoltDeviation = ini.Get_Float(ini_name, "EBoltDeviation", ElectricBoltDeviation);
     IsSpawner = ini.Get_Bool(ini_name, "Spawner", IsSpawner);
+    IsInfiniteMindControl = ini.Get_Bool(ini_name, "InfiniteMindControl", IsInfiniteMindControl);
     IsRevealOnFire = ini.Get_Bool(ini_name, "RevealOnFire", IsRevealOnFire);
     CursorAttack = ini.Get_ActionType(ini_name, "CursorAttack", CursorAttack);
     CursorStayAttack = ini.Get_ActionType(ini_name, "CursorStayAttack", CursorStayAttack);

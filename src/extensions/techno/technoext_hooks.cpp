@@ -23,6 +23,7 @@
 #include "custompalette.h"
 #include "debughandler.h"
 #include "drawshape.h"
+#include "mindcontrol.h"
 #include "extension.h"
 #include "fatal.h"
 #include "fetchres.h"
@@ -311,6 +312,25 @@ void TechnoClassExt::_Draw_Pips(Point2D& bottomleft, Point2D& center, Rect& rect
                     Draw_Shape(*LogicalSurface, *NormalDrawer, pip_shapes, shape, Point2D(drawx + dx * index, drawy + dy * index), rect, SHAPE_WIN_REL | SHAPE_CENTER);
                 }
             }
+            else if (ttype_ext->IsMindControlPips && MindControlClass::Weapon_Of(this) != nullptr)
+            {
+                /**
+                 *  Aftermath: One pip per object this one can control, and
+                 *  one more while it is overloaded.
+                 */
+                const int max_pips = std::min(MindControlClass::Max_Count(this), 10);
+                const int used = MindControlClass::Count(this);
+                for (int index = 0; index < max_pips; index++)
+                {
+                    Draw_Shape(*LogicalSurface, *NormalDrawer, pip_shapes, index < used ? 1 : 0, Point2D(drawx + dx * index, drawy + dy * index), rect, SHAPE_WIN_REL | SHAPE_CENTER);
+                }
+
+                bool flash = false;
+                if (MindControlClass::Is_Overloading(this, flash))
+                {
+                    Draw_Shape(*LogicalSurface, *NormalDrawer, pip_shapes, flash ? 3 : 4, Point2D(drawx + dx * max_pips, drawy + dy * max_pips), rect, SHAPE_WIN_REL | SHAPE_CENTER);
+                }
+            }
             else if (ext->SpawnManager && ext->SpawnManager->SpawnCount > 0)
             {
                 for (int index = 0; index < ext->SpawnManager->SpawnCount; index++)
@@ -461,6 +481,15 @@ WeaponSlotType TechnoClassExt::_What_Weapon_Should_I_Use(AbstractClass * target)
         if (Extension::Fetch(this)->Magnet_Weapon(&magnet_slot) != nullptr) {
             return magnet_slot;
         }
+    }
+
+    /**
+     *  Aftermath: A mind controller takes over what it can. The other weapon
+     *  is only for the rest.
+     */
+    WeaponSlotType mind_control_slot = WEAPON_SLOT_PRIMARY;
+    if (MindControlClass::Weapon_Of(this, &mind_control_slot) != nullptr && MindControlClass::Can_Capture(this, target)) {
+        return mind_control_slot;
     }
 
     bool webby_primary = false;
@@ -890,6 +919,14 @@ FireErrorType TechnoClassExt::_Can_Fire(AbstractClass * target, WeaponSlotType w
         return FIRE_CANT;
 
     /**
+     *  Aftermath: A mind control weapon only works on objects it can take over.
+     */
+    if (weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsMindControl &&
+        !MindControlClass::Can_Capture(this, target)) {
+        return FIRE_ILLEGAL;
+    }
+
+    /**
      *  Aftermath: A Magnetron weapon only works on vehicles it can lift, and
      *  only while its owner stands still.
      */
@@ -1244,6 +1281,16 @@ bool TechnoClassExt::_Is_Allowed_To_Retaliate(TechnoClass* source, WarheadTypeCl
     {
         return false;
     }
+
+    /**
+     *  Aftermath: A mind controller only fights back if it has a free slot and
+     *  can take over the attacker, or if its other weapon is used.
+     */
+    if (MindControlClass::Is_Full(this))
+        return false;
+    if (weapon_info->Weapon->WarheadPtr != nullptr && Extension::Fetch(weapon_info->Weapon->WarheadPtr)->IsMindControl &&
+        !MindControlClass::Can_Capture(this, source))
+        return false;
 
     /**
      *  Don't allow retaliation if it isn't equipped with a weapon that can deal with the threat.
@@ -3369,6 +3416,18 @@ bool TechnoClassExt::_Evaluate_Object(ThreatType method, int mask, int range, Te
         const WeaponTypeClass* weapon = Get_Weapon(What_Weapon_Should_I_Use(target))->Weapon;
         if (weapon != nullptr && weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsLocomotor &&
             !MagnetLocomotionClass::Can_Lift(this, target, weapon)) {
+            return false;
+        }
+    }
+
+    /*
+    **  Aftermath: A mind controller only looks for objects it can take over,
+    **  or for targets of its other weapon.
+    */
+    if (MindControlClass::Weapon_Of(this) != nullptr) {
+        const WeaponTypeClass* weapon = Get_Weapon(What_Weapon_Should_I_Use(const_cast<TechnoClass*>(object)))->Weapon;
+        if (weapon != nullptr && weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsMindControl &&
+            !MindControlClass::Can_Capture(this, object)) {
             return false;
         }
     }
