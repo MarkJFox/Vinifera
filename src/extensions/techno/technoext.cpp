@@ -20,6 +20,7 @@
 #include "ebolt.h"
 #include "extension.h"
 #include "extension_globals.h"
+#include "foot.h"
 #include "house.h"
 #include "houseext.h"
 #include "mouse.h"
@@ -42,7 +43,12 @@
 #include "vinifera_globals.h"
 #include "vinifera_saveload.h"
 #include "voc.h"
+#include "warheadtype.h"
+#include "warheadtypeext.h"
+#include "wave.h"
+#include "waveext.h"
 #include "weapontype.h"
+#include "weapontypeext.h"
 #include "wwcrc.h"
 
 #include <algorithm>
@@ -74,7 +80,10 @@ TechnoClassExtension::TechnoClassExtension(const TechnoClass *this_ptr) :
     GapTimer(),
     HasFiredDeathWeapon(false),
     GattlingStage(0),
-    GattlingValue(0)
+    GattlingValue(0),
+    MagnetTarget(nullptr),
+    MagnetSource(nullptr),
+    IsMagnetLifted(false)
 {
     for (int i = 0; i < Tiberiums.Count(); i++)
     {
@@ -163,6 +172,8 @@ HRESULT TechnoClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(SpawnManager, "SpawnManager");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(SpawnOwner, "SpawnOwner");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(SlaveManager, "SlaveManager");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MagnetTarget, "MagnetTarget");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MagnetSource, "MagnetSource");
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(IdleWakeAnim, "IdleWakeAnim");
     
@@ -189,7 +200,7 @@ HRESULT TechnoClassExtension::Save(IStream *pStm, BOOL fClearDirty)
 
 
 /**
- *  Clears SpawnOwner if it pointed at the destroyed techno.
+ *  Clears SpawnOwner and the Magnetron links if they pointed at the destroyed techno.
  *  SpawnManager (when present) is itself an Abstract listener and handles
  *  its own pointer cleanup via the registry.
  */
@@ -197,6 +208,12 @@ void TechnoClassExtension::On_Detach(TechnoClass *target, bool all)
 {
     if (target == SpawnOwner) {
         SpawnOwner = nullptr;
+    }
+    if (target == MagnetTarget) {
+        MagnetTarget = nullptr;
+    }
+    if (target == MagnetSource) {
+        MagnetSource = nullptr;
     }
 }
 
@@ -225,6 +242,9 @@ void TechnoClassExtension::Object_CRC(CRCEngine &crc) const
     crc(HasFiredDeathWeapon);
     crc(GattlingStage);
     crc(GattlingValue);
+    crc(IsMagnetLifted);
+    crc(MagnetTarget != nullptr);
+    crc(MagnetSource != nullptr);
 
     if (SpawnOwner) {
         crc(SpawnOwner->Fetch_Heap_ID());
@@ -1031,6 +1051,130 @@ const TechnoTypeClass *TechnoClassExtension::Techno_Type_Class() const
 const TechnoTypeClassExtension *TechnoClassExtension::Techno_Type_Class_Ext() const
 {
     return Extension::Fetch(Techno_Type_Class());
+}
+
+
+/**
+ *  Aftermath: The weapon of this object that lifts vehicles, or nullptr.
+ *
+ *  @author: Aftermath
+ */
+const WeaponTypeClass *TechnoClassExtension::Magnet_Weapon(WeaponSlotType *slot) const
+{
+    for (WeaponSlotType which : { WEAPON_SLOT_PRIMARY, WEAPON_SLOT_SECONDARY }) {
+        const WeaponInfoStruct *info = This_Const()->Get_Weapon(which);
+        const WeaponTypeClass *weapon = info != nullptr ? info->Weapon : nullptr;
+        if (weapon != nullptr && weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsLocomotor) {
+            if (slot != nullptr) {
+                *slot = which;
+            }
+            return weapon;
+        }
+    }
+    return nullptr;
+}
+
+
+/**
+ *  Aftermath: Is this a lifted vehicle that must not cloak (CloakWhileLifted=no
+ *  on the warhead)? Cloaking makes the Magnetron lose it.
+ *
+ *  @author: Aftermath
+ */
+bool TechnoClassExtension::Is_Magnet_Cloak_Blocked() const
+{
+    if (!IsMagnetLifted || MagnetSource == nullptr) {
+        return false;
+    }
+
+    const WeaponTypeClass *weapon = Extension::Fetch(MagnetSource)->Magnet_Weapon();
+    return weapon != nullptr && !Extension::Fetch(weapon->WarheadPtr)->IsCloakWhileLifted;
+}
+
+
+/**
+ *  Aftermath: Lets go of the vehicle this object holds; it falls from then on
+ *  (MagnetLocomotionClass::Process_Held).
+ *
+ *  @author: Aftermath
+ */
+void TechnoClassExtension::Magnet_Release(bool drop_target)
+{
+    if (MagnetTarget == nullptr) {
+        return;
+    }
+
+    MagnetTarget = nullptr;
+    if (drop_target) {
+        This()->Assign_Target(nullptr);
+    }
+}
+
+
+/**
+ *  Aftermath: Once per frame for an object that holds a vehicle: lets go of it
+ *  if the object moves, is disabled or has another target, else draws the beam.
+ *
+ *  @author: Aftermath
+ */
+void TechnoClassExtension::Magnet_AI()
+{
+    if (MagnetTarget == nullptr) {
+        return;
+    }
+
+    TechnoClass *techno = This();
+    WeaponSlotType slot = WEAPON_SLOT_PRIMARY;
+    const WeaponTypeClass *weapon = Magnet_Weapon(&slot);
+
+    bool release = techno->TarCom != MagnetTarget || techno->Is_Immobilized() || IsMagnetLifted ||
+        MagnetTarget->IsInLimbo || Extension::Fetch(MagnetTarget)->MagnetSource != techno ||
+        weapon == nullptr;
+
+    if (techno->RTTI == RTTI_BUILDING) {
+        release |= !static_cast<BuildingClass *>(techno)->Is_Powered_On();
+    } else {
+        FootClass *foot = static_cast<FootClass *>(techno);
+        release |= foot->NavCom != nullptr || foot->Locomotion->Is_Moving();
+    }
+
+    if (release) {
+        Magnet_Release(true);
+        return;
+    }
+
+    if (Extension::Fetch(weapon)->IsMagBeam && !weapon->IsSonic) {
+        Magnetic_Beam(MagnetTarget, weapon, slot);
+    }
+}
+
+
+/**
+ *  Aftermath: Shows the magnetic beam of a weapon with IsMagBeam=yes. Keeps the
+ *  beam that is already on this target.
+ *
+ *  @author: Aftermath
+ */
+void TechnoClassExtension::Magnetic_Beam(AbstractClass *target, const WeaponTypeClass *weapon, WeaponSlotType slot)
+{
+    TechnoClass *techno = This();
+
+    if (techno->TarCom != target && MagnetTarget != target) {
+        return;
+    }
+
+    const WaveClass *old_wave = techno->Wave;
+    if (old_wave != nullptr && old_wave->field_CC && old_wave->xTarget == target && Extension::Fetch(old_wave)->IsMagneticBeam) {
+        return;
+    }
+
+    /**
+     *  An older beam fades out on its own.
+     */
+    WaveClass *wave = WaveClassExtension::Create_Magnetic_Beam(techno, target, weapon, slot);
+    if (wave != nullptr) {
+        techno->Wave = wave;
+    }
 }
 
 

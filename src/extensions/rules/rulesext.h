@@ -500,6 +500,14 @@ public:
     RGBClass RadColor;                              // Color of the radiation light.
     const WarheadTypeClass *RadSiteWarhead;         // Warhead of the radiation damage.
 
+    /**
+     *  Aftermath: A vehicle dropped by a Magnetron that is destroyed by the
+     *  impact damages its surroundings: strength * FallingDamageMultiplier,
+     *  with its current or its maximum strength.
+     */
+    double FallingDamageMultiplier;
+    bool IsCurrentStrengthDamage;
+
 private:
     void AdvancedAITactics(CCINIClass& ini);
 };

@@ -140,6 +140,187 @@ Add the six weapons to `[Weapons]` and make them clearly different (e.g. `ROF=` 
 5. Building with `IsGattling=yes` → same behavior.
 6. Save/load in stage 3 → stays in stage 3.
 
+## Magnetron
+
+Status: 2026-12-28, branch `feature/magnetron`. Tested in game. `IsMagBeam=yes` on the weapon turns on the visible beam, see [magnetic beam](#magnetic-beam-and-sonic-beam).
+
+A weapon whose warhead has `IsLocomotor=yes` does no damage. It lifts a vehicle and pulls it through the air to a free cell beside the firer, where it is dropped. There is no timer (as in YR). The vehicle falls earlier if the firer moves, gets another target, is disabled by EMP or low power, or dies.
+
+### Warhead
+
+| Key | Default | Meaning |
+|---|---|---|
+| `IsLocomotor=` | no | `yes`: lifts vehicles instead of doing damage (as in YR). |
+| `FallDamage=` | 0 | Fall damage in percent of the **maximum** strength, e.g. `25%`. In full only from full hover height, otherwise proportionally less. Ignores armor and can kill. 0 = no fall damage (as in YR). |
+| `CloakWhileLifted=` | yes | `yes`: a vehicle that can cloak may do so while it is held. The Magnetron then loses it and it falls. `no`: it cannot cloak until it has landed (as in YR). |
+
+`Locomotor=` on the warhead (YR) is not read; the hover locomotor is fixed.
+
+### Techno type
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Size=` | 1 | Size of the vehicle. The weapon only lifts vehicles whose `Size=` is **below** its `Damage=` (as in YR). |
+
+TS has no `Size=`. The key is new and only used here, not for transports.
+
+### Rules
+
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| `[CombatDamage]` | `FallingDamageMultiplier=` | 1.0 | If the vehicle is destroyed by the impact, its surroundings take strength × this value as damage (`C4Warhead`). 0 = none. |
+| `[CombatDamage]` | `CurrentStrengthDamage=` | yes | `yes`: current strength, `no`: maximum strength. |
+| `[JumpjetControls]` | `CruiseHeight=`, `Climb=`, `Speed=`, `Acceleration=` | – | Hover height, climb and pull speed, shared with the jumpjets. |
+
+### Landing
+
+| Ground | Result |
+|---|---|
+| free cell | survives, takes `FallDamage=` |
+| infantry | is crushed (own infantry too), the vehicle survives |
+| vehicle, building, wall, impassable | the vehicle is destroyed and damages its surroundings |
+| water | sinks if it cannot drive there |
+
+The Magnetron gets the credit for the kill.
+
+### Valid targets
+
+Ground vehicles with the Drive, Hover, Walk or Mech locomotor, including your own with a forced attack. Subterranean vehicles only on the surface (standing or driving), not while digging or below the ground. **Not:** infantry, buildings, aircraft, jumpjets, trains, visceroids, and vehicles that are under the Iron Curtain, in the war factory, unloading, carried by a carryall or already lifted. Against infantry and buildings the unit uses its secondary weapon, if that one works there.
+
+Against vehicles it **always** uses the magnetic weapon, never the secondary one (as in YR). It therefore does not attack vehicles that cannot be lifted.
+
+**Several Magnetrons on one vehicle** (as in YR): only one can hold it. The others cannot attack it meanwhile. After the landing it can be lifted again, also by another Magnetron.
+
+**Difference from YR:** landed aircraft cannot be lifted.
+
+A held vehicle cannot be selected, fire or follow orders, and leaves its team. It counts as flying, so other units need a weapon with `AA=yes` against it. After the landing, harvesters go back to work and combat vehicles of the computer go hunting.
+
+### Technical notes
+
+- `MagnetLocomotionClass` (`src/new/locomotion/magnetlocomotion.*`) replaces the locomotor on a hit. After the landing the vehicle gets a **new** locomotor of its type through `IPiggyback`, while YR keeps the old one. Nothing of the old move is left that way.
+- Hit: `BulletClass::Detonate` (hook 0x00446652); `Explosion_Damage` is skipped by returning to 0x004468E6.
+- Selection lock: `TechnoClass::Select` (0x0062F900).
+- The link (`MagnetTarget`, `MagnetSource`) and the hover state are saved → saves of older DLLs can no longer be loaded.
+
+Test:
+```ini
+[Weapons]
+; add MagnetBeam and MagnetShake
+
+[MAGTANK]
+Primary=MagnetBeam
+Secondary=MagnetShake   ; for buildings and infantry, never against vehicles
+
+[MagnetBeam]
+Damage=50               ; lifts Size up to 49
+ROF=120
+Range=10
+Projectile=Invisible
+Speed=100
+Warhead=MagnetWH
+IsMagBeam=yes
+
+[MagnetWH]
+IsLocomotor=yes
+FallDamage=25%
+Verses=100%,100%,100%,100%,100%
+
+[MagnetShake]
+Damage=40
+ROF=60
+Range=10
+Projectile=Invisible
+Speed=100
+Warhead=AP
+IsMagBeam=yes
+```
+
+1. Attack an enemy vehicle → it rises, floats over, falls beside the Magnetron and loses 25% of its maximum strength.
+2. Move the Magnetron while it pulls → the vehicle falls at once.
+3. Destroy the Magnetron while it pulls → the vehicle falls.
+4. Drop it over infantry, a vehicle, a building and water → see the "Landing" table.
+5. Drive after the landing, also on a ramp and a bridge → normal movement, the cell is free afterwards.
+6. Two Magnetrons side by side with one target each → both vehicles land on different cells.
+7. Attack infantry and buildings → secondary weapon.
+8. Save and load while pulling and while falling → goes on.
+9. Lift a harvester → it goes on harvesting after the landing.
+10. Computer player with a Magnetron → only attacks targets that one of its weapons works on.
+11. Several Magnetrons on the same vehicle → only one holds it, none fires its secondary weapon at it, not even during the takeoff or right before the impact.
+12. Lift a subterranean vehicle on the surface → it falls normally, can drive and dig again afterwards. No attack while it digs or is below the ground.
+13. Lift a vehicle that can cloak → with `CloakWhileLifted=yes` it cloaks and falls, with `no` it stays visible and is pulled all the way to the Magnetron.
+
+## Magnetic beam and sonic beam
+
+Status: 2026-12-29, branch `feature/magnetron`. Tested in game.
+
+The magnetic beam of YR is a second kind of the sonic wave (`IsSonic=`): the same distortion of the picture, but narrower and purple. Differences:
+
+| | `IsSonic=yes` | `IsMagBeam=yes` |
+|---|---|---|
+| Width | 200 leptons | 100 leptons |
+| Color | green-blue | purple |
+| Duration | at most 80 frames, range about 8.5 cells | as long as the vehicle is held, otherwise as long as the target is attacked and in range |
+| Damage on its way | yes (`AmbientDamage=`) | no |
+| Direction | firer → target | target → firer for vehicles, otherwise firer → target |
+
+There is no beam closer than 240 leptons (just under a cell, as in YR). `IsMagBeam=` is only the look and works on any weapon. Lifting depends on `IsLocomotor=` on the warhead alone. Without `IsMagBeam=yes` a Magnetron has **no visible beam**. If a weapon has both, `IsSonic=` applies.
+
+### Weapon
+
+All `SonicBeam…` keys apply to both beams. Based on Vinifera [PR 548](https://github.com/Vinifera-Developers/Vinifera/pull/548).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `IsMagBeam=` | no | `yes`: magnetic beam. |
+| `SonicBeamColor=` | – | Color `R,G,B`. Without the key the beam keeps the tint of its kind. |
+| `SonicBeamAlpha=` | 0.5 | Opacity of `SonicBeamColor=`, 0.0 to 1.0. |
+| `SonicBeamIsClear=` | no | `yes`: no color, distortion only. |
+| `SonicBeamSineDuration=` | 0.125 (magnetic: 0.1) | Density and speed of the ripples. Higher = closer together. 0.01 to 3.0. |
+| `SonicBeamSineAmplitude=` | 12.0 | Strength of the ripples. Values above 9 are capped. |
+| `SonicBeamOffset=` | 0.49 | Added to the ripple. |
+| `SonicBeamSurfacePattern=` | circle | Shape of the ripples: `circle`, `ellipse`, `rhombus`, `square`. |
+| `SonicBeamSinePattern=` | circle | Profile of the ripples: `circle` (sine), `square`, `sawtooth`, `triangle`. |
+| `SonicBeamStartPinLeft=`, `SonicBeamStartPinRight=` | 30,-100,0 and 30,100,0 (magnetic: 0,-50,0 and 0,50,0) | Corners at the start of the beam in leptons. X along the beam, Y across it. |
+| `SonicBeamEndPinLeft=`, `SonicBeamEndPinRight=` | -30,-100,0 and -30,100,0 (magnetic: 0,-50,0 and 0,50,0) | Corners at the end of the beam. Z is ignored. |
+
+**Differences from PR 548:**
+
+- `SonicBeamAlpha=` is a real opacity. In the PR it only changed the brightness.
+- The default pins have other signs, so a beam without these keys looks like the original one.
+- The patterns `ellipse`, `rhombus`, `square`, `sawtooth` and `triangle` are calculated differently; the formulas of the PR gave almost no ripples.
+
+**Edge of the screen:** the beam no longer takes pixels from outside the picture. The original game does, and can crash when a Disruptor fires at the edge of the screen. This applies to every sonic beam, also without new keys.
+
+**Difference from YR:** the ripples run without a jump (YR resets its counter imprecisely). The beam also ends when the target gets out of range.
+
+### Technical notes
+
+- For the game the magnetic beam is a `WAVE_SONIC`; `WaveClassExtension` stores its weapon and kind. It has its own logic through the hooks 0x00671B00 (`AI`) and 0x00672AA0 (`Wave_Shape_AI`).
+- Drawing: `Set_Sonic_Pixel` (0x00670370) is replaced, set up in 0x00670F34. Size: 0x00672171. Firing: `TechnoClass::Fire_At`, 0x00631193.
+- New saved data → saves of older DLLs can no longer be loaded.
+
+Test:
+```ini
+[MagnetBeam]
+IsMagBeam=yes
+
+[MagnetShake]
+IsMagBeam=yes
+
+[SonicZap]                  ; weapon of the Disruptor, IsSonic=yes
+SonicBeamColor=255,80,0
+SonicBeamAlpha=0.6
+```
+
+1. Lift a vehicle → a purple beam grows from the vehicle to the Magnetron, follows it and fades when the vehicle is dropped.
+2. Attack a building → beam from the Magnetron to the building, stays between the shots, disappears on a stop order or when the building is destroyed.
+3. Units between the Magnetron and its target → take no damage from the beam.
+4. Destroy or move the Magnetron while it pulls → the beam fades.
+5. Save and load while pulling → the beam is still there.
+6. Disruptor without new keys → looks as before and does damage.
+7. Fire Disruptor and Magnetron at all four edges of the screen → no crash, no artifacts.
+8. Try `SonicBeamColor`, `SonicBeamIsClear`, the pins and the patterns one by one.
+
 ## Shadows for turrets and animations
 
 Status: 2026-12-27, branch `feature/shadows`. Tested in game.

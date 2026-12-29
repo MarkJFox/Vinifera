@@ -10,7 +10,36 @@
 #pragma once
 
 #include "abstracttypeext.h"
+#include "point.h"
 #include "weapontype.h"
+
+
+/**
+ *  The shape of the ripples of a sonic or magnetic beam.
+ */
+enum BeamSurfacePatternType
+{
+    BEAM_SURFACE_CIRCLE,
+    BEAM_SURFACE_ELLIPSE,
+    BEAM_SURFACE_RHOMBUS,
+    BEAM_SURFACE_SQUARE,
+
+    BEAM_SURFACE_COUNT
+};
+
+
+/**
+ *  The profile of the ripples of a sonic or magnetic beam.
+ */
+enum BeamSinePatternType
+{
+    BEAM_SINE_CIRCLE,
+    BEAM_SINE_SQUARE,
+    BEAM_SINE_SAWTOOTH,
+    BEAM_SINE_TRIANGLE,
+
+    BEAM_SINE_COUNT
+};
 
 
 class DECLSPEC_UUID(UUID_WEAPONTYPE_EXTENSION)
@@ -41,6 +70,9 @@ WeaponTypeClassExtension final : public AbstractTypeClassExtension
         virtual RTTIType Fetch_RTTI() const override { return RTTI_WEAPONTYPE; }
 
         virtual bool Read_INI(CCINIClass &ini) override;
+
+    private:
+        void Set_Beam_Defaults();
 
     public:
         /**
@@ -109,6 +141,39 @@ WeaponTypeClassExtension final : public AbstractTypeClassExtension
          *  The action type used for this weapon's attack cursor when hovering over shroud.
          */
         ActionType CursorStayAttack;
+
+        /**
+         *  Aftermath: Does this weapon draw the magnetic beam of Yuri's Revenge?
+         */
+        bool IsMagBeam;
+
+        /**
+         *  Look of the beam of a weapon with IsSonic=yes or IsMagBeam=yes.
+         *  Without a color the beam keeps the tint of its kind, a clear beam
+         *  only distorts the picture below it.
+         */
+        bool IsSonicBeamColored;
+        bool SonicBeamIsClear;
+        RGBStruct SonicBeamColor;
+        double SonicBeamAlpha;
+
+        /**
+         *  The ripples of the beam: phase per pixel and frame, strength and offset.
+         */
+        double SonicBeamSineDuration;
+        double SonicBeamSineAmplitude;
+        double SonicBeamOffset;
+        BeamSurfacePatternType SonicBeamSurfacePattern;
+        BeamSinePatternType SonicBeamSinePattern;
+
+        /**
+         *  Corners of the beam in leptons, relative to its start and its end.
+         *  X points along the beam, Y to its right.
+         */
+        TPoint3D<float> SonicBeamStartPinLeft;
+        TPoint3D<float> SonicBeamStartPinRight;
+        TPoint3D<float> SonicBeamEndPinLeft;
+        TPoint3D<float> SonicBeamEndPinRight;
 
         /**
          *  Particle systems to display.

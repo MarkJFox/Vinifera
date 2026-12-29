@@ -12,10 +12,34 @@
 #include "weapontypeext.h"
 
 #include "ccini.h"
+#include "debughandler.h"
 #include "ebolt.h"
 #include "extension.h"
 #include "weapontype.h"
 #include "wwcrc.h"
+
+#include <algorithm>
+
+
+/**
+ *  Reads one of the pattern names of a beam. Unknown names keep the default.
+ */
+template<typename T, int COUNT>
+static T Get_Beam_Pattern(CCINIClass &ini, const char *section, const char *entry, const char *const (&names)[COUNT], T defvalue)
+{
+    char buffer[32];
+
+    if (ini.Get_String(section, entry, "", buffer, sizeof(buffer)) > 0) {
+        for (int i = 0; i < COUNT; ++i) {
+            if (strcmpi(names[i], buffer) == 0) {
+                return static_cast<T>(i);
+            }
+        }
+        DEBUG_WARNING("[{}] {}={} is unknown.\n", section, entry, buffer);
+    }
+
+    return defvalue;
+}
 
 
 /**
@@ -39,8 +63,17 @@ WeaponTypeClassExtension::WeaponTypeClassExtension(const WeaponTypeClass *this_p
     IsSpawner(false),
     IsRevealOnFire(false),
     CursorAttack(ACTION_ATTACK),
-    CursorStayAttack(ACTION_ATTACK)
+    CursorStayAttack(ACTION_ATTACK),
+    IsMagBeam(false),
+    IsSonicBeamColored(false),
+    SonicBeamIsClear(false),
+    SonicBeamColor{0,0,0},
+    SonicBeamAlpha(0.5),
+    SonicBeamSurfacePattern(BEAM_SURFACE_CIRCLE),
+    SonicBeamSinePattern(BEAM_SINE_CIRCLE)
 {
+    Set_Beam_Defaults();
+
     WeaponTypeExtensions.Add(this);
 }
 
@@ -141,6 +174,28 @@ void WeaponTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsElectricBolt);
     crc(IsSpawner);
     crc(IsRevealOnFire);
+    crc(IsMagBeam);
+}
+
+
+/**
+ *  Shape and ripples of the original sonic beam, or of the magnetic beam of
+ *  Yuri's Revenge.
+ *
+ *  @author: Aftermath
+ */
+void WeaponTypeClassExtension::Set_Beam_Defaults()
+{
+    SonicBeamSineDuration = IsMagBeam ? 0.1 : 0.125;
+    SonicBeamSineAmplitude = 12.0;
+    SonicBeamOffset = 0.49;
+
+    const float length = IsMagBeam ? 0.0f : 30.0f;
+    const float width = IsMagBeam ? 50.0f : 100.0f;
+    SonicBeamStartPinLeft = TPoint3D<float>(length, -width, 0.0f);
+    SonicBeamStartPinRight = TPoint3D<float>(length, width, 0.0f);
+    SonicBeamEndPinLeft = TPoint3D<float>(-length, -width, 0.0f);
+    SonicBeamEndPinRight = TPoint3D<float>(-length, width, 0.0f);
 }
 
 
@@ -173,6 +228,32 @@ bool WeaponTypeClassExtension::Read_INI(CCINIClass &ini)
     IsRevealOnFire = ini.Get_Bool(ini_name, "RevealOnFire", IsRevealOnFire);
     CursorAttack = ini.Get_ActionType(ini_name, "CursorAttack", CursorAttack);
     CursorStayAttack = ini.Get_ActionType(ini_name, "CursorStayAttack", CursorStayAttack);
+
+    const bool was_mag_beam = IsMagBeam;
+    IsMagBeam = ini.Get_Bool(ini_name, "IsMagBeam", IsMagBeam);
+    if (IsMagBeam != was_mag_beam) {
+        Set_Beam_Defaults();
+    }
+
+    if (ini.Is_Present(ini_name, "SonicBeamColor")) {
+        SonicBeamColor = ini.Get_RGBColor(ini_name, "SonicBeamColor", SonicBeamColor);
+        IsSonicBeamColored = true;
+    }
+    SonicBeamIsClear = ini.Get_Bool(ini_name, "SonicBeamIsClear", SonicBeamIsClear);
+    SonicBeamAlpha = std::clamp<double>(ini.Get_Float(ini_name, "SonicBeamAlpha", SonicBeamAlpha), 0.0, 1.0);
+    SonicBeamSineDuration = std::clamp<double>(ini.Get_Float(ini_name, "SonicBeamSineDuration", SonicBeamSineDuration), 0.01, 3.0);
+    SonicBeamSineAmplitude = ini.Get_Float(ini_name, "SonicBeamSineAmplitude", SonicBeamSineAmplitude);
+    SonicBeamOffset = ini.Get_Float(ini_name, "SonicBeamOffset", SonicBeamOffset);
+    SonicBeamStartPinLeft = ini.Get_Vector(ini_name, "SonicBeamStartPinLeft", SonicBeamStartPinLeft);
+    SonicBeamStartPinRight = ini.Get_Vector(ini_name, "SonicBeamStartPinRight", SonicBeamStartPinRight);
+    SonicBeamEndPinLeft = ini.Get_Vector(ini_name, "SonicBeamEndPinLeft", SonicBeamEndPinLeft);
+    SonicBeamEndPinRight = ini.Get_Vector(ini_name, "SonicBeamEndPinRight", SonicBeamEndPinRight);
+
+    static const char *const surface_patterns[BEAM_SURFACE_COUNT] = { "circle", "ellipse", "rhombus", "square" };
+    static const char *const sine_patterns[BEAM_SINE_COUNT] = { "circle", "square", "sawtooth", "triangle" };
+    SonicBeamSurfacePattern = Get_Beam_Pattern(ini, ini_name, "SonicBeamSurfacePattern", surface_patterns, SonicBeamSurfacePattern);
+    SonicBeamSinePattern = Get_Beam_Pattern(ini, ini_name, "SonicBeamSinePattern", sine_patterns, SonicBeamSinePattern);
+
     //ElectricBoltSourceBoltParticleSys = ini.Get_ParticleSys(ini_name, "EBoltSourceParticleSys", ElectricBoltSourceBoltParticleSys);
     //ElectricBoltTargetBoltParticleSys = ini.Get_ParticleSys(ini_name, "EBoltTargetBoltParticleSys", ElectricBoltTargetBoltParticleSys);
 

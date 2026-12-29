@@ -136,4 +136,22 @@ WarheadTypeClassExtension final : public AbstractTypeClassExtension
          *  Aftermath: Radius of that radiation in cells (-1 = CellSpread).
          */
         int RadSpread;
+
+        /**
+         *  Aftermath: Does this warhead lift vehicles and pull them to the
+         *  firer (Magnetron), as in Yuri's Revenge? It does no damage then.
+         */
+        bool IsLocomotor;
+
+        /**
+         *  Aftermath: Can a vehicle lifted by this warhead cloak? The Magnetron
+         *  then loses it and it falls.
+         */
+        bool IsCloakWhileLifted;
+
+        /**
+         *  Aftermath: Share of its maximum strength a vehicle loses when it is
+         *  dropped from full height (0 = none, as in Yuri's Revenge).
+         */
+        double FallDamage;
 };

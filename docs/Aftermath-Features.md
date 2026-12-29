@@ -53,6 +53,8 @@ mit welchem Schritt die Grenze eingeführt wurde.
   - [Trigger-Aktionen 140–153](#trigger-aktionen-140153)
   - [Veinhole-Todesanimation und Sinkgeschwindigkeit](#veinhole-todesanimation-und-sinkgeschwindigkeit)
 - [Waffen: Gatling](#waffen-gatling)
+- [Waffen: Magnetron](#waffen-magnetron)
+- [Waffen: Magnetstrahl und Schallstrahl](#waffen-magnetstrahl-und-schallstrahl)
 - [Sprengköpfe: Strahlung](#sprengköpfe-strahlung)
 - [Grafik](#grafik)
   - [Eigene Paletten](#eigene-paletten)
@@ -730,6 +732,87 @@ Elite-Werte, Multiplayer.
 
 ---
 
+## Waffen: Magnetron
+
+**Zweck:** Magnetron wie in Yuri's Revenge: Die Waffe hebt ein Fahrzeug an, zieht
+es schwebend zum Schützen und lässt es dort fallen.
+
+**INI** (RULES.INI)
+
+```ini
+[MyMagnetWarhead]
+IsLocomotor=yes             ; Standard no; hebt an, statt Schaden zu machen
+FallDamage=25%              ; Sturzschaden (Anteil der maximalen Stärke); Standard 0 wie YR
+CloakWhileLifted=yes        ; no = gehaltene Fahrzeuge können sich nicht tarnen (wie YR)
+
+[MyVehicle]
+Size=1                      ; muss kleiner sein als Damage= der Waffe
+
+[CombatDamage]
+FallingDamageMultiplier=1.0 ; Schaden an der Umgebung, wenn das Fahrzeug zerschellt
+CurrentStrengthDamage=yes   ; no = mit maximaler Stärke rechnen
+```
+
+**Bedingungen:** Nur Bodenfahrzeuge, Tunnelfahrzeuge nur an der Oberfläche. Gegen Infanterie und Gebäude braucht die
+Einheit eine Zweitwaffe; gegen Fahrzeuge nimmt sie immer die Magnetwaffe (wie YR).
+Ein Fahrzeug kann nur von einem Magnetron gleichzeitig gehalten werden. Bewegt sich der Schütze, fällt das Fahrzeug sofort.
+Auf Fahrzeugen, Gebäuden und unpassierbarem Boden zerschellt es, im Wasser sinkt es.
+Schwebehöhe und Tempo kommen aus `[JumpjetControls]`.
+
+**Abweichung von YR:** Sturzschaden (`FallDamage=`) ist neu, gelandete Flugzeuge
+lassen sich nicht anheben. Den sichtbaren Strahl schaltet `IsMagBeam=yes` ein, siehe
+[Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl).
+
+**Status:** Im Spiel getestet.
+
+**Spielstände:** Neue gespeicherte Daten, ältere Spielstände nicht ladbar.
+
+**Details:** [YR-FEATURES](YR-FEATURES.md#magnetron) ([englisch](YR-FEATURES-EN.md)).
+
+---
+
+## Waffen: Magnetstrahl und Schallstrahl
+
+**Zweck:** Der violette Magnetstrahl aus Yuri's Revenge und Einstellungen für das
+Aussehen des Schallstrahls (Disruptor). Vorlage für die `SonicBeam…`-Schlüssel ist
+Vinifera [PR 548](https://github.com/Vinifera-Developers/Vinifera/pull/548).
+
+**INI** (RULES.INI)
+
+```ini
+[MyWeapon]
+IsMagBeam=yes                       ; Magnetstrahl; Standard no
+
+; für IsSonic=yes und IsMagBeam=yes, alle optional
+SonicBeamColor=255,80,0             ; ohne: Tönung der Strahlart
+SonicBeamAlpha=0.5                  ; Deckkraft der Farbe
+SonicBeamIsClear=no                 ; yes = nur Verzerrung, keine Farbe
+SonicBeamSineDuration=0.125         ; Dichte und Tempo der Wellen
+SonicBeamSineAmplitude=12.0         ; Stärke der Wellen
+SonicBeamOffset=0.49
+SonicBeamSurfacePattern=circle      ; circle, ellipse, rhombus, square
+SonicBeamSinePattern=circle         ; circle, square, sawtooth, triangle
+SonicBeamStartPinLeft=30,-100,0     ; Ecken in Lepton: längs, quer
+SonicBeamStartPinRight=30,100,0
+SonicBeamEndPinLeft=-30,-100,0
+SonicBeamEndPinRight=-30,100,0
+```
+
+**Bedingungen:** `IsMagBeam=` ist nur die Optik, der Strahl macht unterwegs keinen
+Schaden. Er bleibt, solange das Fahrzeug gehalten oder das Ziel angegriffen wird.
+Näher als 240 Lepton entsteht kein Strahl (wie YR).
+
+**Fehlerbehebung:** Schallstrahlen lesen keine Pixel mehr außerhalb des Bildes
+(möglicher Absturz am Bildrand).
+
+**Status:** Im Spiel getestet.
+
+**Spielstände:** Neue gespeicherte Daten, ältere Spielstände nicht ladbar.
+
+**Details:** [YR-FEATURES](YR-FEATURES.md#magnetstrahl-und-schallstrahl) ([englisch](YR-FEATURES-EN.md)).
+
+---
+
 ## Sprengköpfe: Strahlung
 
 **Zweck:** Strahlung wie in Yuri's Revenge: Ein Sprengkopf hinterlässt eine
@@ -1073,4 +1156,4 @@ Nur im Commit-Verlauf belegt, ohne eigenes Dokument:
 | [SLAVE-MINER](SLAVE-MINER.md) | [Slave Miner](#slave-miner) |
 | [CUSTOM-PALETTES](CUSTOM-PALETTES.md) | [Eigene Paletten](#eigene-paletten) |
 | [NEW-SUPERWEAPON-TYPES](NEW-SUPERWEAPON-TYPES.md) | [Superwaffen](#superwaffen) |
-| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |
+| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |

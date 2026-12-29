@@ -2302,6 +2302,57 @@ WeaponN=            ; WeaponType, stage 1 uses Weapon1/Weapon2, stage 2 uses Wea
 EliteWeaponN=       ; WeaponType, the same for elite objects; defaults to WeaponN
 ```
 
+### Magnetron (Aftermath)
+
+- A weapon whose warhead has `IsLocomotor=yes` lifts a ground vehicle, pulls it to the firer and drops it there, as in Yuri's Revenge. It does no damage itself. The vehicle falls earlier if the firer moves, changes its target, is disabled or dies.
+- The vehicle is destroyed on vehicles, buildings and impassable ground, sinks in water, crushes infantry and otherwise survives, minus the optional `FallDamage`.
+- Against vehicles the unit always uses this weapon, never its other one. Only one Magnetron can hold a vehicle at a time.
+- Hover height and speed come from `[JumpjetControls]`.
+- `IsMagBeam=yes` on the weapon turns on the visible beam, see below.
+- Status: tested in game. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[SOMEWARHEAD]                ; WarheadType
+IsLocomotor=no               ; boolean, does this warhead lift vehicles instead of damaging them?
+FallDamage=0                 ; float or percentage, share of the maximum strength lost by a fall from full height
+CloakWhileLifted=yes         ; boolean, can a lifted vehicle cloak? The firer loses it then and it falls.
+
+[SOMETECHNO]                 ; TechnoType
+Size=1                       ; float, only weapons with a higher Damage can lift this vehicle
+
+[CombatDamage]
+FallingDamageMultiplier=1.0  ; float, damage to the surroundings per point of strength if the vehicle is destroyed by the impact
+CurrentStrengthDamage=yes    ; boolean, use the current strength for that damage instead of the maximum strength?
+```
+
+### Magnetic Beam and Sonic Beam Controls (Aftermath)
+
+- `IsMagBeam=yes` draws the magnetic beam of Yuri's Revenge. It does no damage on its way and stays as long as the vehicle is held or the target is attacked.
+- The look of sonic and magnetic beams can be customized, based on Vinifera pull request 548.
+- Sonic beams no longer read pixels outside of the picture, which could crash the game at the edge of the screen.
+- Status: tested in game. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[SOMEWEAPON]                     ; WeaponType
+IsMagBeam=no                     ; boolean, does this weapon draw a magnetic beam?
+
+; For weapons with IsSonic=yes or IsMagBeam=yes. The magnetic beam has other defaults, given in brackets.
+SonicBeamColor=                  ; RGB color, replaces the tint of the beam
+SonicBeamAlpha=0.5               ; float, opacity of SonicBeamColor, from 0.0 to 1.0
+SonicBeamIsClear=no              ; boolean, only distort the picture, without any color?
+SonicBeamSineDuration=0.125      ; float, density and speed of the ripples [0.1]
+SonicBeamSineAmplitude=12.0      ; float, strength of the ripples
+SonicBeamOffset=0.49             ; float, added to the ripples
+SonicBeamSurfacePattern=circle   ; circle, ellipse, rhombus or square, shape of the ripples
+SonicBeamSinePattern=circle      ; circle, square, sawtooth or triangle, profile of the ripples
+SonicBeamStartPinLeft=30,-100,0  ; corners of the beam in leptons, along and across it [0,-50,0]
+SonicBeamStartPinRight=30,100,0  ; [0,50,0]
+SonicBeamEndPinLeft=-30,-100,0   ; [0,-50,0]
+SonicBeamEndPinRight=-30,100,0   ; [0,50,0]
+```
+
 ### Custom Attack Cursor
 
 - Vinifera allows setting a custom attack cursor used by a weapon.

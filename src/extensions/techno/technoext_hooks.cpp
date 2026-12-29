@@ -57,6 +57,7 @@
 #include "techno.h"
 #include "technoext.h"
 #include "technotype.h"
+#include "magnetlocomotion.h"
 #include "technotypeext.h"
 #include "textprint.h"
 #include "tiberium.h"
@@ -449,6 +450,19 @@ WeaponSlotType TechnoClassExt::_What_Weapon_Should_I_Use(AbstractClass * target)
         return WEAPON_SLOT_PRIMARY;
     }
 
+    /**
+     *  Aftermath: A Magnetron only uses its magnetic weapon against vehicles,
+     *  as in Yuri's Revenge. Without this it would fire the other weapon at a
+     *  vehicle that can't be lifted at the moment, for example one that another
+     *  Magnetron is lifting or dropping.
+     */
+    if (target->RTTI == RTTI_UNIT) {
+        WeaponSlotType magnet_slot = WEAPON_SLOT_PRIMARY;
+        if (Extension::Fetch(this)->Magnet_Weapon(&magnet_slot) != nullptr) {
+            return magnet_slot;
+        }
+    }
+
     bool webby_primary = false;
     bool webby_secondary = false;
 
@@ -704,7 +718,12 @@ void TechnoClassExt::_Mission_AI()
         BurstIndex = 0;
     }
 
-    MissionClass::AI();
+    /**
+     *  Aftermath: A vehicle in the air under a Magnetron does nothing.
+     */
+    if (!extension->IsMagnetLifted) {
+        MissionClass::AI();
+    }
 
     if (!IsActive) {
         return;
@@ -713,7 +732,7 @@ void TechnoClassExt::_Mission_AI()
     /**
      *  Aftermath: harvesters that lost their last dock resume once there is one again.
      */
-    if (RTTI == RTTI_UNIT) {
+    if (RTTI == RTTI_UNIT && !extension->IsMagnetLifted) {
         Extension::Fetch(static_cast<UnitClass *>(static_cast<TechnoClass *>(this)))->Dock_Wait_AI();
     }
 
@@ -732,7 +751,7 @@ void TechnoClassExt::_Mission_AI()
      *  Slave Miner logic. It may deploy this vehicle, which hands the manager
      *  over to the new building and removes this object.
      */
-    if (extension->SlaveManager) {
+    if (extension->SlaveManager && !extension->IsMagnetLifted) {
         extension->SlaveManager->AI();
 
         if (!IsActive) {
@@ -746,6 +765,11 @@ void TechnoClassExt::_Mission_AI()
      *  Aftermath: Gattling weapons spin up and down.
      */
     extension->Gattling_AI();
+
+    /**
+     *  Aftermath: Magnetrons hold or drop their vehicle.
+     */
+    extension->Magnet_AI();
 
     /**
      *  Check if the unit has been promoted.
@@ -807,6 +831,15 @@ FireErrorType TechnoClassExt::_Can_Fire(AbstractClass * target, WeaponSlotType w
     const auto typeext = Extension::Fetch(TClass);
 
     /**
+     *  Aftermath: A lifted vehicle can't fire, and a Magnetron doesn't fire
+     *  again at the vehicle it already holds.
+     */
+    if (ext->IsMagnetLifted)
+        return FIRE_CANT;
+    if (ext->MagnetTarget != nullptr && ext->MagnetTarget == target)
+        return FIRE_REARM;
+
+    /**
      *  If this unit is a spawner, don't let it fire if it's currently in the process of spawning.
      */
     if (ext->SpawnManager && ext->SpawnManager->Preparing_Count())
@@ -855,6 +888,20 @@ FireErrorType TechnoClassExt::_Can_Fire(AbstractClass * target, WeaponSlotType w
      */
     if (weapon->IsIonSensitive && IonStorm_Is_Active())
         return FIRE_CANT;
+
+    /**
+     *  Aftermath: A Magnetron weapon only works on vehicles it can lift, and
+     *  only while its owner stands still.
+     */
+    if (weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsLocomotor) {
+        if (!MagnetLocomotionClass::Can_Lift(this, target, weapon))
+            return FIRE_ILLEGAL;
+        if (RTTI != RTTI_BUILDING) {
+            FootClass* foot = static_cast<FootClass*>(static_cast<TechnoClass*>(this));
+            if (foot->Locomotion->Is_Moving())
+                return FIRE_MOVING;
+        }
+    }
 
     /**
      *  #issue-444
@@ -1016,6 +1063,13 @@ bool TechnoClassExt::_Can_Player_Move() const
     }
 
     const auto ext = Extension::Fetch(this);
+
+    /**
+     *  Aftermath: No orders for a vehicle held by a Magnetron.
+     */
+    if (ext->IsMagnetLifted)
+        return false;
+
     if (ext->SpawnManager)
     {
         const auto typeext = Extension::Fetch(TClass);
@@ -1506,6 +1560,14 @@ void TechnoClassExt::_Drop_Tiberium()
  */
 void TechnoClassExt::_Record_The_Kill(TechnoClass* source)
 {
+    /**
+     *  Aftermath: The Magnetron that dropped this vehicle gets the credit, for
+     *  example if it sank.
+     */
+    if (source == nullptr) {
+        source = Extension::Fetch(this)->MagnetSource;
+    }
+
     int total_recorded = 0;
 
     const int points = TClass->Cost_Of(House);
@@ -1729,6 +1791,13 @@ void TechnoClassExt::_Assign_Target(AbstractClass* target)
     AbstractClass* old_target = TarCom;
 
     if (target == TarCom) return;
+
+    /*
+    **  Aftermath: A Magnetron with another target lets go of its vehicle.
+    */
+    if (extension->MagnetTarget != nullptr && target != extension->MagnetTarget) {
+        extension->Magnet_Release(false);
+    }
 
     if (target == nullptr) {
         target = nullptr;
@@ -3085,6 +3154,11 @@ bool Techno_Can_Hit_Target_Height(const TechnoClass* techno, const AbstractClass
         return true;
     }
 
+    // A vehicle held by a Magnetron is in the air, but stays its target.
+    if (Extension::Fetch(techno)->MagnetTarget == target) {
+        return true;
+    }
+
     const bool air = target->In_Air();
     for (WeaponSlotType slot : { WEAPON_SLOT_PRIMARY, WEAPON_SLOT_SECONDARY }) {
         const WeaponInfoStruct* info = techno->Get_Weapon(slot);
@@ -3284,6 +3358,19 @@ bool TechnoClassExt::_Evaluate_Object(ThreatType method, int mask, int range, Te
 
     if (!object->IsLocked) {
         return false;
+    }
+
+    /*
+    **  Aftermath: A Magnetron only looks for vehicles it can lift, or for
+    **  targets of its other weapon.
+    */
+    if (Extension::Fetch(this)->Magnet_Weapon() != nullptr) {
+        TechnoClass* target = const_cast<TechnoClass*>(object);
+        const WeaponTypeClass* weapon = Get_Weapon(What_Weapon_Should_I_Use(target))->Weapon;
+        if (weapon != nullptr && weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsLocomotor &&
+            !MagnetLocomotionClass::Can_Lift(this, target, weapon)) {
+            return false;
+        }
     }
 
     /*
@@ -4287,6 +4374,50 @@ WeaponInfoStruct * const TechnoClassExt::_Get_Weapon(WeaponSlotType which) const
         which = WEAPON_SLOT_ELITE;
     }
     return const_cast<WeaponInfoStruct *>(&Techno_Type_Class()->Fetch_Weapon_Info(which));
+}
+
+
+/**
+ *  Aftermath: A vehicle held by a Magnetron cannot be selected.
+ *
+ *  0x0062F900: PUSH ESI / MOV ESI,ECX / MOV AL,[ESI+1FFh] (9 bytes, replayed on 0).
+ *  0x0062F972: RETN of the same function.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x0062F900, _TechnoClass_Select_Magnet_Patch, 9)
+{
+    GET(TechnoClass*, this_ptr, ECX);
+
+    if (Extension::Fetch(this_ptr)->IsMagnetLifted) {
+        R->EAX(0);
+        return 0x0062F972;
+    }
+
+    return 0;
+}
+
+
+/**
+ *  Aftermath: A vehicle held by a Magnetron cannot start to cloak if the
+ *  warhead has CloakWhileLifted=no. TechnoClass::Is_Ready_To_Cloak, where
+ *  Yuri's Revenge checks this as well.
+ *
+ *  0x0062F750: SUB ESP,14h / PUSH EBX / PUSH ESI (5 bytes, replayed on 0).
+ *  0x0062F74E: RETN of the preceding function; at entry it returns to the caller.
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x0062F750, _TechnoClass_Is_Ready_To_Cloak_Magnet_Patch, 5)
+{
+    GET(TechnoClass*, this_ptr, ECX);
+
+    if (Extension::Fetch(this_ptr)->Is_Magnet_Cloak_Blocked()) {
+        R->EAX(0);
+        return 0x0062F74E;
+    }
+
+    return 0;
 }
 
 
