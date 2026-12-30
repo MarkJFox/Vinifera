@@ -448,6 +448,152 @@ ControlledAnimationType=MINDANIM
 9. KI-Gegner mit Kontrolleur → übernimmt Einheiten und greift mit ihnen an.
 10. Psychic Dominator auf kontrollierte Einheiten → sie bleiben beim neuen Besitzer.
 
+## Terror Drone (Parasit)
+
+Stand: 2026-12-30, Branch `feature/terror-drone`. Befall und Sprung im Spiel getestet, schnelleres Laufen nach der Korrektur und Auswurf mit `Sonic=` noch nicht.
+
+Eine Einheit, deren Waffe einen Sprengkopf mit `Parasite=yes` hat, springt in ihr Ziel, statt darauf zu schießen. Sie fliegt in einem Bogen hin, verschwindet dann von der Karte und beschädigt das Opfer von innen, einmal pro `ROF=` mit dem `Damage=` der Waffe. Infanterie stirbt sofort. Ist das Opfer zerstört, kommt die Drohne an seiner Stelle wieder heraus.
+
+### Schlüssel
+
+| Abschnitt | Schlüssel | Standard | Bedeutung |
+|---|---|---|---|
+| Sprengkopf | `Parasite=` | no | Der Schütze springt in das Ziel. |
+| Sprengkopf | `Paralyzes=` | 0 | Jeder Biss hält ein Fahrzeug so viele Frames an, wie ein EMP. |
+| Sprengkopf | `Sonic=` | no | Ein Treffer wirft die Drohne aus dem Opfer. Der Schütze lässt danach von dem Opfer ab. Nicht verwechseln mit `IsSonic=` an der Waffe, das nur die Schallwelle erzeugt. |
+| Technotyp | `Parasiteable=` | yes | `no`: Drohnen können nicht hineinspringen. |
+| Technotyp | `SuppressionThreshold=` | 0 | An der Drohne: Treffer auf ihr Opfer über diesem Schaden unterdrücken sie. |
+| Technotyp | `ChargeSpeedMultiplier=` | 1.0 | Faktor für die Laufgeschwindigkeit am Boden, solange die Einheit angreift. Gilt für alle Einheiten, nicht nur für Drohnen. |
+
+`Damage=`, `ROF=`, `Range=` und `Verses=` der Waffe gelten wie gewohnt. `Verses` 0% gegen eine Panzerung heißt: Solche Ziele greift die Drohne nicht an. `Anim=` der Waffe spielt bei jedem Biss am Opfer, bei acht oder mehr Einträgen nach dessen Richtung. Funken kommen aus `DefaultSparkSystem=`.
+
+### Schaden einstellen
+
+`Damage=` der Waffe ist der Schaden pro Biss, `ROF=` der Abstand zwischen zwei Bissen in Frames. Der erste Biss kommt sofort bei der Landung.
+
+| Ziel (Ausgangswert `Damage=45`, `ROF=30`) | Einstellung |
+|---|---|
+| Gleicher Schaden, gleichmäßiger verteilt | `Damage=15`, `ROF=10` |
+| Doppelt so schnell | `ROF=15` oder `Damage=90` |
+| Halb so schnell | `ROF=60` |
+
+- `ROF=` ist auch die Wartezeit nach einem Sprung, bevor die Drohne wieder springen kann. Wird sie aus einem lebenden Opfer geworfen, ist sie dreimal so lang.
+- Funken und Schaukeln kommen bei jedem Biss.
+- `Verses=` des Sprengkopfs bestimmt den Schaden je Panzerung. Infanterie stirbt immer sofort.
+- `ROF` als Veteranenfähigkeit beschleunigt die Bisse nicht.
+
+### Drohne aus dem Opfer werfen
+
+`Sonic=yes` gehört an den **Sprengkopf**, `IsSonic=` an der Waffe hat damit nichts zu tun. Beispiel Disruptor:
+
+```ini
+[SonicWarhead]
+Sonic=yes
+```
+
+- Funktioniert mit jeder Waffe, auch ohne Schallwelle. Ein eigenes befallenes Fahrzeug lässt sich mit erzwungenem Angriff befreien, den Schaden der Waffe nimmt es trotzdem.
+- Der Treffer selbst unterdrückt die Drohne nicht. Haben sie kurz vorher andere Treffer unterdrückt, stirbt sie.
+
+### Sprung
+
+- Die Drohne springt aus der Reichweite der Waffe (`Range=`) los. Mehr Reichweite heißt also weiterer Sprung. Er folgt dem Opfer, wenn es weiterfährt.
+- Bei SHP-Fahrzeugen laufen im Sprung die Angriffsbilder ab (`FiringFrames=` in der `ART.INI`), verteilt über die ganze Flugzeit. Ohne sie steht das Laufbild still.
+- Der erste Schaden kommt bei der Landung.
+- Im Sprung nimmt die Drohne keine Befehle an, kann aber abgeschossen werden.
+- Stirbt das Opfer vorher, verlässt es die Karte oder wird es geschützt, landet die Drohne dort, wo sie gerade ist.
+
+### Schnelleres Laufen
+
+`ChargeSpeedMultiplier=1.5` lässt die Einheit mit 1,5-facher Geschwindigkeit laufen, solange sie ein Ziel hat und angreift, jagt oder aus der Bewachung heraus verfolgt. Bei einem Bewegungsbefehl zählt der Faktor nicht. Er wirkt mit `FASTER` und anderen Boni zusammen, aber nicht bei Flugzeugen und Jumpjets.
+
+Dabei behoben: Infanterie und Läufer liefen über 31 Lepton pro Frame (etwa `Speed=12`, mit allen Boni) an manchen Zellen über ihren Zielpunkt hinaus und drehten sich auf der Stelle. Der Fehler steckt im Originalspiel und trat meist auf diagonalen Wegen auf.
+
+**Kampfhund:** Mit `Parasite=yes` springt auch Infanterie. Das Opfer stirbt sofort, der Hund steht danach an seiner Stelle. Mit `Verses=100%,0%,0%,0%,0%` greift er nur Ziele mit `Armor=none` an.
+
+### Regeln
+
+- Mögliche Opfer: Fahrzeuge und Infanterie am Boden. Nicht möglich: Gebäude, Flugzeuge, fliegende oder unterirdische Einheiten, bereits befallene, vom Magnetron gehaltene und solche unter Iron Curtain oder Force Shield.
+- **Unterdrückung:** Trifft jemand anderes das Opfer mit mehr als `SuppressionThreshold=`, ist die Drohne `Schaden × 2 − Schwelle` Frames lang unterdrückt. Stirbt das Opfer in dieser Zeit, stirbt sie mit.
+- **Die Drohne stirbt**, wenn das Opfer repariert wird (Reparaturbucht mit genug Geld, Waffe mit negativem Schaden), wenn es unter Iron Curtain oder Force Shield kommt, wenn ihr Haus besiegt wird oder wenn beim Aussteigen kein Platz ist.
+- **Die Drohne kommt lebend heraus**, wenn das Opfer stirbt, mit der Chronosphäre versetzt wird, von `Sonic=yes` getroffen wird oder die Karte verlässt (MBF baut auf, Carryall). Ist sie gerade unterdrückt, stirbt sie stattdessen. Lebt das Opfer noch und ist auf der Karte, kann sie erst nach `ROF × 3` Frames wieder springen.
+- Befallene Einheiten können nicht in Transporter einsteigen.
+- War die Drohne ausgewählt, ist sie es nach dem Aussteigen wieder.
+- Hat die Einheit eine zweite Waffe, nimmt sie diese gegen Ziele, in die sie nicht springen kann.
+
+### Abweichungen von YR
+
+- `Parasite=yes` funktioniert auch an der Sekundärwaffe, YR prüft nur die Primärwaffe.
+- In YR verschwindet die Drohne beim Schuss (`LimboLaunch=`), und an ihrer Stelle fliegt das Projektil. Hier fliegt die Einheit selbst, daher gibt es `LimboLaunch=` nicht, und das Projektil sollte `Invisible` sein.
+- `ChargeSpeedMultiplier=` gibt es in YR nicht. Vorbild ist der Hund aus Red Alert 1, der beim Angriff doppelt so schnell läuft.
+- Gelandete Flugzeuge werden nicht befallen.
+- Kein Riesenkrake: Der Sonderfall für Schiffe fehlt.
+- Die Drohne tritt nach dem Aussteigen nicht wieder ihrem Team bei. Im Gefecht geht eine KI-Drohne auf Jagd, in Missionen wartet sie.
+- Das Schaukeln sieht man nur bei Voxel-Fahrzeugen.
+
+### Technisches
+
+- `src/new/parasite/`. YR hat dafür ein eigenes Objekt (`ParasiteClass`). Hier kennen sich Drohne und Opfer über ihre Erweiterungen, und alles läuft einmal pro Frame in `ParasiteClass::Update_All`.
+- Im Sprung hat die Drohne einen eigenen Locomotor (`src/new/locomotion/leaplocomotion.*`), nach dem Aussteigen wieder einen neuen ihres Typs.
+- Hooks: 0x004A2DE0 (`FootClass::Take_Damage`), 0x004A5E38 (`FootClass::Current_Speed`), 0x005575A2 und 0x0066DF02 (Schrittweite von `MechLocomotionClass` und `WalkLocomotionClass`), 0x0064F440 (`UnitClass::Receive_Message`, Transporter und Reparatur, gemeinsam mit Mind Control).
+- Neue gespeicherte Daten → Spielstände älterer DLLs sind nicht mehr ladbar.
+
+Test:
+```ini
+; RULES.INI
+[VehicleTypes]
+N=DRON
+
+[DRON]
+Name=Terror Drone
+Primary=DroneJump
+Strength=100
+Armor=light
+Speed=10
+Sight=4
+ROT=10
+Parasiteable=no
+SuppressionThreshold=10
+ChargeSpeedMultiplier=1.5
+; dazu Cost, TechLevel, Owner, Prerequisite, Locomotor wie bei anderen Fahrzeugen
+
+[DroneJump]
+Damage=50
+ROF=60
+Range=1.8
+Projectile=Invisible
+Speed=100
+Warhead=DroneWH
+
+[Warheads]
+N=DroneWH
+
+[DroneWH]
+Parasite=yes
+Verses=100%,100%,100%,100%,100%
+```
+
+`N` ist die nächste freie Nummer der Liste. Die Einheit braucht eine eigene Grafik oder `Image=`.
+
+1. Feindliches Fahrzeug angreifen → Drohne verschwindet, das Fahrzeug nimmt regelmäßig Schaden, sprüht Funken und schaukelt.
+2. Warten, bis es zerstört ist → die Drohne steht an der Stelle und ist wieder ausgewählt.
+3. Infanterie angreifen → stirbt sofort, die Drohne kommt heraus.
+4. Befallenes Fahrzeug in die Reparaturbucht → die Drohne stirbt.
+5. Befallenes Fahrzeug mit starken Waffen zerstören → die Drohne stirbt mit.
+6. Befallenes Fahrzeug in einen Transporter schicken → geht nicht.
+7. Befallenes MBF aufbauen → die Drohne steht daneben.
+8. Iron Curtain auf das Opfer → die Drohne stirbt. Chronosphäre → sie kommt am Zielort heraus.
+9. Opfer auf einer Brücke → die Drohne kommt auf der Brücke heraus.
+10. Zwei Drohnen auf dasselbe Ziel → nur eine springt hinein.
+11. `Paralyzes=30` → das Fahrzeug bleibt nach jedem Biss kurz stehen.
+12. Während des Befalls speichern und laden → alles läuft weiter.
+13. KI-Gegner mit Drohnen → greift nur Ziele an, in die sie springen können.
+14. Angriff aus der Ferne → die Drohne läuft schneller als bei einem Bewegungsbefehl und springt sichtbar ins Ziel.
+15. Fahrendes Ziel → der Sprung folgt ihm.
+16. Opfer während des Sprungs zerstören → die Drohne landet und ist normal steuerbar.
+17. Während des Sprungs speichern und laden.
+18. Weit entferntes Ziel in allen acht Richtungen angreifen, auch eine eigene Einheit mit erzwungenem Angriff → die Drohne läuft durch, ohne sich zu drehen.
+19. Befallenes Fahrzeug mit einem `Sonic=yes`-Sprengkopf treffen → die Drohne kommt lebend heraus, der Schütze hört auf.
+
 ## Schatten für Türme und Animationen
 
 Stand: 2026-12-27, Branch `feature/shadows`. Im Spiel getestet.

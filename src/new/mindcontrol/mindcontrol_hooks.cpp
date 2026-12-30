@@ -12,8 +12,11 @@
 #include "hooker.h"
 #include "house.h"
 #include "mindcontrol.h"
+#include "parasite.h"
+#include "rules.h"
 #include "syringe.h"
 #include "techno.h"
+#include "technotype.h"
 #include "unit.h"
 
 
@@ -36,8 +39,9 @@ DEFINE_HOOK(0x004BF910, _HouseClass_Blowup_All_Mind_Control_Patch, 6)
 
 
 /**
- *  Aftermath: Controlled objects, and controllers with a victim, cannot
- *  enter a transport. UnitClass::Receive_Message(from, message, param).
+ *  Aftermath: Controlled objects, controllers with a victim and objects with
+ *  a parasite cannot enter a transport. Repair kills the parasite.
+ *  UnitClass::Receive_Message(from, message, param).
  *
  *  0x0064F440: SUB ESP,10h / PUSH EBX / MOV EBX,[ESP+1Ch] (8 bytes, replayed on 0).
  *  0x0064F4A8: RETN 0Ch of the same function; at entry it returns to the caller.
@@ -50,9 +54,20 @@ DEFINE_HOOK(0x0064F440, _UnitClass_Receive_Message_Mind_Control_Patch, 8)
     GET_STACK(RadioMessageType, message, 0x8);
 
     if (message == RADIO_CAN_LOAD && from != nullptr && from->Is_Techno() &&
-        !MindControlClass::Is_Loadable(static_cast<TechnoClass*>(from))) {
+        (!MindControlClass::Is_Loadable(static_cast<TechnoClass*>(from)) || ParasiteClass::Is_Infected(static_cast<TechnoClass*>(from)))) {
         R->EAX(int(RADIO_NEGATIVE));
         return 0x0064F4A8;
+    }
+
+    /**
+     *  The conditions of TechnoClass::Receive_Message for one repair step.
+     */
+    if (message == RADIO_REPAIR) {
+        GET(UnitClass*, this_ptr, ECX);
+        if (ParasiteClass::Is_Infected(this_ptr) && this_ptr->HealthRatio < Rule->ConditionGreen &&
+            this_ptr->House->Available_Money() >= this_ptr->TClass->Repair_Cost()) {
+            ParasiteClass::Expel(this_ptr, ParasiteClass::EXPEL_KILL);
+        }
     }
 
     return 0;

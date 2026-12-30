@@ -205,6 +205,33 @@ class TechnoClassExtension : public RadioClassExtension,
         int MindOverloadFrame;
         int MindOverloadPipFrame;
         bool IsMindOverloadSoundPlayed;
+
+        /**
+         *  Aftermath: The parasite (ParasiteClass) that sits in this object.
+         */
+        TechnoClass *Parasite;
+
+        /**
+         *  Aftermath: At a parasite: its victim, where the victim was last,
+         *  frame of the next damage, frame until which it dies along with the
+         *  victim, how it has to leave (ExpelType), and was it selected?
+         */
+        bool IsParasiting;
+        TechnoClass *ParasiteVictim;
+        Coord ParasiteCoord;
+        int ParasiteBiteFrame;
+        int ParasiteSuppressFrame;
+        int ParasiteExpel;
+        bool IsParasiteReselected;
+
+        /**
+         *  Aftermath: The jump of a parasite to its victim: where and when it
+         *  began, and how many frames it takes.
+         */
+        bool IsParasiteLeaping;
+        Coord ParasiteLeapStart;
+        int ParasiteLeapFrame;
+        int ParasiteLeapLength;
 };
 
 

@@ -15,6 +15,7 @@
 #include "hooker.h"
 #include "kamikazetracker.h"
 #include "mindcontrol.h"
+#include "parasite.h"
 #include "spawnmanager.h"
 #include "syringe.h"
 #include "techno.h"
@@ -88,6 +89,11 @@ DEFINE_HOOK(0x00507000, _LogicClass_AI_Kamikaze_AI_Patch, 0)
      *  Aftermath: Mind control ends, controllers get overloaded.
      */
     MindControlClass::Update_All();
+
+    /**
+     *  Aftermath: Parasites jump in, bite and come out.
+     */
+    ParasiteClass::Update_All();
 
     return 0x00507005;
 }

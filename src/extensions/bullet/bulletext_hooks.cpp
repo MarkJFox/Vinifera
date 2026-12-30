@@ -23,6 +23,7 @@
 #include "hooker.h"
 #include "magnetlocomotion.h"
 #include "mindcontrol.h"
+#include "parasite.h"
 #include "house.h"
 #include "infantry.h"
 #include "iomap.h"
@@ -286,6 +287,13 @@ DEFINE_HOOK(0x00446652, _BulletClass_Logic_ShakeScreen_Patch, 0)
      *  instead of damaging it.
      */
     if (MindControlClass::Bullet_Detonated(this_ptr)) {
+        return 0x004468E6;
+    }
+
+    /**
+     *  Aftermath: With a Parasite= warhead the firer jumps into its target.
+     */
+    if (ParasiteClass::Bullet_Detonated(this_ptr)) {
         return 0x004468E6;
     }
 

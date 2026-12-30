@@ -21,6 +21,7 @@
 #include "buildingext.h"
 #include "cell.h"
 #include "mindcontrol.h"
+#include "parasite.h"
 #include "extension.h"
 #include "fixedwing.h"
 #include "flylocomotion.h"
@@ -496,9 +497,11 @@ RadioMessageType AircraftClassExt::_Receive_Message(RadioClass* from, RadioMessa
         if (Class->Max_Passengers() == 0 || from == nullptr || !House->Is_Ally(from)) return RADIO_STATIC;
 
         /*
-        **  Aftermath: No controlled objects, and no controllers with a victim.
+        **  Aftermath: No controlled objects, no controllers with a victim, and
+        **  nothing with a parasite.
         */
-        if (from->Is_Techno() && !MindControlClass::Is_Loadable(static_cast<TechnoClass*>(from))) return RADIO_NEGATIVE;
+        if (from->Is_Techno() && (!MindControlClass::Is_Loadable(static_cast<TechnoClass*>(from)) ||
+            ParasiteClass::Is_Infected(static_cast<TechnoClass*>(from)))) return RADIO_NEGATIVE;
 
         /*
         **  Don't allow boarding if we're docked.

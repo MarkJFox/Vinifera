@@ -22,6 +22,7 @@
 #include "ionstorm.h"
 #include "levitatelocomotion.h"
 #include "magnetlocomotion.h"
+#include "mechlocomotion.h"
 #include "radarevent.h"
 #include "rules.h"
 #include "rulesext.h";
@@ -41,6 +42,9 @@
 #include "unittype.h"
 #include "vinifera_globals.h"
 #include "vox.h"
+#include "walklocomotion.h"
+
+#include <cmath>
 
 
 /**
@@ -750,6 +754,90 @@ bool FootClassExt::_Unlimbo(const Coord& coord, Dir256 dir)
         return true;
     }
     return false;
+}
+
+
+/**
+ *  Aftermath: Speed factor for attacks (Terror Drone, attack dogs). A target
+ *  picked up during a move order does not count. FootClass::Current_Speed, also
+ *  used by infantry; EAX is the speed.
+ *
+ *  0x004A5E38: MOV EDI,EAX / MOV EAX,[ESI] / MOV ECX,ESI (6 bytes, replayed on 0).
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x004A5E38, _FootClass_Current_Speed_Charge_Patch, 6)
+{
+    GET(FootClass*, this_ptr, ESI);
+    GET(int, speed, EAX);
+
+    if (this_ptr->TarCom != nullptr) {
+        const double multiplier = Extension::Fetch(this_ptr->TClass)->ChargeSpeedMultiplier;
+        if (multiplier != 1.0) {
+            switch (this_ptr->CurrentMission) {
+                case MISSION_ATTACK:
+                case MISSION_HUNT:
+                case MISSION_GUARD:
+                case MISSION_GUARD_AREA:
+                    R->EAX(int(speed * multiplier));
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    return 0;
+}
+
+
+/**
+ *  Aftermath: The walk and mech locomotors only arrive at the next cell once
+ *  they are closer than 16 leptons to it, but always move by their full speed.
+ *  Above 31 leptons per frame (Speed=12) they can step over the point again and
+ *  again, and turn around on the spot. So the last step gets shorter.
+ */
+static int Clamp_Step(const FootClass* foot, const Coord& head_to, int speed)
+{
+    const Coord coord = foot->Center_Coord();
+    const double distance = std::hypot(double(head_to.X - coord.X), double(head_to.Y - coord.Y));
+    return speed > distance ? int(std::ceil(distance)) : speed;
+}
+
+
+/**
+ *  MechLocomotionClass, movement per frame; EAX is the result of Current_Speed.
+ *
+ *  0x005575A2: MOV ECX,[EBX+8] / MOV [ESP+18h],EAX (7 bytes, replayed on 0).
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x005575A2, _MechLocomotionClass_Movement_Clamp_Step_Patch, 7)
+{
+    GET(MechLocomotionClass*, this_ptr, EBX);
+    GET(int, speed, EAX);
+
+    R->EAX(Clamp_Step(this_ptr->LinkedTo, this_ptr->HeadToCoord, speed));
+
+    return 0;
+}
+
+
+/**
+ *  The same for WalkLocomotionClass.
+ *
+ *  0x0066DF02: MOV ECX,[EBX+8] / MOV [ESP+18h],EAX (7 bytes, replayed on 0).
+ *
+ *  @author: Aftermath
+ */
+DEFINE_HOOK(0x0066DF02, _WalkLocomotionClass_Movement_Clamp_Step_Patch, 7)
+{
+    GET(WalkLocomotionClass*, this_ptr, EBX);
+    GET(int, speed, EAX);
+
+    R->EAX(Clamp_Step(this_ptr->LinkedTo, this_ptr->HeadToCoord, speed));
+
+    return 0;
 }
 
 

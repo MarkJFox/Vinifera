@@ -152,6 +152,9 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     GattlingWeapons(),
     GattlingEliteWeapons(),
     Size(1.0),
+    IsParasiteable(true),
+    SuppressionThreshold(0),
+    ChargeSpeedMultiplier(1.0),
     IsImmuneToMindControl(false),
     IsMindControlPips(false),
     LeptonMindControlOffset(70),
@@ -351,6 +354,9 @@ void TechnoTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(DeathWeapon ? DeathWeapon->Fetch_Heap_ID() : -1);
     crc(Size);
     crc(IsImmuneToMindControl);
+    crc(IsParasiteable);
+    crc(SuppressionThreshold);
+    crc(ChargeSpeedMultiplier);
     crc(IsGattling);
     if (IsGattling) {
         crc(WeaponStages);
@@ -575,6 +581,17 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
      *  Aftermath: Size of the object for the Magnetron.
      */
     Size = ini.Get_Float(ini_name, "Size", Size);
+
+    /**
+     *  Aftermath: Parasites, as in Yuri's Revenge.
+     */
+    IsParasiteable = ini.Get_Bool(ini_name, "Parasiteable", IsParasiteable);
+    SuppressionThreshold = ini.Get_Int(ini_name, "SuppressionThreshold", SuppressionThreshold);
+
+    /**
+     *  Aftermath: Runs faster towards its target.
+     */
+    ChargeSpeedMultiplier = std::max(double(ini.Get_Float(ini_name, "ChargeSpeedMultiplier", ChargeSpeedMultiplier)), 0.0);
 
     /**
      *  Aftermath: Mind control, as in Yuri's Revenge.

@@ -67,7 +67,10 @@ WarheadTypeClassExtension::WarheadTypeClassExtension(const WarheadTypeClass *thi
     FallRocking(1.0),
     FallAnim(nullptr),
     FallSound(VOC_NONE),
-    IsMindControl(false)
+    IsMindControl(false),
+    IsParasite(false),
+    Paralyzes(0),
+    IsSonic(false)
 {
     WarheadTypeExtensions.Add(this);
 }
@@ -207,6 +210,9 @@ void WarheadTypeClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsFallBounce);
     crc(FallRocking);
     crc(IsMindControl);
+    crc(IsParasite);
+    crc(Paralyzes);
+    crc(IsSonic);
 }
 
 
@@ -352,6 +358,9 @@ bool WarheadTypeClassExtension::Read_INI(CCINIClass &ini)
     FallSound = ini.Get_VocType(ini_name, "FallSound", FallSound);
 
     IsMindControl = ini.Get_Bool(ini_name, "MindControl", IsMindControl);
+    IsParasite = ini.Get_Bool(ini_name, "Parasite", IsParasite);
+    Paralyzes = ini.Get_Int(ini_name, "Paralyzes", Paralyzes);
+    IsSonic = ini.Get_Bool(ini_name, "Sonic", IsSonic);
 
     IsInitialized = true;
 

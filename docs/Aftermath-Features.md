@@ -56,6 +56,7 @@ mit welchem Schritt die Grenze eingeführt wurde.
 - [Waffen: Magnetron](#waffen-magnetron)
 - [Waffen: Magnetstrahl und Schallstrahl](#waffen-magnetstrahl-und-schallstrahl)
 - [Waffen: Mind Control](#waffen-mind-control)
+- [Waffen: Terror Drone](#waffen-terror-drone)
 - [Sprengköpfe: Strahlung](#sprengköpfe-strahlung)
 - [Grafik](#grafik)
   - [Eigene Paletten](#eigene-paletten)
@@ -870,6 +871,47 @@ Ein kontrolliertes MBF bleibt als Bauhof kontrolliert.
 
 ---
 
+## Waffen: Terror Drone
+
+**Zweck:** Parasiten wie die Terror Drone in Yuri's Revenge: Die Einheit springt in ihr
+Ziel, beschädigt es von innen und kommt nach dessen Zerstörung wieder heraus.
+
+**INI** (RULES.INI)
+
+```ini
+[MyDroneWarhead]
+Parasite=yes                        ; Standard no; Schütze springt in das Ziel
+Paralyzes=0                         ; Frames, die ein Biss das Fahrzeug anhält
+
+[MyDroneWeapon]
+Damage=50                           ; Schaden pro Biss
+ROF=60                              ; Abstand der Bisse in Frames
+
+[MyDrone]
+SuppressionThreshold=10             ; stärkere Treffer auf das Opfer unterdrücken die Drohne
+ChargeSpeedMultiplier=1.5           ; Standard 1.0; läuft beim Angriff schneller (jede Bodeneinheit)
+
+[MyUnit]
+Parasiteable=yes                    ; no = nicht befallbar
+
+[MySonicWarhead]
+Sonic=no                            ; yes = Treffer wirft die Drohne aus dem Opfer (nicht IsSonic= der Waffe)
+```
+
+**Bedingungen:** Nur Fahrzeuge und Infanterie am Boden. Infanterie stirbt sofort. Reparatur,
+Iron Curtain und Force Shield töten die Drohne. Befallene Einheiten können nicht in Transporter.
+
+**Abweichung von YR:** Kein Riesenkrake, keine Flugzeuge als Opfer. Auch an der Sekundärwaffe möglich.
+Die Einheit selbst fliegt ins Ziel, nicht das Projektil.
+
+**Status:** Befall und Sprung im Spiel getestet, schnelleres Laufen nach der Korrektur und Auswurf mit `Sonic=` noch nicht.
+
+**Spielstände:** Neue gespeicherte Daten, ältere Spielstände nicht ladbar.
+
+**Details:** [YR-FEATURES](YR-FEATURES.md#terror-drone-parasit) ([englisch](YR-FEATURES-EN.md)).
+
+---
+
 ## Sprengköpfe: Strahlung
 
 **Zweck:** Strahlung wie in Yuri's Revenge: Ein Sprengkopf hinterlässt eine
@@ -1213,4 +1255,4 @@ Nur im Commit-Verlauf belegt, ohne eigenes Dokument:
 | [SLAVE-MINER](SLAVE-MINER.md) | [Slave Miner](#slave-miner) |
 | [CUSTOM-PALETTES](CUSTOM-PALETTES.md) | [Eigene Paletten](#eigene-paletten) |
 | [NEW-SUPERWEAPON-TYPES](NEW-SUPERWEAPON-TYPES.md) | [Superwaffen](#superwaffen) |
-| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl), [Mind Control](#waffen-mind-control), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |
+| [YR-FEATURES](YR-FEATURES.md) | [Gatling](#waffen-gatling), [Magnetron](#waffen-magnetron), [Magnetstrahl](#waffen-magnetstrahl-und-schallstrahl), [Mind Control](#waffen-mind-control), [Terror Drone](#waffen-terror-drone), [Strahlung](#sprengköpfe-strahlung), [Turmschatten](#schatten-für-voxel-türme) |

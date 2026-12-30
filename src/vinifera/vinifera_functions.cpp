@@ -24,6 +24,7 @@
 #include "filestraw.h"
 #include "kamikazetracker.h"
 #include "mousetype.h"
+#include "leaplocomotion.h"
 #include "magnetlocomotion.h"
 #include "newjumpjetlocomotion.h"
 #include "optionsext.h"
@@ -793,6 +794,7 @@ bool Vinifera_Register_Com_Objects()
     REGISTER_CLASS(RocketLocomotionClass);
     REGISTER_CLASS(NewJumpjetLocomotionClass);
     REGISTER_CLASS(MagnetLocomotionClass);
+    REGISTER_CLASS(LeapLocomotionClass);
 
     /**
      *  New types.

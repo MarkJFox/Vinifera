@@ -93,7 +93,19 @@ TechnoClassExtension::TechnoClassExtension(const TechnoClass *this_ptr) :
     MindControlLinkFrame(0),
     MindOverloadFrame(0),
     MindOverloadPipFrame(0),
-    IsMindOverloadSoundPlayed(false)
+    IsMindOverloadSoundPlayed(false),
+    Parasite(nullptr),
+    IsParasiting(false),
+    ParasiteVictim(nullptr),
+    ParasiteCoord(COORD_NONE),
+    ParasiteBiteFrame(0),
+    ParasiteSuppressFrame(0),
+    ParasiteExpel(0),
+    IsParasiteReselected(false),
+    IsParasiteLeaping(false),
+    ParasiteLeapStart(COORD_NONE),
+    ParasiteLeapFrame(0),
+    ParasiteLeapLength(0)
 {
     for (int i = 0; i < Tiberiums.Count(); i++)
     {
@@ -188,6 +200,8 @@ HRESULT TechnoClassExtension::Load(IStream *pStm)
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MindControlHouse, "MindControlHouse");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MindControlOriginalHouse, "MindControlOriginalHouse");
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(MindControlRing, "MindControlRing");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(Parasite, "Parasite");
+    VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(ParasiteVictim, "ParasiteVictim");
 
     VINIFERA_SWIZZLE_REQUEST_POINTER_REMAP(IdleWakeAnim, "IdleWakeAnim");
     
@@ -236,6 +250,16 @@ void TechnoClassExtension::On_Detach(TechnoClass *target, bool all)
     if (all && target == MindController) {
         MindController = nullptr;
     }
+
+    /**
+     *  The same goes for a victim that cloaks.
+     */
+    if (all && target == Parasite) {
+        Parasite = nullptr;
+    }
+    if (all && target == ParasiteVictim) {
+        ParasiteVictim = nullptr;
+    }
 }
 
 
@@ -272,6 +296,12 @@ void TechnoClassExtension::Object_CRC(CRCEngine &crc) const
     crc(IsMindControlled);
     crc(MindController != nullptr);
     crc(MindOverloadFrame);
+    crc(Parasite != nullptr);
+    crc(IsParasiting);
+    crc(IsParasiteLeaping);
+    crc(ParasiteLeapFrame);
+    crc(ParasiteBiteFrame);
+    crc(ParasiteSuppressFrame);
 
     if (SpawnOwner) {
         crc(SpawnOwner->Fetch_Heap_ID());

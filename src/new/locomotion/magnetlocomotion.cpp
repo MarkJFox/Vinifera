@@ -122,12 +122,13 @@ int MagnetLocomotionClass::Floor_Height(const Coord &coord)
 
 
 /**
- *  How far a Magnetron has this object off the ground or bridge. 0 if it stands
- *  there or is not lifted.
+ *  How far a Magnetron or the jump of a parasite has this object off the ground
+ *  or bridge. 0 if it stands there or is not lifted.
  */
 int MagnetLocomotionClass::Lifted_Height(const FootClass *foot)
 {
-    if (!Extension::Fetch(static_cast<const TechnoClass *>(foot))->IsMagnetLifted) {
+    const TechnoClassExtension *extension = Extension::Fetch(static_cast<const TechnoClass *>(foot));
+    if (!extension->IsMagnetLifted && !extension->IsParasiteLeaping) {
         return 0;
     }
     return std::max(foot->PositionCoord.Z - Floor_Height(foot->PositionCoord), 0);

@@ -17,6 +17,7 @@
 #include "debughandler.h"
 #include "event.h"
 #include "extension.h"
+#include "parasite.h"
 #include "foot.h"
 #include "house.h"
 #include "mouse.h"
@@ -450,6 +451,11 @@ static void Teleport(SuperClass *super, const SuperWeaponTypeClassExtension *typ
         foot->IsOnBridge = false;
         foot->PositionCoord = Map[dest].Center_Coord();
         foot->Mark(MARK_DOWN);
+
+        /**
+         *  As in Yuri's Revenge, a parasite does not stay in it.
+         */
+        ParasiteClass::Expel(foot, ParasiteClass::EXPEL_OUT);
 
         Chrono_Anim(type_ext->ChronoWarpOutAnim, traveller.Origin, house);
         Chrono_Anim(type_ext->ChronoWarpInAnim, foot->Center_Coord(), house);
