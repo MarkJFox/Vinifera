@@ -171,4 +171,21 @@ WarheadTypeClassExtension final : public AbstractTypeClassExtension
          *  is the number of objects its owner can control.
          */
         bool IsMindControl;
+
+        /**
+         *  Aftermath: Does the firer jump into its target (Terror Drone), as
+         *  in Yuri's Revenge? The damage of the weapon is then done from
+         *  inside with every ROF.
+         */
+        bool IsParasite;
+
+        /**
+         *  Aftermath: Every bite of the parasite stops its victim for this many frames.
+         */
+        int Paralyzes;
+
+        /**
+         *  Aftermath: Does a hit drive a parasite out of the target?
+         */
+        bool IsSonic;
 };

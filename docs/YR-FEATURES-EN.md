@@ -448,6 +448,152 @@ ControlledAnimationType=MINDANIM
 9. AI opponent with a controller → it takes over units and attacks with them.
 10. Psychic Dominator on controlled units → they stay with the new owner.
 
+## Terror Drone (parasite)
+
+Status: 2026-12-30, branch `feature/terror-drone`. Infection and jump tested in game, faster running since the fix and throwing it out with `Sonic=` not yet.
+
+A unit whose weapon has a warhead with `Parasite=yes` jumps into its target instead of shooting at it. It flies there in an arc, then disappears from the map and damages the victim from inside, once per `ROF=` with the `Damage=` of the weapon. Infantry dies at once. When the victim is destroyed, the drone comes out in its place.
+
+### Keys
+
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| Warhead | `Parasite=` | no | The firer jumps into the target. |
+| Warhead | `Paralyzes=` | 0 | Every bite stops a vehicle for this many frames, like an EMP. |
+| Warhead | `Sonic=` | no | A hit throws the drone out of its victim. The firer then stops attacking the victim. Not the same as `IsSonic=` on the weapon, which only creates the sonic wave. |
+| Techno type | `Parasiteable=` | yes | `no`: drones cannot jump into it. |
+| Techno type | `SuppressionThreshold=` | 0 | On the drone: hits on its victim above this damage suppress it. |
+| Techno type | `ChargeSpeedMultiplier=` | 1.0 | Factor for the speed on the ground while the unit attacks. Works for all units, not only for drones. |
+
+`Damage=`, `ROF=`, `Range=` and `Verses=` of the weapon work as usual. `Verses` 0% against an armor means that the drone does not attack such targets. `Anim=` of the weapon plays at the victim with every bite, by its facing if there are eight or more entries. The sparks come from `DefaultSparkSystem=`.
+
+### Setting the damage
+
+`Damage=` of the weapon is the damage per bite, `ROF=` the time between two bites in frames. The first bite comes with the landing.
+
+| Goal (starting from `Damage=45`, `ROF=30`) | Setting |
+|---|---|
+| Same damage, spread more evenly | `Damage=15`, `ROF=10` |
+| Twice as fast | `ROF=15` or `Damage=90` |
+| Half as fast | `ROF=60` |
+
+- `ROF=` is also the time after a jump before the drone can jump again. It is three times as long if the drone is thrown out of a living victim.
+- Sparks and rocking come with every bite.
+- `Verses=` of the warhead sets the damage per armor. Infantry always dies at once.
+- `ROF` as a veteran ability does not speed up the bites.
+
+### Throwing the drone out
+
+`Sonic=yes` belongs on the **warhead**, `IsSonic=` on the weapon has nothing to do with it. Example for the Disruptor:
+
+```ini
+[SonicWarhead]
+Sonic=yes
+```
+
+- Works with any weapon, also without a sonic wave. An infected vehicle of your own can be freed with a forced attack, but it still takes the damage of the weapon.
+- The hit itself does not suppress the drone. If other hits suppressed it shortly before, it dies.
+
+### Jump
+
+- The drone takes off from the range of the weapon (`Range=`), so more range means a longer jump. The jump follows the victim if it drives on.
+- Shape vehicles show their attack frames during the jump (`FiringFrames=` in `ART.INI`), spread over the whole flight. Without them the walk frame stands still.
+- The first damage comes with the landing.
+- During the jump the drone takes no orders, but it can be shot down.
+- If the victim dies first, leaves the map or gets protected, the drone lands where it is at that moment.
+
+### Faster running
+
+`ChargeSpeedMultiplier=1.5` lets the unit run at 1.5 times its speed while it has a target and attacks, hunts or chases it from guard. It does not count for a move order. It adds up with `FASTER` and other bonuses, but has no effect on aircraft and jumpjets.
+
+Fixed along with it: above 31 leptons per frame (about `Speed=12`, with all bonuses) infantry and walkers stepped over their target point at some cells and turned on the spot. The bug is in the original game and mostly showed on diagonal paths.
+
+**Attack dog:** with `Parasite=yes` infantry jumps as well. The victim dies at once and the dog then stands in its place. With `Verses=100%,0%,0%,0%,0%` it only attacks targets with `Armor=none`.
+
+### Rules
+
+- Possible victims: vehicles and infantry on the ground. Not possible: buildings, aircraft, flying or underground units, units that already have a parasite, units held by a Magnetron and units under the Iron Curtain or Force Shield.
+- **Suppression:** if somebody else hits the victim with more than `SuppressionThreshold=`, the drone is suppressed for `damage × 2 − threshold` frames. If the victim dies during that time, the drone dies too.
+- **The drone dies** when the victim is repaired (repair bay with enough money, weapon with negative damage), when it gets under the Iron Curtain or Force Shield, when the house of the drone is defeated, or when there is no room to come out.
+- **The drone comes out alive** when the victim dies, is moved by the Chronosphere, is hit by `Sonic=yes` or leaves the map (an MCV deploys, a Carryall). If it is suppressed at that moment, it dies instead. If the victim is still alive and on the map, the drone can only jump again after `ROF × 3` frames.
+- Infected units cannot enter transports.
+- If the drone was selected, it is selected again after it comes out.
+- A unit with a second weapon uses it against targets it cannot jump into.
+
+### Differences from YR
+
+- `Parasite=yes` also works on the secondary weapon, YR only checks the primary.
+- In YR the drone disappears at the shot (`LimboLaunch=`) and the projectile flies in its place. Here the unit itself flies, so there is no `LimboLaunch=`, and the projectile should be `Invisible`.
+- YR has no `ChargeSpeedMultiplier=`. The model is the dog of Red Alert 1, which runs twice as fast when it attacks.
+- Landed aircraft cannot be infected.
+- No giant squid: the special case for ships is missing.
+- The drone does not rejoin its team after it comes out. In skirmish a computer drone goes hunting, in missions it waits.
+- Only voxel vehicles visibly rock.
+
+### Technical notes
+
+- `src/new/parasite/`. YR has a separate object for this (`ParasiteClass`). Here drone and victim know each other through their extensions, and everything runs once per frame in `ParasiteClass::Update_All`.
+- During the jump the drone has its own locomotor (`src/new/locomotion/leaplocomotion.*`), after it comes out again a new one of its type.
+- Hooks: 0x004A2DE0 (`FootClass::Take_Damage`), 0x004A5E38 (`FootClass::Current_Speed`), 0x005575A2 and 0x0066DF02 (step length of `MechLocomotionClass` and `WalkLocomotionClass`), 0x0064F440 (`UnitClass::Receive_Message`, transports and repair, shared with mind control).
+- New saved data → saved games of older DLLs can no longer be loaded.
+
+Test:
+```ini
+; RULES.INI
+[VehicleTypes]
+N=DRON
+
+[DRON]
+Name=Terror Drone
+Primary=DroneJump
+Strength=100
+Armor=light
+Speed=10
+Sight=4
+ROT=10
+Parasiteable=no
+SuppressionThreshold=10
+ChargeSpeedMultiplier=1.5
+; plus Cost, TechLevel, Owner, Prerequisite, Locomotor as for other vehicles
+
+[DroneJump]
+Damage=50
+ROF=60
+Range=1.8
+Projectile=Invisible
+Speed=100
+Warhead=DroneWH
+
+[Warheads]
+N=DroneWH
+
+[DroneWH]
+Parasite=yes
+Verses=100%,100%,100%,100%,100%
+```
+
+`N` is the next free number of the list. The unit needs its own artwork or `Image=`.
+
+1. Attack an enemy vehicle → the drone disappears, the vehicle takes damage regularly, throws sparks and rocks.
+2. Wait until it is destroyed → the drone stands in its place and is selected again.
+3. Attack infantry → dies at once, the drone comes out.
+4. Send the infected vehicle to a repair bay → the drone dies.
+5. Destroy the infected vehicle with strong weapons → the drone dies too.
+6. Send the infected vehicle into a transport → not possible.
+7. Deploy an infected MCV → the drone stands next to it.
+8. Iron Curtain on the victim → the drone dies. Chronosphere → it comes out at the destination.
+9. Victim on a bridge → the drone comes out on the bridge.
+10. Two drones on the same target → only one jumps in.
+11. `Paralyzes=30` → the vehicle stops briefly after every bite.
+12. Save and load while a unit is infected → everything continues.
+13. Computer player with drones → only attacks targets they can jump into.
+14. Attack from far away → the drone runs faster than on a move order and visibly jumps into the target.
+15. Moving target → the jump follows it.
+16. Destroy the victim during the jump → the drone lands and takes orders as usual.
+17. Save and load during the jump.
+18. Attack a target far away in all eight directions, also a unit of your own with a forced attack → the drone runs through without turning around.
+19. Hit an infected vehicle with a `Sonic=yes` warhead → the drone comes out alive, the firer stops.
+
 ## Shadows for turrets and animations
 
 Status: 2026-12-27, branch `feature/shadows`. Tested in game.

@@ -587,6 +587,18 @@ public:
     double Size;
 
     /**
+     *  Aftermath: Parasites (Terror Drone). Can one jump into this object?
+     *  And at the parasite: hits on its victim above this damage suppress it.
+     */
+    bool IsParasiteable;
+    int SuppressionThreshold;
+
+    /**
+     *  Aftermath: Speed factor on the ground while it attacks or chases a target.
+     */
+    double ChargeSpeedMultiplier;
+
+    /**
      *  Aftermath: Mind control. ImmuneToPsionics= protects from it; buildings
      *  are immune unless the key says no, as in Yuri's Revenge. The offsets
      *  are the height of the line and of the animation in leptons.

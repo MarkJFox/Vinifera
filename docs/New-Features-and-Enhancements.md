@@ -2371,6 +2371,29 @@ MasterMindOverloadDeathSound=     ; VocType, sound when the overload damage star
 AICaptureNormal=100               ; list of percentages, what the AI does with a captured unit: team, grinder, bio reactor, hunt, nothing
 ```
 
+### Parasites / Terror Drone (Aftermath)
+
+- A unit whose weapon has a warhead with `Parasite=yes` jumps into its target, as in Yuri's Revenge. It damages the victim from inside with every `ROF` of the weapon and comes out when the victim is destroyed. Infantry dies at once.
+- Only vehicles and infantry on the ground can be infected. Infected units cannot enter transports.
+- A hit from a warhead with `Sonic=yes` throws the parasite out. This is not the weapon key `IsSonic`.
+- Repair, the Iron Curtain and the Force Shield kill the parasite. It also dies if its victim is destroyed while it is suppressed by strong hits.
+- `ChargeSpeedMultiplier` lets any ground unit run faster while it attacks or chases a target.
+- Fixes infantry and walkers above 31 leptons per frame (about `Speed=12`) turning on the spot, because they stepped over their target point.
+- Status: infection and jump tested in game, faster running since the fix and `Sonic` not yet. Details: [YR-FEATURES-EN](YR-FEATURES-EN.md).
+
+In `RULES.INI`:
+```ini
+[SOMEWARHEAD]                     ; WarheadType
+Parasite=no                       ; boolean, does the firer jump into its target?
+Paralyzes=0                       ; integer, frames every bite of the parasite stops a vehicle
+Sonic=no                          ; boolean, does a hit throw a parasite out of its victim?
+
+[SOMETECHNO]                      ; TechnoType
+Parasiteable=yes                  ; boolean, can a parasite jump into it?
+SuppressionThreshold=0            ; integer, on the parasite: hits on its victim above this damage suppress it
+ChargeSpeedMultiplier=1.0         ; float, speed factor on the ground while it attacks or chases a target
+```
+
 ### Magnetic Beam and Sonic Beam Controls (Aftermath)
 
 - `IsMagBeam=yes` draws the magnetic beam of Yuri's Revenge. It does no damage on its way and stays as long as the vehicle is held or the target is attacked.

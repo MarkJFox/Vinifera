@@ -24,6 +24,7 @@
 #include "debughandler.h"
 #include "drawshape.h"
 #include "mindcontrol.h"
+#include "parasite.h"
 #include "extension.h"
 #include "fatal.h"
 #include "fetchres.h"
@@ -492,6 +493,15 @@ WeaponSlotType TechnoClassExt::_What_Weapon_Should_I_Use(AbstractClass * target)
         return mind_control_slot;
     }
 
+    /**
+     *  Aftermath: A parasite jumps into what it can. The other weapon is only
+     *  for the rest.
+     */
+    WeaponSlotType parasite_slot = WEAPON_SLOT_PRIMARY;
+    if (ParasiteClass::Weapon_Of(this, &parasite_slot) != nullptr && ParasiteClass::Can_Infect(this, target)) {
+        return parasite_slot;
+    }
+
     bool webby_primary = false;
     bool webby_secondary = false;
 
@@ -748,9 +758,10 @@ void TechnoClassExt::_Mission_AI()
     }
 
     /**
-     *  Aftermath: A vehicle in the air under a Magnetron does nothing.
+     *  Aftermath: A vehicle in the air under a Magnetron does nothing, and
+     *  neither does a parasite that jumps.
      */
-    if (!extension->IsMagnetLifted) {
+    if (!extension->IsMagnetLifted && !extension->IsParasiting) {
         MissionClass::AI();
     }
 
@@ -860,10 +871,10 @@ FireErrorType TechnoClassExt::_Can_Fire(AbstractClass * target, WeaponSlotType w
     const auto typeext = Extension::Fetch(TClass);
 
     /**
-     *  Aftermath: A lifted vehicle can't fire, and a Magnetron doesn't fire
-     *  again at the vehicle it already holds.
+     *  Aftermath: A lifted vehicle and a jumping parasite can't fire, and a
+     *  Magnetron doesn't fire again at the vehicle it already holds.
      */
-    if (ext->IsMagnetLifted)
+    if (ext->IsMagnetLifted || ext->IsParasiting)
         return FIRE_CANT;
     if (ext->MagnetTarget != nullptr && ext->MagnetTarget == target)
         return FIRE_REARM;
@@ -923,6 +934,14 @@ FireErrorType TechnoClassExt::_Can_Fire(AbstractClass * target, WeaponSlotType w
      */
     if (weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsMindControl &&
         !MindControlClass::Can_Capture(this, target)) {
+        return FIRE_ILLEGAL;
+    }
+
+    /**
+     *  Aftermath: A parasite only fires at objects it can jump into.
+     */
+    if (weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsParasite &&
+        !ParasiteClass::Can_Infect(this, target)) {
         return FIRE_ILLEGAL;
     }
 
@@ -1102,9 +1121,10 @@ bool TechnoClassExt::_Can_Player_Move() const
     const auto ext = Extension::Fetch(this);
 
     /**
-     *  Aftermath: No orders for a vehicle held by a Magnetron.
+     *  Aftermath: No orders for a vehicle held by a Magnetron, or for a
+     *  parasite that jumps.
      */
-    if (ext->IsMagnetLifted)
+    if (ext->IsMagnetLifted || ext->IsParasiting)
         return false;
 
     if (ext->SpawnManager)
@@ -1290,6 +1310,13 @@ bool TechnoClassExt::_Is_Allowed_To_Retaliate(TechnoClass* source, WarheadTypeCl
         return false;
     if (weapon_info->Weapon->WarheadPtr != nullptr && Extension::Fetch(weapon_info->Weapon->WarheadPtr)->IsMindControl &&
         !MindControlClass::Can_Capture(this, source))
+        return false;
+
+    /**
+     *  Aftermath: A parasite only fights back if it can jump into the attacker.
+     */
+    if (weapon_info->Weapon->WarheadPtr != nullptr && Extension::Fetch(weapon_info->Weapon->WarheadPtr)->IsParasite &&
+        !ParasiteClass::Can_Infect(this, source))
         return false;
 
     /**
@@ -3428,6 +3455,17 @@ bool TechnoClassExt::_Evaluate_Object(ThreatType method, int mask, int range, Te
         const WeaponTypeClass* weapon = Get_Weapon(What_Weapon_Should_I_Use(const_cast<TechnoClass*>(object)))->Weapon;
         if (weapon != nullptr && weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsMindControl &&
             !MindControlClass::Can_Capture(this, object)) {
+            return false;
+        }
+    }
+
+    /*
+    **  Aftermath: The same for a parasite.
+    */
+    if (ParasiteClass::Weapon_Of(this) != nullptr) {
+        const WeaponTypeClass* weapon = Get_Weapon(What_Weapon_Should_I_Use(const_cast<TechnoClass*>(object)))->Weapon;
+        if (weapon != nullptr && weapon->WarheadPtr != nullptr && Extension::Fetch(weapon->WarheadPtr)->IsParasite &&
+            !ParasiteClass::Can_Infect(this, object)) {
             return false;
         }
     }
