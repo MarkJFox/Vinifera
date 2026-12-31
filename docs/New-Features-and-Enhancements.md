@@ -1287,6 +1287,27 @@ HideWakeWhenCloaked=no  ; boolean, should this unit not spawn wakes when it's cl
 Wake customizations currently only take effect on units using `DriveLocomotion`.
 ```
 
+### Vehicle Track Marks (Aftermath)
+
+- Vehicles can leave track marks on the ground that fade out after a while. The marks follow ramps. They are purely visual and are not saved.
+
+In `ART.INI`:
+```ini
+[SOMEVEHICLE]            ; UnitType image
+TrackMarks=no            ; boolean, does this vehicle leave track marks?
+TrackMarkTreads=         ; boolean, show the bars of a caterpillar track? Defaults to no for wheeled vehicles (Crusher=no without a SpeedType, or SpeedType=Wheel in RULES.INI), otherwise yes.
+TrackMarkOnRoads=no      ; boolean, leave marks on roads as well?
+TrackMarkOffset=50       ; integer, distance in leptons from the middle of the vehicle to the middle of each track.
+TrackMarkWidth=28        ; integer, width of a track in leptons.
+TrackMarkColor=90,70,50  ; color, the tint of the ground.
+TrackMarkOpacity=50      ; integer, strength of the tint in percent.
+TrackMarkDuration=450    ; integer, frames until the marks are gone. They fade during the second half.
+```
+
+```{note}
+Only units using `DriveLocomotion` leave marks, and subterranean units while they drive on the surface. After a turn on the spot, an arc joins the marks once the vehicle drives on. There are none on water, ice, rock, railroads and bridges, below buildings, from cloaked vehicles, or at detail level 0.
+```
+
 ### ImmuneToEMP
 
 - Vinifera allows specific TechnoTypes to be immune to EMP effects.

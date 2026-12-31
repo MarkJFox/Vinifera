@@ -120,6 +120,7 @@
 #include "scenarioext.h"
 #include "xmouse.h"
 #include "radsite.h"
+#include "vehicletrack.h"
 
 #include <atlbase.h>
 #include <charconv>
@@ -736,6 +737,11 @@ bool Vinifera_Get_All(IStream *pStm, bool load_net)
     AircraftTracker->Load(pStm);
 
     if (FAILED(RadSiteClass::Load_All(pStm))) { return false; }
+
+    /**
+     *  Track marks are not saved, but those of the previous game must go.
+     */
+    VehicleTrackClass::Clear_All();
 
     Load_Tracked_Static_Sounds(pStm);
 

@@ -114,6 +114,14 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     WakeAnimRate(10),                   // Default DriveLocomotion value.
     IdleWakeAnim(nullptr),
     IsHideWakeWhenCloaked(false),
+    IsTrackMarks(false),
+    IsTrackMarkTreads(true),
+    IsTrackMarkOnRoads(false),
+    TrackMarkOffset(50),
+    TrackMarkWidth(28),
+    TrackMarkColor(90, 70, 50),
+    TrackMarkOpacity(50),
+    TrackMarkDuration(450),
     TurretShadow(-1),
     IsUseTurretShadow(false),
     SelfHealingCap(-1),
@@ -545,6 +553,19 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     WakeAnimRate = ArtINI.Get_Int(graphic_name, "WakeAnimRate", WakeAnimRate);
     IdleWakeAnim = TGet_Class(ArtINI, graphic_name, "IdleWakeAnim", IdleWakeAnim);
     IsHideWakeWhenCloaked = ArtINI.Get_Bool(graphic_name, "HideWakeWhenCloaked", IsHideWakeWhenCloaked);
+
+    /**
+     *  Aftermath: Track marks. They are only visual, so they are not part of
+     *  the CRC.
+     */
+    IsTrackMarks = ArtINI.Get_Bool(graphic_name, "TrackMarks", IsTrackMarks);
+    IsTrackMarkTreads = ArtINI.Get_Bool(graphic_name, "TrackMarkTreads", This()->Speed != SPEED_WHEEL);
+    IsTrackMarkOnRoads = ArtINI.Get_Bool(graphic_name, "TrackMarkOnRoads", IsTrackMarkOnRoads);
+    TrackMarkOffset = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkOffset", TrackMarkOffset), 0, 256);
+    TrackMarkWidth = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkWidth", TrackMarkWidth), 1, 128);
+    TrackMarkColor = ArtINI.Get_RGBColor(graphic_name, "TrackMarkColor", TrackMarkColor);
+    TrackMarkOpacity = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkOpacity", TrackMarkOpacity), 0, 100);
+    TrackMarkDuration = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkDuration", TrackMarkDuration), 1, 9000);
 
     if (ArtINI.Is_Present(graphic_name, "TurretShadow")) {
         TurretShadow = ArtINI.Get_Bool(graphic_name, "TurretShadow", TurretShadow == 1);

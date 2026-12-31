@@ -61,6 +61,7 @@ mit welchem Schritt die Grenze eingeführt wurde.
 - [Grafik](#grafik)
   - [Eigene Paletten](#eigene-paletten)
   - [Schatten für Voxel-Türme](#schatten-für-voxel-türme)
+  - [Fahrzeugspuren](#fahrzeugspuren)
 - [Künstliche Intelligenz](#künstliche-intelligenz)
   - [Advanced AI: Aktivierung und Basenbau (AF-0009)](#advanced-ai-aktivierung-und-basenbau-af-0009)
   - [Advanced AI: Einheitenproduktion und Taktiken (AF-0009U)](#advanced-ai-einheitenproduktion-und-taktiken-af-0009u)
@@ -1017,6 +1018,39 @@ SHP-Animationen und SHP-Gebäudetürme nutzen `Shadow=yes` aus Vinifera.
 **Spielstände:** Laut Doku neue Typdaten, ältere Spielstände nicht ladbar.
 
 **Details:** [YR-FEATURES – Schatten](YR-FEATURES.md#schatten-für-türme-und-animationen).
+
+### Fahrzeugspuren
+
+**Status: Prototyp**, im Spiel mit SONIC, SAPC und SUBTANK getestet (Strecken, Kurven, Drehen auf der Stelle, Ausblenden). Noch nicht getestet: Laden von Spielständen, Multiplayer.
+
+Fahrzeuge hinterlassen beim Fahren zwei Spuren am Boden. Sie bleiben die erste
+Hälfte ihrer Zeit voll sichtbar und blenden danach aus. Die Spuren folgen der
+Bodenhöhe und damit auch Schrägen.
+
+In `ART.INI`:
+
+```ini
+[GEFAEHRT]              ; Image-Sektion des Fahrzeugs
+TrackMarks=yes          ; Standard no: hinterlässt Spuren
+TrackMarkTreads=        ; Kettenmuster statt durchgehender Reifenspur; Standard no bei Radfahrzeugen (RULES.INI: Crusher=no ohne SpeedType, oder SpeedType=Wheel), sonst yes
+TrackMarkOnRoads=no     ; auch auf Straßen
+TrackMarkOffset=50      ; Leptons von der Fahrzeugmitte bis zur Mitte einer Spur (0-256)
+TrackMarkWidth=28       ; Breite einer Spur in Leptons (1-128)
+TrackMarkColor=90,70,50 ; Tönung des Bodens; dunklere Werte dunkeln stärker ab
+TrackMarkOpacity=50     ; Stärke in Prozent (0-100)
+TrackMarkDuration=450   ; Frames bis zum Verschwinden (1-9000)
+```
+
+- Nur Fahrzeuge mit dem Drive-Locomotor, also nicht für Schwebefahrzeuge, Mechs und Infanterie. Tunnelfahrzeuge hinterlassen nur Spuren, solange sie über der Erde fahren.
+- Dreht ein Fahrzeug auf der Stelle, verbindet ein Bogen die alte und die neue Spur. Er erscheint erst beim Weiterfahren.
+- Keine Spuren auf Wasser, Eis, Fels, Schienen, Brücken und unter Gebäuden.
+- Getarnte Fahrzeuge hinterlassen keine. Gegnerische Fahrzeuge nur dort, wo der Spieler sie sieht.
+- Es gibt höchstens 16384 Spurstücke, danach verschwinden die ältesten zuerst.
+- Der Zeichenaufwand wächst mit der Zahl der sichtbaren Spurstücke, also mit Fahrzeugzahl und `TrackMarkDuration`.
+- Bei Detailstufe 0 (niedrig) werden keine Spuren gezeichnet.
+- Wird der Boden durch Explosionen verformt, verschwinden die Spuren dort.
+- Rein visuell: kein Einfluss auf die Multiplayer-Synchronität.
+- **Spielstände:** Die Spuren werden nicht gespeichert, die neuen Typ-Werte schon. Spielstände älterer Builds werden abgelehnt.
 
 ---
 

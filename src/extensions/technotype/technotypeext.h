@@ -500,6 +500,34 @@ public:
     bool IsHideWakeWhenCloaked;
 
     /**
+     *  Aftermath: Does this vehicle leave fading track marks on the ground
+     *  (ART.INI "TrackMarks=")? See VehicleTrackClass.
+     */
+    bool IsTrackMarks;
+
+    /**
+     *  Aftermath: Do the track marks show the bars of a caterpillar track, and
+     *  do they also appear on roads?
+     */
+    bool IsTrackMarkTreads;
+    bool IsTrackMarkOnRoads;
+
+    /**
+     *  Aftermath: Distance in leptons from the middle of the vehicle to the
+     *  middle of each track, and the width of one track.
+     */
+    int TrackMarkOffset;
+    int TrackMarkWidth;
+
+    /**
+     *  Aftermath: Tint of the ground, its strength in percent and the time in
+     *  frames until the marks are gone.
+     */
+    RGBClass TrackMarkColor;
+    int TrackMarkOpacity;
+    int TrackMarkDuration;
+
+    /**
      *  Aftermath: Do the voxel turret and barrel cast a shadow (ART.INI
      *  "TurretShadow=")? -1 uses [AudioVisual] DrawTurretShadow=.
      */
