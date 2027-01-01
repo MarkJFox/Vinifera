@@ -1021,7 +1021,7 @@ SHP-Animationen und SHP-Gebäudetürme nutzen `Shadow=yes` aus Vinifera.
 
 ### Fahrzeugspuren
 
-**Status: Prototyp**, im Spiel mit SONIC, SAPC und SUBTANK getestet (Strecken, Kurven, Drehen auf der Stelle, Ausblenden). Noch nicht getestet: Laden von Spielständen, Multiplayer.
+**Status:** **teilweise.** Bestätigt: Strecken, Kurven, Drehen auf der Stelle, Ausblenden, Laden von Spielständen und Abschalten mit `VehicleTracks=no`. Noch nicht getestet: Multiplayer.
 
 Fahrzeuge hinterlassen beim Fahren zwei Spuren am Boden. Sie bleiben die erste
 Hälfte ihrer Zeit voll sichtbar und blenden danach aus. Die Spuren folgen der
@@ -1055,7 +1055,7 @@ TrackMarkDuration=450   ; Frames bis zum Verschwinden (1-9000)
 
 #### Fußabdrücke von Mechs
 
-**Status: Prototyp, im Spiel noch nicht getestet.**
+**Status:** Im Spiel getestet, Multiplayer noch nicht.
 
 Einheiten mit dem Mech-Locomotor hinterlassen mit `TrackMarks=yes` statt
 durchgehender Spuren einzelne Abdrücke, abwechselnd links und rechts. Ein
@@ -1087,7 +1087,7 @@ An den Grafiken gemessene Werte:
 
 #### Abdrücke von Mehrbeinern
 
-**Status: Prototyp, gebaut, im Spiel noch nicht getestet.**
+**Status:** Im Spiel getestet, Multiplayer noch nicht.
 
 Für Einheiten mit mehr als zwei Beinen wird jedes Aufsetzen einzeln angegeben,
 bis zu acht Einträge:
