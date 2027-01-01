@@ -43,6 +43,7 @@
 #include "tiberium.h"
 #include "tibsun_globals.h"
 #include "tibsun_inline.h"
+#include "unitsilhouette.h"
 #include "voc.h"
 
 
@@ -887,6 +888,10 @@ void Draw_Shape_Proxy(
      *  Make sure that we have a valid animation saved just in case.
      */
     if (_CurrentlyDrawnAnim != nullptr && _CurrentlyDrawnAnim->Class != nullptr) {
+        if (_CurrentlyDrawnAnim->IsBuildingAnim) {
+            UnitSilhouetteClass::Add_Building_Anim(surface, shapefile, shapenum, point, window, flags, height_offset, zgrad);
+        }
+
         const auto typeext = Extension::Fetch(_CurrentlyDrawnAnim->Class);
 
         /**

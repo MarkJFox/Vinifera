@@ -95,6 +95,11 @@ public:
     bool IsDrawTurretShadow;
 
     /**
+     *  Aftermath: Do hidden units of enemies show a silhouette as well?
+     */
+    bool IsEnemySilhouettes;
+
+    /**
      *  Defines the strength of ice. Higher values make ice less likely
      *  to break from a shot.
      */
