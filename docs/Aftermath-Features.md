@@ -1019,6 +1019,38 @@ SHP-Animationen und SHP-Gebäudetürme nutzen `Shadow=yes` aus Vinifera.
 
 **Details:** [YR-FEATURES – Schatten](YR-FEATURES.md#schatten-für-türme-und-animationen).
 
+### Silhouetten verdeckter Einheiten
+
+**Status:** **teilweise.** Im Spiel bestätigt: Silhouetten, Umrandung und Gebäudeanimationen. Noch nicht einzeln bestätigt: Voxel-Geschütze und Fabriktore, Multiplayer.
+
+Fahrzeuge und Infanterie hinter Gebäuden, Cliffs, Bäumen und Ähnlichem
+erscheinen dort halbtransparent in ihrer Hausfarbe. Gefärbt werden nur die
+wirklich verdeckten Pixel, der sichtbare Teil bleibt normal. Eine kräftige,
+zwei Pixel breite Umrandung in heller Hausfarbe hebt sie vom Gebäude ab.
+
+In `SUN.INI` (Wahl des Spielers):
+
+```ini
+[Options]
+UnitSilhouettes=yes     ; Standard yes
+```
+
+In `RULES.INI`:
+
+```ini
+[AudioVisual]
+EnemySilhouettes=yes    ; Standard yes; bei no nur eigene und verbündete Einheiten
+```
+
+- Auch Gebäudeanimationen (z. B. Radarschüsseln), Voxel-Geschütze und Fabriktore verdecken Einheiten. Mindestens halb durchsichtige Animationen zählen nicht.
+- Unter 15 % Verdeckung gibt es keine Silhouette, bis 40 % blendet sie ein.
+- Keine Silhouette unter Shroud und Fog, bei nicht erfassten getarnten Gegnern, unter der Erde, beim Versinken und auf der Grundfläche von Gebäuden (Waffenfabrik, Raffinerie, Tor).
+- Verkleidete gegnerische Infanterie erscheint in der Farbe des Spielers, wie ihre Grafik.
+- Sehr dunkle Hausfarben werden aufgehellt.
+- Flugzeuge haben keine Silhouette.
+- Rein visuell: kein Einfluss auf die Multiplayer-Synchronität.
+- **Spielstände:** `EnemySilhouettes` wird gespeichert. Spielstände älterer Builds werden abgelehnt.
+
 ### Fahrzeugspuren
 
 **Status:** **teilweise.** Bestätigt: Strecken, Kurven, Drehen auf der Stelle, Ausblenden, Laden von Spielständen und Abschalten mit `VehicleTracks=no`. Noch nicht getestet: Multiplayer.

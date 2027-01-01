@@ -1337,6 +1337,24 @@ In `SUN.INI`:
 VehicleTracks=yes  ; boolean, should units leave track marks and footprints?
 ```
 
+### Unit Silhouettes
+
+- The parts of vehicles and infantry that are hidden behind buildings, cliffs, trees and the like are shown translucently in their house color, with a strong outline. This includes parts hidden by building animations, voxel turrets and factory doors. Only hidden pixels are tinted, and units that are barely covered get no silhouette. Shrouded, fogged, undetected cloaked and burrowed units are never revealed.
+
+In `RULES.INI`:
+```ini
+[AudioVisual]
+EnemySilhouettes=yes  ; boolean, do hidden units of other houses show a silhouette as well? If no, only those of the player and allies do.
+```
+
+- Each player can turn off silhouettes in `SUN.INI`. This is purely visual, so it may differ between the players of a multiplayer game.
+
+In `SUN.INI`:
+```ini
+[Options]
+UnitSilhouettes=yes  ; boolean, should hidden units show a silhouette?
+```
+
 ### ImmuneToEMP
 
 - Vinifera allows specific TechnoTypes to be immune to EMP effects.

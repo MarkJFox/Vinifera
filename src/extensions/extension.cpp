@@ -2025,7 +2025,8 @@ unsigned Extension::Get_Save_Version_Number()
     // Aftermath VeinBloom and EggDrop save their field and egg lists after the SW extension.
     // Aftermath FiendSwarm saves its creature list, VeinholeDeathAnim= extends the rules extension.
     // Vinifera v1.1.0.0 adds gap generator, DeathWeapon and buildable overlay fields to the extensions.
-    unsigned version = 0x210004;
+    // Aftermath unit silhouettes save EnemySilhouettes= in the rules extension.
+    unsigned version = 0x210005;
 
     /**
      *  For debug builds, offset the save file version.

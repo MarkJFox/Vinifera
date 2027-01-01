@@ -48,6 +48,7 @@
 #include "unit.h"
 #include "unitext.h"
 #include "unitext_init.h"
+#include "unitsilhouette.h"
 #include "unittype.h"
 #include "unittypeext.h"
 #include "verses.h"
@@ -1965,6 +1966,7 @@ static void __fastcall Draw_Techno_Body(Surface &surface, ConvertClass &convert,
         Draw_Lifted_Shape_Shadow(shapefile, shapenum, point, window);
     }
     Draw_Shape(surface, convert, shapefile, shapenum, point, window, flags, remap, height_offset, zgrad, intensity, z_shapefile, z_shapenum, z_off);
+    UnitSilhouetteClass::Add_Shape(surface, shapefile, shapenum, point, window, flags, height_offset, zgrad);
 }
 
 
@@ -1979,6 +1981,7 @@ static void __fastcall Draw_Techno_Shadow(Surface &surface, ConvertClass &conver
         return;
     }
     Draw_Shape(surface, convert, shapefile, shapenum, point, window, flags, remap, height_offset, zgrad, intensity, z_shapefile, z_shapenum, z_off);
+    UnitSilhouetteClass::Add_Shape(surface, shapefile, shapenum, point, window, flags, height_offset, zgrad);
 }
 
 
@@ -2015,6 +2018,7 @@ void UnitClassExtension_Hooks()
     Patch_Jump(0x006585C0, &UnitClassExt::_Read_INI);
 
     VoxelShadow_Hooks();
+    UnitSilhouette_Hooks();
 
     /**
      *  Aftermath: Ground shadow of shape vehicles lifted by a Magnetron.

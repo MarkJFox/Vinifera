@@ -40,6 +40,7 @@
 #include "technotypeext.h"
 #include "tibsun_globals.h"
 #include "uicontrol.h"
+#include "unitsilhouette.h"
 #include "vehicletrack.h"
 #include "veinholemonster.h"
 #include "vinifera_globals.h"
@@ -702,6 +703,7 @@ DEFINE_HOOK(0x00617327, _Tactical_Draw_Waypoint_Paths_DrawNormalLine_Patch, 0)
 DEFINE_HOOK(0x00611AE1, _Tactical_Render_Vehicle_Tracks_Patch, 0)
 {
     VehicleTrackClass::Draw_All();
+    UnitSilhouetteClass::Begin_Frame();
 
     /**
      *  Stolen bytes/code.
@@ -721,6 +723,8 @@ DEFINE_HOOK(0x00611AE1, _Tactical_Render_Vehicle_Tracks_Patch, 0)
 DEFINE_HOOK(0x00611AF9, _Tactical_Render_Post_Effects_Patch, 0)
 {
     GET(Tactical *, this_ptr, EBP);
+
+    UnitSilhouetteClass::Draw_All();
 
     /**
      *  Stolen bytes/code.

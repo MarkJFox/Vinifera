@@ -76,6 +76,7 @@ RulesClassExtension::RulesClassExtension(const RulesClass* this_ptr) :
     IsShowSuperWeaponTimers(true),
     IsShowRangeIndicators(true),
     IsDrawTurretShadow(false),
+    IsEnemySilhouettes(true),
     IceStrength(0),
     WeedPipIndex(1),
     MaxFreeRefineryDistanceBias(16),
@@ -1022,6 +1023,7 @@ bool RulesClassExtension::AudioVisual(CCINIClass &ini)
     IsShowSuperWeaponTimers = ini.Get_Bool(AUDIOVISUAL, "ShowSuperWeaponTimers", IsShowSuperWeaponTimers);
     IsShowRangeIndicators = ini.Get_Bool(AUDIOVISUAL, "ShowRangeIndicators", IsShowRangeIndicators);
     IsDrawTurretShadow = ini.Get_Bool(AUDIOVISUAL, "DrawTurretShadow", IsDrawTurretShadow);
+    IsEnemySilhouettes = ini.Get_Bool(AUDIOVISUAL, "EnemySilhouettes", IsEnemySilhouettes);
     WeedPipIndex = ini.Get_Int(AUDIOVISUAL, "WeedPipIndex", WeedPipIndex);
     MaxPips = ini.Get_IntList(AUDIOVISUAL, "MaxPips", MaxPips);
 
