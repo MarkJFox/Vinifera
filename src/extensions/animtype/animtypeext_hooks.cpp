@@ -73,6 +73,19 @@ void AnimTypeClassExt::_Load_Image(TheaterType theater)
 
 
 /**
+ *  Load already cleared Image. Demand-loaded images are allocated on first use,
+ *  so do not borrow one from the MIX cache here: AnimTypeClass::Init would try to
+ *  free it, which crashes the game when a saved game is loaded.
+ */
+static void __fastcall _AnimTypeClass_Load_Fetch_Normal_Image_Intercept(AnimTypeClass* type, void*)
+{
+    if (!type->IsDemandLoad) {
+        type->ObjectTypeClass::Fetch_Normal_Image();
+    }
+}
+
+
+/**
  *  Main function for patching the hooks.
  */
 void AnimTypeClassExtension_Hooks()
@@ -83,4 +96,5 @@ void AnimTypeClassExtension_Hooks()
     AnimTypeClassExtension_Init();
 
     Patch_Jump(0x00418A70, &AnimTypeClassExt::_Load_Image);
+    Patch_Call(0x00419687, &_AnimTypeClass_Load_Fetch_Normal_Image_Intercept);
 }

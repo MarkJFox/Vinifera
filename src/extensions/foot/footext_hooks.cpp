@@ -40,6 +40,7 @@
 #include "unit.h"
 #include "unitext.h"
 #include "unittype.h"
+#include "vehicletrack.h"
 #include "vinifera_globals.h"
 #include "vox.h"
 #include "walklocomotion.h"
@@ -617,6 +618,11 @@ DEFINE_HOOK(0x004A59E1, _FootClass_AI_IdleRate_Patch, 0)
     if (this_ptr->Locomotion->Is_Moving_Now() && this_ptr->TClass->WalkRate != 0
         && !(Frame % this_ptr->TClass->WalkRate)) {
         ++this_ptr->TotalFramesWalked;
+
+        /**
+         *  Aftermath: Footprints of walking units.
+         */
+        VehicleTrackClass::Update_Walk(this_ptr);
 
     /**
      *  Otherwise, if the object is not currently moving, check to see if its time to update its idle frame.

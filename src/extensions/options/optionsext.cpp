@@ -18,6 +18,7 @@
 #include "rawfile.h"
 #include "tibsun_globals.h"
 #include "uicontrol.h"
+#include "vehicletrack.h"
 #include "vinifera_globals.h"
 
 
@@ -250,6 +251,7 @@ void OptionsClassExtension::Load_Settings()
     SortDefensesAsLast = ConfigINI.Get_Bool("Options", "SortDefensesAsLast", SortDefensesAsLast);
     FilterBandBoxSelection = ConfigINI.Get_Bool("Options", "FilterBandBoxSelection", FilterBandBoxSelection);
     IsPauseRepairs = ConfigINI.Get_Bool("Options", "PauseRepairs", IsPauseRepairs);
+    VehicleTrackClass::IsEnabled = ConfigINI.Get_Bool("Options", "VehicleTracks", VehicleTrackClass::IsEnabled);
 
     SidebarViewTypeOverride = SIDEBAR_COUNT;
 

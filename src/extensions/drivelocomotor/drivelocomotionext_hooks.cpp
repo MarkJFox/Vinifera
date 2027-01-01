@@ -23,6 +23,7 @@
 #include "syringe.h"
 #include "technotype.h"
 #include "technotypeext.h"
+#include "vehicletrack.h"
 
 // D4b: native Drive::Process is __stdcall and ESI is its ILocomotion
 // subobject; TSpp's base-to-derived cast adjusts -4 to the real Drive object.
@@ -154,6 +155,11 @@ DEFINE_HOOK(0x0047DFDB, _DriveLocomotionClass_Process_WakeAnim_Patch, 0)
     GET(ILocomotion *, this_ptr, ESI);
 
     DriveLocomotionClass_Process_Create_WakeAnim(static_cast<DriveLocomotionClass*>(this_ptr));
+
+    /**
+     *  Aftermath: Track marks on the ground.
+     */
+    VehicleTrackClass::Update(static_cast<DriveLocomotionClass*>(this_ptr)->LinkedTo);
 
     return 0x0047E05D;
 }

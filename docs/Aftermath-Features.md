@@ -61,6 +61,7 @@ mit welchem Schritt die Grenze eingeführt wurde.
 - [Grafik](#grafik)
   - [Eigene Paletten](#eigene-paletten)
   - [Schatten für Voxel-Türme](#schatten-für-voxel-türme)
+  - [Fahrzeugspuren](#fahrzeugspuren)
 - [Künstliche Intelligenz](#künstliche-intelligenz)
   - [Advanced AI: Aktivierung und Basenbau (AF-0009)](#advanced-ai-aktivierung-und-basenbau-af-0009)
   - [Advanced AI: Einheitenproduktion und Taktiken (AF-0009U)](#advanced-ai-einheitenproduktion-und-taktiken-af-0009u)
@@ -1017,6 +1018,110 @@ SHP-Animationen und SHP-Gebäudetürme nutzen `Shadow=yes` aus Vinifera.
 **Spielstände:** Laut Doku neue Typdaten, ältere Spielstände nicht ladbar.
 
 **Details:** [YR-FEATURES – Schatten](YR-FEATURES.md#schatten-für-türme-und-animationen).
+
+### Fahrzeugspuren
+
+**Status: Prototyp**, im Spiel mit SONIC, SAPC und SUBTANK getestet (Strecken, Kurven, Drehen auf der Stelle, Ausblenden). Noch nicht getestet: Laden von Spielständen, Multiplayer.
+
+Fahrzeuge hinterlassen beim Fahren zwei Spuren am Boden. Sie bleiben die erste
+Hälfte ihrer Zeit voll sichtbar und blenden danach aus. Die Spuren folgen der
+Bodenhöhe und damit auch Schrägen.
+
+In `ART.INI`:
+
+```ini
+[GEFAEHRT]              ; Image-Sektion des Fahrzeugs
+TrackMarks=yes          ; Standard no: hinterlässt Spuren
+TrackMarkTreads=        ; Kettenmuster statt durchgehender Reifenspur; Standard no bei Radfahrzeugen (RULES.INI: Crusher=no ohne SpeedType, oder SpeedType=Wheel), sonst yes
+TrackMarkOnRoads=no     ; auch auf Straßen
+TrackMarkOffset=50      ; Leptons von der Fahrzeugmitte bis zur Mitte einer Spur (0-256)
+TrackMarkWidth=28       ; Breite einer Spur in Leptons (1-128)
+TrackMarkColor=90,70,50 ; Tönung des Bodens; dunklere Werte dunkeln stärker ab
+TrackMarkOpacity=50     ; Stärke in Prozent (0-100)
+TrackMarkDuration=450   ; Frames bis zum Verschwinden (1-9000)
+```
+
+- Durchgehende Spuren gibt es nur mit dem Drive-Locomotor, Fußabdrücke (siehe unten) bei Mechs. Schwebefahrzeuge und Infanterie hinterlassen nichts. Tunnelfahrzeuge hinterlassen nur Spuren, solange sie über der Erde fahren.
+- Dreht ein Fahrzeug auf der Stelle, verbindet ein Bogen die alte und die neue Spur. Er erscheint erst beim Weiterfahren.
+- Keine Spuren auf Wasser, Eis, Fels, Schienen, Brücken und unter Gebäuden.
+- Getarnte Fahrzeuge hinterlassen keine. Gegnerische Fahrzeuge nur dort, wo der Spieler sie sieht.
+- Es gibt höchstens 16384 Spurstücke, danach verschwinden die ältesten zuerst.
+- Der Zeichenaufwand wächst mit der Zahl der sichtbaren Spurstücke, also mit Fahrzeugzahl und `TrackMarkDuration`.
+- Bei Detailstufe 0 (niedrig) werden keine Spuren gezeichnet.
+- Jeder Spieler kann Spuren und Fußabdrücke für sich abschalten, mit `VehicleTracks=no` unter `[Options]` in der `SUN.INI` (Standard `yes`). Sie werden dann auch nicht erzeugt. Der Wert wird beim Spielstart gelesen, steht nicht im Spielstand und darf im Multiplayer verschieden sein.
+- Wird der Boden durch Explosionen verformt, verschwinden die Spuren dort.
+- Rein visuell: kein Einfluss auf die Multiplayer-Synchronität.
+- **Spielstände:** Die Spuren werden nicht gespeichert, die neuen Typ-Werte schon. Spielstände älterer Builds werden abgelehnt.
+
+#### Fußabdrücke von Mechs
+
+**Status: Prototyp, im Spiel noch nicht getestet.**
+
+Einheiten mit dem Mech-Locomotor hinterlassen mit `TrackMarks=yes` statt
+durchgehender Spuren einzelne Abdrücke, abwechselnd links und rechts. Ein
+Abdruck entsteht, wenn der Fuß in der Laufanimation aufsetzt. Die Werte für
+Farbe, Stärke, Dauer und Straßen gelten wie bei Fahrzeugen, `TrackMarkTreads`
+hat keine Wirkung.
+
+```ini
+[MECH]                    ; Image-Sektion der Einheit
+TrackMarks=yes
+TrackMarkOffset=50        ; Leptons von der Mitte bis zur Mitte eines Fußes (0-256)
+TrackMarkWidth=28         ; Breite eines Abdrucks in Leptons (1-128)
+TrackMarkLength=100       ; Länge eines Abdrucks in Leptons (1-256)
+TrackMarkStepFrames=0,7   ; Laufbild, in dem der linke und der rechte Fuß aufsetzt (ab 0); Standard 0 und WalkFrames/2
+TrackMarkStepAhead=0      ; wie weit vor der Einheit der Fuß aufsetzt, in Leptons (-256 bis 256)
+TrackMarkPixelShift=0     ; Abdrücke so viele Pixel nach unten schieben, falls die Grafik tiefer steht (-24 bis 24)
+```
+
+An den Grafiken gemessene Werte:
+
+| Sektion | Offset | Width | Length | StepFrames | StepAhead | PixelShift |
+|---|---|---|---|---|---|---|
+| MMCH (Titan) | 45 | 60 | 115 | 0,7 | 55 | 3 |
+| SMECH (Wolverine) | 32 | 45 | 70 | 6,0 | 35 | 0 |
+| JUGGER (Juggernaut) | 66 | 80 | 125 | 0,7 | 65 | 0 |
+
+- Gesetztes `TrackMarkStepFrames` schaltet auch bei anderen Einheiten mit Laufanimation auf Fußabdrücke um.
+- Tritt eine Einheit auf der Stelle, kommt kein weiterer Abdruck dazu.
+
+#### Abdrücke von Mehrbeinern
+
+**Status: Prototyp, gebaut, im Spiel noch nicht getestet.**
+
+Für Einheiten mit mehr als zwei Beinen wird jedes Aufsetzen einzeln angegeben,
+bis zu acht Einträge:
+
+```ini
+[WALKER]                     ; Image-Sektion der Einheit
+TrackMarks=yes
+TrackMarkLeg1=0,121,-68      ; Laufbild (ab 0), Leptons zur Seite (negativ = links), Leptons nach vorn (negativ = hinten)
+TrackMarkLeg2=4,72,120       ; ... bis TrackMarkLeg8
+```
+
+Breite, Länge, `TrackMarkPixelShift`, Farbe, Stärke und Dauer gelten für alle
+Beine. `TrackMarkOffset`, `TrackMarkStepFrames` und `TrackMarkStepAhead` haben
+dann keine Wirkung. Der Locomotor spielt keine Rolle, die Einheit braucht aber
+eine Laufanimation (`WalkFrames`). Zeilen ohne drei Werte werden ignoriert.
+
+An den Grafiken gemessene Werte:
+
+| Sektion | Leg1 | Leg2 | Leg3 | Leg4 | Width | Length | PixelShift |
+|---|---|---|---|---|---|---|---|
+| REAPER (Cyborg Reaper) | 0,121,-68 | 4,72,120 | 6,-102,-74 | 10,-71,122 | 26 | 26 | -2 |
+| HMEC (Mammoth Mk. II) | 0,-86,181 | 4,86,-73 | 10,86,181 | 14,-86,-73 | 91 | 108 | 5 |
+| SPITTER | 0,162,146 | 0,141,-109 | 8,-155,103 | 8,-154,-74 | 32 | 32 | -1 |
+| SCDRON (Scrin Drone) | 0,-70,-42 | 0,69,90 | 3,-65,93 | 3,67,-45 | 24 | 24 | -1 |
+| GDICRAWL (GDI Crawler) | 18,-198,-158 | 24,-197,343 | 41,198,-158 | 47,199,343 | 118 | 151 | 0 |
+
+Die Laufanimation des GDI Crawlers enthält zwei Schrittfolgen. Er braucht
+zusätzlich Leg5 bis Leg8: `66,-198,-158`, `72,-197,343`, `89,200,-158`, `96,200,345`.
+
+Die Werte ermittelt das Werkzeug [tools/trackmarks](../tools/trackmarks/README.de.md),
+auch für Fahrzeuge und Zweibeiner.
+
+- **Spielstände:** Die Werte liegen in den gespeicherten Typdaten, ältere Spielstände werden abgelehnt.
+- Infanterie (z. B. Tiberian Fiend) hinterlässt weiterhin keine Abdrücke.
 
 ---
 

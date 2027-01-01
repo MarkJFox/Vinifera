@@ -500,6 +500,54 @@ public:
     bool IsHideWakeWhenCloaked;
 
     /**
+     *  Aftermath: Does this vehicle leave fading track marks on the ground
+     *  (ART.INI "TrackMarks=")? See VehicleTrackClass.
+     */
+    bool IsTrackMarks;
+
+    /**
+     *  Aftermath: Do the track marks show the bars of a caterpillar track, and
+     *  do they also appear on roads?
+     */
+    bool IsTrackMarkTreads;
+    bool IsTrackMarkOnRoads;
+
+    /**
+     *  Aftermath: Distance in leptons from the middle of the vehicle to the
+     *  middle of each track, and the width of one track.
+     */
+    int TrackMarkOffset;
+    int TrackMarkWidth;
+
+    /**
+     *  Aftermath: Footprints of walking units. The walk frames in which the
+     *  left (X) and the right (Y) foot come down (-1 = default), the length of
+     *  a print and how far ahead of the unit it is in leptons, and how many
+     *  pixels further down the screen the unit stands.
+     */
+    Point2D TrackMarkStepFrames;
+    int TrackMarkLength;
+    int TrackMarkStepAhead;
+    int TrackMarkPixelShift;
+
+    /**
+     *  Aftermath: Footprints of units with more than two legs. Each entry is a
+     *  foot that comes down: the walk frame (-1 = unused), and where the print
+     *  is in leptons, to the right (Y) and ahead (Z) of the unit. Replaces the
+     *  two feet above.
+     */
+    static constexpr int MAX_TRACK_MARK_LEGS = 8;
+    TPoint3D<int> TrackMarkLegs[MAX_TRACK_MARK_LEGS];
+
+    /**
+     *  Aftermath: Tint of the ground, its strength in percent and the time in
+     *  frames until the marks are gone.
+     */
+    RGBClass TrackMarkColor;
+    int TrackMarkOpacity;
+    int TrackMarkDuration;
+
+    /**
      *  Aftermath: Do the voxel turret and barrel cast a shadow (ART.INI
      *  "TurretShadow=")? -1 uses [AudioVisual] DrawTurretShadow=.
      */

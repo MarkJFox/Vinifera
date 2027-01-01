@@ -40,6 +40,8 @@
 #include "technotypeext.h"
 #include "tibsun_globals.h"
 #include "uicontrol.h"
+#include "vehicletrack.h"
+#include "veinholemonster.h"
 #include "vinifera_globals.h"
 #include "voc.h"
 
@@ -689,6 +691,24 @@ DEFINE_HOOK(0x00617327, _Tactical_Draw_Waypoint_Paths_DrawNormalLine_Patch, 0)
     }
 
     return(0x00617307);
+}
+
+
+/**
+ *  Aftermath: Draws the track marks of vehicles. The ground with its overlays
+ *  and buildings is already on the composite surface here, the units and
+ *  animations follow in Tactical::Draw_Objects (0x00611AEF).
+ */
+DEFINE_HOOK(0x00611AE1, _Tactical_Render_Vehicle_Tracks_Patch, 0)
+{
+    VehicleTrackClass::Draw_All();
+
+    /**
+     *  Stolen bytes/code.
+     */
+    VeinholeMonsterClass::Draw_All();
+
+    return(0x00611AE6);
 }
 
 

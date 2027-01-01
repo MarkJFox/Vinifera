@@ -51,6 +51,7 @@
 #include "wwmouse.h"
 #include "wsproto.h"
 #include "radsite.h"
+#include "vehicletrack.h"
 
 
 /**
@@ -153,6 +154,7 @@ DEFINE_HOOK(0x005DC85A, _Clear_Scenario_Patch, 0)
     KamikazeTracker->Clear();
     AircraftTracker->Clear();
     RadSiteClass::Clear_All();
+    VehicleTrackClass::Clear_All();
 
     Clear_Tracked_Static_Sounds();
     IonAmbient::Stop();

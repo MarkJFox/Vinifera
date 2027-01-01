@@ -43,6 +43,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
+#include <string>
 
 
 /**
@@ -114,6 +116,18 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     WakeAnimRate(10),                   // Default DriveLocomotion value.
     IdleWakeAnim(nullptr),
     IsHideWakeWhenCloaked(false),
+    IsTrackMarks(false),
+    IsTrackMarkTreads(true),
+    IsTrackMarkOnRoads(false),
+    TrackMarkOffset(50),
+    TrackMarkWidth(28),
+    TrackMarkStepFrames(-1, -1),
+    TrackMarkLength(100),
+    TrackMarkStepAhead(0),
+    TrackMarkPixelShift(0),
+    TrackMarkColor(90, 70, 50),
+    TrackMarkOpacity(50),
+    TrackMarkDuration(450),
     TurretShadow(-1),
     IsUseTurretShadow(false),
     SelfHealingCap(-1),
@@ -161,6 +175,7 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     MindControlRingOffset(140),
     MindClearedSound(VOC_NONE)
 {
+    std::fill(std::begin(TrackMarkLegs), std::end(TrackMarkLegs), TPoint3D<int>(-1, 0, 0));
 }
 
 
@@ -545,6 +560,35 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     WakeAnimRate = ArtINI.Get_Int(graphic_name, "WakeAnimRate", WakeAnimRate);
     IdleWakeAnim = TGet_Class(ArtINI, graphic_name, "IdleWakeAnim", IdleWakeAnim);
     IsHideWakeWhenCloaked = ArtINI.Get_Bool(graphic_name, "HideWakeWhenCloaked", IsHideWakeWhenCloaked);
+
+    /**
+     *  Aftermath: Track marks. They are only visual, so they are not part of
+     *  the CRC.
+     */
+    IsTrackMarks = ArtINI.Get_Bool(graphic_name, "TrackMarks", IsTrackMarks);
+    IsTrackMarkTreads = ArtINI.Get_Bool(graphic_name, "TrackMarkTreads", This()->Speed != SPEED_WHEEL);
+    IsTrackMarkOnRoads = ArtINI.Get_Bool(graphic_name, "TrackMarkOnRoads", IsTrackMarkOnRoads);
+    TrackMarkOffset = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkOffset", TrackMarkOffset), 0, 256);
+    TrackMarkWidth = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkWidth", TrackMarkWidth), 1, 128);
+    TrackMarkStepFrames = ArtINI.Get_Point(graphic_name, "TrackMarkStepFrames", TrackMarkStepFrames);
+    TrackMarkLength = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkLength", TrackMarkLength), 1, 256);
+    TrackMarkStepAhead = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkStepAhead", TrackMarkStepAhead), -256, 256);
+    TrackMarkPixelShift = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkPixelShift", TrackMarkPixelShift), -24, 24);
+    for (int i = 0; i < MAX_TRACK_MARK_LEGS; ++i) {
+        /**
+         *  CCINIClass::Get_Offset crashes if a value is missing.
+         */
+        const std::string entry = "TrackMarkLeg" + std::to_string(i + 1);
+        char buffer[64];
+        int frame, side, ahead;
+        if (ArtINI.Get_String(graphic_name, entry.c_str(), nullptr, buffer, sizeof(buffer)) > 0
+            && std::sscanf(buffer, "%d , %d , %d", &frame, &side, &ahead) == 3) {
+            TrackMarkLegs[i] = TPoint3D<int>(frame, std::clamp(side, -512, 512), std::clamp(ahead, -512, 512));
+        }
+    }
+    TrackMarkColor = ArtINI.Get_RGBColor(graphic_name, "TrackMarkColor", TrackMarkColor);
+    TrackMarkOpacity = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkOpacity", TrackMarkOpacity), 0, 100);
+    TrackMarkDuration = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkDuration", TrackMarkDuration), 1, 9000);
 
     if (ArtINI.Is_Present(graphic_name, "TurretShadow")) {
         TurretShadow = ArtINI.Get_Bool(graphic_name, "TurretShadow", TurretShadow == 1);
