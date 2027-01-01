@@ -29,6 +29,12 @@ class VehicleTrackClass
 {
 public:
     /**
+     *  Choice of the player ("VehicleTracks=" in SUN.INI). Not part of the
+     *  options extension, as that is stored in saved games.
+     */
+    static bool IsEnabled;
+
+    /**
      *  Call once per frame for a unit that moves with the Drive locomotor.
      */
     static void Update(const FootClass* foot);

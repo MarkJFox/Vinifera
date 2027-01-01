@@ -1048,6 +1048,7 @@ TrackMarkDuration=450   ; Frames bis zum Verschwinden (1-9000)
 - Es gibt höchstens 16384 Spurstücke, danach verschwinden die ältesten zuerst.
 - Der Zeichenaufwand wächst mit der Zahl der sichtbaren Spurstücke, also mit Fahrzeugzahl und `TrackMarkDuration`.
 - Bei Detailstufe 0 (niedrig) werden keine Spuren gezeichnet.
+- Jeder Spieler kann Spuren und Fußabdrücke für sich abschalten, mit `VehicleTracks=no` unter `[Options]` in der `SUN.INI` (Standard `yes`). Sie werden dann auch nicht erzeugt. Der Wert wird beim Spielstart gelesen, steht nicht im Spielstand und darf im Multiplayer verschieden sein.
 - Wird der Boden durch Explosionen verformt, verschwinden die Spuren dort.
 - Rein visuell: kein Einfluss auf die Multiplayer-Synchronität.
 - **Spielstände:** Die Spuren werden nicht gespeichert, die neuen Typ-Werte schon. Spielstände älterer Builds werden abgelehnt.

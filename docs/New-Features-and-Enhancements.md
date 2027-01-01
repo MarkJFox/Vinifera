@@ -1320,6 +1320,14 @@ TrackMarkPixelShift=0    ; integer, moves the footprints down the screen by this
 Only units using `DriveLocomotion` leave continuous marks, and subterranean units while they drive on the surface. After a turn on the spot, an arc joins the marks once the vehicle drives on. There are none on water, ice, rock, railroads and bridges, below buildings, from cloaked vehicles, or at detail level 0.
 ```
 
+- Each player can turn off all marks, including footprints, in `SUN.INI`. This is purely visual, so it may differ between the players of a multiplayer game.
+
+In `SUN.INI`:
+```ini
+[Options]
+VehicleTracks=yes  ; boolean, should units leave track marks and footprints?
+```
+
 ### ImmuneToEMP
 
 - Vinifera allows specific TechnoTypes to be immune to EMP effects.

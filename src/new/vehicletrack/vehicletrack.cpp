@@ -611,12 +611,15 @@ void Draw_Piece(const TrackPiece& piece, const PointF& origin, const CanvasType&
 } // namespace
 
 
+bool VehicleTrackClass::IsEnabled = true;
+
+
 /**
  *  Records the way of a vehicle and leaves marks behind it.
  */
 void VehicleTrackClass::Update(const FootClass* foot)
 {
-    if (foot == nullptr || foot->RTTI != RTTI_UNIT) {
+    if (!IsEnabled || foot == nullptr || foot->RTTI != RTTI_UNIT) {
         return;
     }
 
@@ -694,7 +697,7 @@ void VehicleTrackClass::Update(const FootClass* foot)
  */
 void VehicleTrackClass::Update_Walk(const FootClass* foot)
 {
-    if (foot == nullptr || foot->RTTI != RTTI_UNIT) {
+    if (!IsEnabled || foot == nullptr || foot->RTTI != RTTI_UNIT) {
         return;
     }
 
@@ -770,7 +773,7 @@ void VehicleTrackClass::Draw_All()
         --PieceCount;
     }
 
-    if (PieceCount == 0 || Options.DetailLevel <= 0 || LogicalSurface == nullptr || DepthBuffer == nullptr
+    if (!IsEnabled || PieceCount == 0 || Options.DetailLevel <= 0 || LogicalSurface == nullptr || DepthBuffer == nullptr
         || LogicalSurface->Bytes_Per_Pixel() != 2) {
         return;
     }
