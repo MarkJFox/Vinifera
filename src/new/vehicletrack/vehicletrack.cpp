@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <unordered_map>
 #include <vector>
 
@@ -167,8 +168,8 @@ struct WalkerState
 {
     int ID;
     int LastFrame;
-    bool IsPrinted[2];
-    Coord Print[2];
+    bool IsPrinted[TechnoTypeClassExtension::MAX_TRACK_MARK_LEGS];
+    Coord Print[TechnoTypeClassExtension::MAX_TRACK_MARK_LEGS];
 };
 
 std::unordered_map<const FootClass*, WalkerState> Walkers;
@@ -379,20 +380,54 @@ bool Is_Leaving_Marks(const FootClass* foot)
 
 
 /**
- *  Does this unit walk, and in which frames of the walk animation does its left
- *  (X) and right (Y) foot come down?
+ *  One foot of a walking unit: the walk frame in which it comes down, and where
+ *  this is in leptons, seen from the unit.
  */
-bool Get_Step_Frames(const FootClass* foot, const TechnoTypeClassExtension* ext, Point2D& steps)
+struct FootStep
 {
-    steps = ext->TrackMarkStepFrames;
-    if (steps.X >= 0 && steps.Y >= 0) {
-        return true;
+    int WalkFrame;          // -1 if there is no such foot.
+    int Side;               // Negative is left.
+    int Ahead;
+};
+
+
+/**
+ *  Has this unit its own list of legs ("TrackMarkLeg1=" etc.)?
+ */
+bool Has_Leg_List(const TechnoTypeClassExtension* ext)
+{
+    return std::any_of(std::begin(ext->TrackMarkLegs), std::end(ext->TrackMarkLegs), [](const auto& leg) { return leg.X >= 0; });
+}
+
+
+/**
+ *  Does this unit leave footprints instead of tracks?
+ */
+bool Is_Walker(const FootClass* foot, const TechnoTypeClassExtension* ext)
+{
+    return (ext->TrackMarkStepFrames.X >= 0 && ext->TrackMarkStepFrames.Y >= 0)
+        || foot->TClass->Locomotor == __uuidof(MechLocomotionClass) || Has_Leg_List(ext);
+}
+
+
+FootStep Get_Foot_Step(const TechnoTypeClassExtension* ext, bool has_leg_list, int walk_frames, int index)
+{
+    if (has_leg_list) {
+        const auto& leg = ext->TrackMarkLegs[index];
+        return FootStep { leg.X, leg.Y, leg.Z };
     }
-    if (foot->TClass->Locomotor != __uuidof(MechLocomotionClass)) {
-        return false;
+
+    /**
+     *  Two feet, first the left one.
+     */
+    if (index >= 2) {
+        return FootStep { -1, 0, 0 };
     }
-    steps = Point2D(0, static_cast<const UnitTypeClass*>(foot->TClass)->WalkFrames / 2);
-    return true;
+    Point2D steps = ext->TrackMarkStepFrames;
+    if (steps.X < 0 || steps.Y < 0) {
+        steps = Point2D(0, walk_frames / 2);
+    }
+    return FootStep { index == 0 ? steps.X : steps.Y, index == 0 ? -ext->TrackMarkOffset : ext->TrackMarkOffset, ext->TrackMarkStepAhead };
 }
 
 
@@ -624,8 +659,7 @@ void VehicleTrackClass::Update(const FootClass* foot)
     }
 
     const TechnoTypeClassExtension* ext = Extension::Fetch(foot->TClass);
-    Point2D steps;
-    if (!ext->IsTrackMarks || Get_Step_Frames(foot, ext, steps)) {
+    if (!ext->IsTrackMarks || Is_Walker(foot, ext)) {
         return;
     }
 
@@ -703,58 +737,62 @@ void VehicleTrackClass::Update_Walk(const FootClass* foot)
 
     const TechnoTypeClassExtension* ext = Extension::Fetch(foot->TClass);
     const int walk_frames = static_cast<const UnitTypeClass*>(foot->TClass)->WalkFrames;
-    Point2D steps;
-    if (!ext->IsTrackMarks || walk_frames <= 0 || !Get_Step_Frames(foot, ext, steps)) {
+    if (!ext->IsTrackMarks || walk_frames <= 0 || !Is_Walker(foot, ext)) {
         return;
     }
 
     const int walk_frame = foot->TotalFramesWalked % walk_frames;
-    const bool is_down[2] = { walk_frame == steps.X % walk_frames, walk_frame == steps.Y % walk_frames };
-    if ((!is_down[0] && !is_down[1]) || !Is_Leaving_Marks(foot)) {
-        return;
-    }
+    const bool has_leg_list = Has_Leg_List(ext);
+    WalkerState* state = nullptr;
 
-    Prune_Vehicles();
-
-    const int id = foot->Fetch_ID();
-    WalkerState& state = Walkers[foot];
-    if (state.ID != id || Frame < state.LastFrame) {
-        state = WalkerState { id };
-    }
-    state.LastFrame = Frame;
-
-    /**
-     *  The foot comes down ahead of the unit. Shape units may also stand a few
-     *  pixels below their position. One pixel down the screen is the same
-     *  distance along both map axes.
-     */
-    const auto facing = static_cast<unsigned short>(foot->PrimaryFacing.Current().Get_Raw());
-    const double angle = facing * (6.283185307179586 / 65536.0);
-    const double down = ext->TrackMarkPixelShift * static_cast<double>(CELL_LEPTON_H) / TILE_PIXEL_H;
-    const auto section_at = [&](double ahead) {
-        const Coord center(foot->PositionCoord.X + static_cast<int>(std::lround(std::sin(angle) * ahead + down)),
-            foot->PositionCoord.Y + static_cast<int>(std::lround(-std::cos(angle) * ahead + down)), foot->PositionCoord.Z);
-        return Make_Section(center, facing, ext);
-    };
-    const double half_length = ext->TrackMarkLength / 2.0;
-    const TrackSection heel = section_at(ext->TrackMarkStepAhead - half_length);
-    const TrackSection toe = section_at(ext->TrackMarkStepAhead + half_length);
-
-    for (int side = 0; side < 2; ++side) {
-        if (!is_down[side]) {
+    for (int index = 0; index < TechnoTypeClassExtension::MAX_TRACK_MARK_LEGS; ++index) {
+        const FootStep step = Get_Foot_Step(ext, has_leg_list, walk_frames, index);
+        if (step.WalkFrame < 0 || step.WalkFrame % walk_frames != walk_frame) {
             continue;
         }
+
+        if (state == nullptr) {
+            if (!Is_Leaving_Marks(foot)) {
+                return;
+            }
+            Prune_Vehicles();
+
+            const int id = foot->Fetch_ID();
+            state = &Walkers[foot];
+            if (state->ID != id || Frame < state->LastFrame) {
+                *state = WalkerState { id };
+            }
+            state->LastFrame = Frame;
+        }
+
+        /**
+         *  Shape units may stand a few pixels below their position. One pixel
+         *  down the screen is the same distance along both map axes.
+         */
+        const double angle = static_cast<unsigned short>(foot->PrimaryFacing.Current().Get_Raw()) * (6.283185307179586 / 65536.0);
+        const double down = ext->TrackMarkPixelShift * static_cast<double>(CELL_LEPTON_H) / TILE_PIXEL_H;
+        const auto point_at = [&](double side, double ahead) {
+            Coord point(foot->PositionCoord.X + static_cast<int>(std::lround(std::cos(angle) * side + std::sin(angle) * ahead + down)),
+                foot->PositionCoord.Y + static_cast<int>(std::lround(std::sin(angle) * side - std::cos(angle) * ahead + down)), 0);
+            point.Z = Map.Get_Height_GL(point);
+            return point;
+        };
+
+        const double half_width = ext->TrackMarkWidth / 2.0;
+        const double half_length = ext->TrackMarkLength / 2.0;
+        const Coord heel[2] = { point_at(step.Side - half_width, step.Ahead - half_length), point_at(step.Side + half_width, step.Ahead - half_length) };
+        const Coord toe[2] = { point_at(step.Side - half_width, step.Ahead + half_length), point_at(step.Side + half_width, step.Ahead + half_length) };
 
         /**
          *  A unit that steps on the spot must not darken the ground more and more.
          */
-        const Coord print = Middle(Middle(heel.Edge[side][0], heel.Edge[side][1]), Middle(toe.Edge[side][0], toe.Edge[side][1]));
-        if (state.IsPrinted[side] && Distance_Between(print, state.Print[side]) < half_length) {
+        const Coord print = Middle(Middle(heel[0], heel[1]), Middle(toe[0], toe[1]));
+        if (state->IsPrinted[index] && Distance_Between(print, state->Print[index]) < half_length) {
             continue;
         }
-        state.IsPrinted[side] = true;
-        state.Print[side] = print;
-        Lay_Mark(heel.Edge[side], toe.Edge[side], 0.0f, static_cast<float>(ext->TrackMarkLength), false, ext);
+        state->IsPrinted[index] = true;
+        state->Print[index] = print;
+        Lay_Mark(heel, toe, 0.0f, static_cast<float>(ext->TrackMarkLength), false, ext);
     }
 }
 

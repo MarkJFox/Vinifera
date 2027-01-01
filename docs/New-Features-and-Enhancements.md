@@ -1316,6 +1316,15 @@ TrackMarkStepAhead=0     ; integer, how far ahead of the unit a foot comes down,
 TrackMarkPixelShift=0    ; integer, moves the footprints down the screen by this many pixels.
 ```
 
+- Units with more than two legs can list each foot that comes down, up to eight. This replaces `TrackMarkOffset`, `TrackMarkStepFrames` and `TrackMarkStepAhead`, and works with any locomotor as long as the unit has a walk animation.
+
+In `ART.INI`:
+```ini
+[SOMEWALKER]             ; UnitType image
+TrackMarks=yes
+TrackMarkLeg1=           ; three integers: the walk frame (from 0) in which the foot comes down, then the position of the print in leptons to the right (negative is left) and ahead (negative is behind) of the unit. Up to TrackMarkLeg8.
+```
+
 ```{note}
 Only units using `DriveLocomotion` leave continuous marks, and subterranean units while they drive on the surface. After a turn on the spot, an arc joins the marks once the vehicle drives on. There are none on water, ice, rock, railroads and bridges, below buildings, from cloaked vehicles, or at detail level 0.
 ```

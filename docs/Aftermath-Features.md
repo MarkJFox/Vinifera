@@ -1083,8 +1083,45 @@ An den Grafiken gemessene Werte:
 | JUGGER (Juggernaut) | 66 | 80 | 125 | 0,7 | 65 | 0 |
 
 - Gesetztes `TrackMarkStepFrames` schaltet auch bei anderen Einheiten mit Laufanimation auf Fußabdrücke um.
-- Es gibt nur zwei Füße. Mechs mit mehr Beinen, z. B. Mammoth Mk. II, werden wie Zweibeiner behandelt.
 - Tritt eine Einheit auf der Stelle, kommt kein weiterer Abdruck dazu.
+
+#### Abdrücke von Mehrbeinern
+
+**Status: Prototyp, gebaut, im Spiel noch nicht getestet.**
+
+Für Einheiten mit mehr als zwei Beinen wird jedes Aufsetzen einzeln angegeben,
+bis zu acht Einträge:
+
+```ini
+[WALKER]                     ; Image-Sektion der Einheit
+TrackMarks=yes
+TrackMarkLeg1=0,121,-68      ; Laufbild (ab 0), Leptons zur Seite (negativ = links), Leptons nach vorn (negativ = hinten)
+TrackMarkLeg2=4,72,120       ; ... bis TrackMarkLeg8
+```
+
+Breite, Länge, `TrackMarkPixelShift`, Farbe, Stärke und Dauer gelten für alle
+Beine. `TrackMarkOffset`, `TrackMarkStepFrames` und `TrackMarkStepAhead` haben
+dann keine Wirkung. Der Locomotor spielt keine Rolle, die Einheit braucht aber
+eine Laufanimation (`WalkFrames`). Zeilen ohne drei Werte werden ignoriert.
+
+An den Grafiken gemessene Werte:
+
+| Sektion | Leg1 | Leg2 | Leg3 | Leg4 | Width | Length | PixelShift |
+|---|---|---|---|---|---|---|---|
+| REAPER (Cyborg Reaper) | 0,121,-68 | 4,72,120 | 6,-102,-74 | 10,-71,122 | 26 | 26 | -2 |
+| HMEC (Mammoth Mk. II) | 0,-86,181 | 4,86,-73 | 10,86,181 | 14,-86,-73 | 91 | 108 | 5 |
+| SPITTER | 0,162,146 | 0,141,-109 | 8,-155,103 | 8,-154,-74 | 32 | 32 | -1 |
+| SCDRON (Scrin Drone) | 0,-70,-42 | 0,69,90 | 3,-65,93 | 3,67,-45 | 24 | 24 | -1 |
+| GDICRAWL (GDI Crawler) | 18,-198,-158 | 24,-197,343 | 41,198,-158 | 47,199,343 | 118 | 151 | 0 |
+
+Die Laufanimation des GDI Crawlers enthält zwei Schrittfolgen. Er braucht
+zusätzlich Leg5 bis Leg8: `66,-198,-158`, `72,-197,343`, `89,200,-158`, `96,200,345`.
+
+Die Werte ermittelt das Werkzeug [tools/trackmarks](../tools/trackmarks/README.de.md),
+auch für Fahrzeuge und Zweibeiner.
+
+- **Spielstände:** Die Werte liegen in den gespeicherten Typdaten, ältere Spielstände werden abgelehnt.
+- Infanterie (z. B. Tiberian Fiend) hinterlässt weiterhin keine Abdrücke.
 
 ---
 

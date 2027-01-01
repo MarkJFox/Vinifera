@@ -43,6 +43,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
+#include <string>
 
 
 /**
@@ -173,6 +175,7 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     MindControlRingOffset(140),
     MindClearedSound(VOC_NONE)
 {
+    std::fill(std::begin(TrackMarkLegs), std::end(TrackMarkLegs), TPoint3D<int>(-1, 0, 0));
 }
 
 
@@ -571,6 +574,18 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     TrackMarkLength = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkLength", TrackMarkLength), 1, 256);
     TrackMarkStepAhead = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkStepAhead", TrackMarkStepAhead), -256, 256);
     TrackMarkPixelShift = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkPixelShift", TrackMarkPixelShift), -24, 24);
+    for (int i = 0; i < MAX_TRACK_MARK_LEGS; ++i) {
+        /**
+         *  CCINIClass::Get_Offset crashes if a value is missing.
+         */
+        const std::string entry = "TrackMarkLeg" + std::to_string(i + 1);
+        char buffer[64];
+        int frame, side, ahead;
+        if (ArtINI.Get_String(graphic_name, entry.c_str(), nullptr, buffer, sizeof(buffer)) > 0
+            && std::sscanf(buffer, "%d , %d , %d", &frame, &side, &ahead) == 3) {
+            TrackMarkLegs[i] = TPoint3D<int>(frame, std::clamp(side, -512, 512), std::clamp(ahead, -512, 512));
+        }
+    }
     TrackMarkColor = ArtINI.Get_RGBColor(graphic_name, "TrackMarkColor", TrackMarkColor);
     TrackMarkOpacity = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkOpacity", TrackMarkOpacity), 0, 100);
     TrackMarkDuration = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkDuration", TrackMarkDuration), 1, 9000);
