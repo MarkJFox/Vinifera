@@ -15,6 +15,7 @@
 #include "extension.h"
 #include "foot.h"
 #include "house.h"
+#include "mechlocomotion.h"
 #include "mouse.h"
 #include "options.h"
 #include "scenario.h"
@@ -23,6 +24,7 @@
 #include "technotypeext.h"
 #include "tibsun_globals.h"
 #include "tibsun_inline.h"
+#include "unittype.h"
 #include "zbuffer.h"
 
 #include <algorithm>
@@ -158,6 +160,20 @@ std::unordered_map<const FootClass*, VehicleState> Vehicles;
 int LastPruneFrame = 0;
 
 
+/**
+ *  Where each foot of a walking unit left its last print.
+ */
+struct WalkerState
+{
+    int ID;
+    int LastFrame;
+    bool IsPrinted[2];
+    Coord Print[2];
+};
+
+std::unordered_map<const FootClass*, WalkerState> Walkers;
+
+
 void Add_Piece(const TrackPiece& piece)
 {
     if (Pieces.empty()) {
@@ -182,13 +198,11 @@ void Prune_Vehicles()
     }
     LastPruneFrame = Frame;
 
-    for (auto it = Vehicles.begin(); it != Vehicles.end();) {
-        if (Frame - it->second.LastFrame > MAX_IDLE_FRAMES || Frame < it->second.LastFrame) {
-            it = Vehicles.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    const auto is_outdated = [](const auto& entry) {
+        return Frame - entry.second.LastFrame > MAX_IDLE_FRAMES || Frame < entry.second.LastFrame;
+    };
+    std::erase_if(Vehicles, is_outdated);
+    std::erase_if(Walkers, is_outdated);
 }
 
 
@@ -294,61 +308,98 @@ bool Is_Seen_By_Player(const FootClass* foot)
 }
 
 
+/**
+ *  Leaves one mark between two cross sections (left and right edge).
+ */
+void Lay_Mark(const Coord (&start)[2], const Coord (&end)[2], float distance, float length, bool is_treads, const TechnoTypeClassExtension* ext)
+{
+    const Coord middle = Middle(Middle(start[0], start[1]), Middle(end[0], end[1]));
+
+    if (!Is_Markable(middle, ext)) {
+        return;
+    }
+
+    const CellClass& ground = Map[middle];
+    const bool is_uneven = ground.Ramp != 0 || start[0].Z != start[1].Z || start[0].Z != end[0].Z || start[0].Z != end[1].Z;
+    const int parts = is_uneven ? RAMP_PARTS : 1;
+
+    Coord section[2] = { start[0], start[1] };
+    for (int part = 1; part <= parts; ++part) {
+        Coord next[2];
+        for (int edge = 0; edge < 2; ++edge) {
+            next[edge] = Coord(start[edge].X + (end[edge].X - start[edge].X) * part / parts,
+                start[edge].Y + (end[edge].Y - start[edge].Y) * part / parts, 0);
+            next[edge].Z = Map.Get_Height_GL(next[edge]);
+        }
+
+        /**
+         *  A track that reaches over a cliff would be drawn down its face.
+         */
+        const auto heights = std::minmax({ section[0].Z, section[1].Z, next[0].Z, next[1].Z });
+        if (heights.second - heights.first <= LEVEL_LEPTON_H / 2) {
+            TrackPiece piece;
+            piece.Corner[0] = Project(section[0]);
+            piece.Corner[1] = Project(section[1]);
+            piece.Corner[2] = Project(next[1]);
+            piece.Corner[3] = Project(next[0]);
+            piece.StartHeight = Height_To_Pixel((section[0].Z + section[1].Z) / 2.0f);
+            piece.EndHeight = Height_To_Pixel((next[0].Z + next[1].Z) / 2.0f);
+            piece.StartDistance = distance + length * (part - 1) / parts;
+            piece.Length = length / parts;
+            piece.Birth = Frame;
+            piece.Duration = ext->TrackMarkDuration;
+            piece.Ground = middle.As_Cell();
+            piece.GroundHeight = static_cast<unsigned char>(ground.Height);
+            piece.GroundRamp = ground.Ramp;
+            piece.Color[0] = static_cast<unsigned char>(ext->TrackMarkColor.Get_Red());
+            piece.Color[1] = static_cast<unsigned char>(ext->TrackMarkColor.Get_Green());
+            piece.Color[2] = static_cast<unsigned char>(ext->TrackMarkColor.Get_Blue());
+            piece.Opacity = static_cast<unsigned char>(ext->TrackMarkOpacity);
+            piece.DepthBias = is_uneven ? RAMP_DEPTH_BIAS : FLAT_DEPTH_BIAS;
+            piece.IsTreads = is_treads;
+            Add_Piece(piece);
+        }
+
+        section[0] = next[0];
+        section[1] = next[1];
+    }
+}
+
+
+/**
+ *  A unit leaves no marks where it does not touch the ground, or is hidden. A
+ *  cloaked one must not be given away. Between two steps the height of a unit
+ *  lags behind on a ramp, so allow some difference.
+ */
+bool Is_Leaving_Marks(const FootClass* foot)
+{
+    return !foot->IsInLimbo && !foot->IsOnBridge && !foot->IsFalling && std::abs(foot->HeightAGL) <= LEVEL_LEPTON_H / 2
+        && foot->Cloak == UNCLOAKED && Is_Seen_By_Player(foot);
+}
+
+
+/**
+ *  Does this unit walk, and in which frames of the walk animation does its left
+ *  (X) and right (Y) foot come down?
+ */
+bool Get_Step_Frames(const FootClass* foot, const TechnoTypeClassExtension* ext, Point2D& steps)
+{
+    steps = ext->TrackMarkStepFrames;
+    if (steps.X >= 0 && steps.Y >= 0) {
+        return true;
+    }
+    if (foot->TClass->Locomotor != __uuidof(MechLocomotionClass)) {
+        return false;
+    }
+    steps = Point2D(0, static_cast<const UnitTypeClass*>(foot->TClass)->WalkFrames / 2);
+    return true;
+}
+
+
 void Lay_Pieces(const TrackSection& from, const TrackSection& to, float distance, float length, const TechnoTypeClassExtension* ext)
 {
     for (int track = 0; track < 2; ++track) {
-        const Coord* start = from.Edge[track];
-        const Coord* end = to.Edge[track];
-        const Coord middle = Middle(Middle(start[0], start[1]), Middle(end[0], end[1]));
-
-        if (!Is_Markable(middle, ext)) {
-            continue;
-        }
-
-        const CellClass& ground = Map[middle];
-        const bool is_uneven = ground.Ramp != 0 || start[0].Z != start[1].Z || start[0].Z != end[0].Z || start[0].Z != end[1].Z;
-        const int parts = is_uneven ? RAMP_PARTS : 1;
-
-        Coord section[2] = { start[0], start[1] };
-        for (int part = 1; part <= parts; ++part) {
-            Coord next[2];
-            for (int edge = 0; edge < 2; ++edge) {
-                next[edge] = Coord(start[edge].X + (end[edge].X - start[edge].X) * part / parts,
-                    start[edge].Y + (end[edge].Y - start[edge].Y) * part / parts, 0);
-                next[edge].Z = Map.Get_Height_GL(next[edge]);
-            }
-
-            /**
-             *  A track that reaches over a cliff would be drawn down its face.
-             */
-            const auto heights = std::minmax({ section[0].Z, section[1].Z, next[0].Z, next[1].Z });
-            if (heights.second - heights.first <= LEVEL_LEPTON_H / 2) {
-                TrackPiece piece;
-                piece.Corner[0] = Project(section[0]);
-                piece.Corner[1] = Project(section[1]);
-                piece.Corner[2] = Project(next[1]);
-                piece.Corner[3] = Project(next[0]);
-                piece.StartHeight = Height_To_Pixel((section[0].Z + section[1].Z) / 2.0f);
-                piece.EndHeight = Height_To_Pixel((next[0].Z + next[1].Z) / 2.0f);
-                piece.StartDistance = distance + length * (part - 1) / parts;
-                piece.Length = length / parts;
-                piece.Birth = Frame;
-                piece.Duration = ext->TrackMarkDuration;
-                piece.Ground = middle.As_Cell();
-                piece.GroundHeight = static_cast<unsigned char>(ground.Height);
-                piece.GroundRamp = ground.Ramp;
-                piece.Color[0] = static_cast<unsigned char>(ext->TrackMarkColor.Get_Red());
-                piece.Color[1] = static_cast<unsigned char>(ext->TrackMarkColor.Get_Green());
-                piece.Color[2] = static_cast<unsigned char>(ext->TrackMarkColor.Get_Blue());
-                piece.Opacity = static_cast<unsigned char>(ext->TrackMarkOpacity);
-                piece.DepthBias = is_uneven ? RAMP_DEPTH_BIAS : FLAT_DEPTH_BIAS;
-                piece.IsTreads = ext->IsTrackMarkTreads;
-                Add_Piece(piece);
-            }
-
-            section[0] = next[0];
-            section[1] = next[1];
-        }
+        Lay_Mark(from.Edge[track], to.Edge[track], distance, length, ext->IsTrackMarkTreads, ext);
     }
 }
 
@@ -570,19 +621,14 @@ void VehicleTrackClass::Update(const FootClass* foot)
     }
 
     const TechnoTypeClassExtension* ext = Extension::Fetch(foot->TClass);
-    if (!ext->IsTrackMarks) {
+    Point2D steps;
+    if (!ext->IsTrackMarks || Get_Step_Frames(foot, ext, steps)) {
         return;
     }
 
     Prune_Vehicles();
 
-    /**
-     *  Interrupt the marks where the vehicle does not touch the ground, or is
-     *  hidden. A cloaked vehicle must not be given away. Between two steps the
-     *  height of a vehicle lags behind on a ramp, so allow some difference.
-     */
-    if (foot->IsInLimbo || foot->IsOnBridge || foot->IsFalling || std::abs(foot->HeightAGL) > LEVEL_LEPTON_H / 2
-        || foot->Cloak != UNCLOAKED || !Is_Seen_By_Player(foot)) {
+    if (!Is_Leaving_Marks(foot)) {
         Vehicles.erase(foot);
         return;
     }
@@ -639,6 +685,73 @@ void VehicleTrackClass::Update(const FootClass* foot)
     const double length = Distance_Between(center, state.Last.Center);
     if (length >= STEP_DISTANCE) {
         Continue_Marks(state, Make_Section(center, facing, ext), length, ext);
+    }
+}
+
+
+/**
+ *  Leaves a footprint if a foot comes down in the new walk frame.
+ */
+void VehicleTrackClass::Update_Walk(const FootClass* foot)
+{
+    if (foot == nullptr || foot->RTTI != RTTI_UNIT) {
+        return;
+    }
+
+    const TechnoTypeClassExtension* ext = Extension::Fetch(foot->TClass);
+    const int walk_frames = static_cast<const UnitTypeClass*>(foot->TClass)->WalkFrames;
+    Point2D steps;
+    if (!ext->IsTrackMarks || walk_frames <= 0 || !Get_Step_Frames(foot, ext, steps)) {
+        return;
+    }
+
+    const int walk_frame = foot->TotalFramesWalked % walk_frames;
+    const bool is_down[2] = { walk_frame == steps.X % walk_frames, walk_frame == steps.Y % walk_frames };
+    if ((!is_down[0] && !is_down[1]) || !Is_Leaving_Marks(foot)) {
+        return;
+    }
+
+    Prune_Vehicles();
+
+    const int id = foot->Fetch_ID();
+    WalkerState& state = Walkers[foot];
+    if (state.ID != id || Frame < state.LastFrame) {
+        state = WalkerState { id };
+    }
+    state.LastFrame = Frame;
+
+    /**
+     *  The foot comes down ahead of the unit. Shape units may also stand a few
+     *  pixels below their position. One pixel down the screen is the same
+     *  distance along both map axes.
+     */
+    const auto facing = static_cast<unsigned short>(foot->PrimaryFacing.Current().Get_Raw());
+    const double angle = facing * (6.283185307179586 / 65536.0);
+    const double down = ext->TrackMarkPixelShift * static_cast<double>(CELL_LEPTON_H) / TILE_PIXEL_H;
+    const auto section_at = [&](double ahead) {
+        const Coord center(foot->PositionCoord.X + static_cast<int>(std::lround(std::sin(angle) * ahead + down)),
+            foot->PositionCoord.Y + static_cast<int>(std::lround(-std::cos(angle) * ahead + down)), foot->PositionCoord.Z);
+        return Make_Section(center, facing, ext);
+    };
+    const double half_length = ext->TrackMarkLength / 2.0;
+    const TrackSection heel = section_at(ext->TrackMarkStepAhead - half_length);
+    const TrackSection toe = section_at(ext->TrackMarkStepAhead + half_length);
+
+    for (int side = 0; side < 2; ++side) {
+        if (!is_down[side]) {
+            continue;
+        }
+
+        /**
+         *  A unit that steps on the spot must not darken the ground more and more.
+         */
+        const Coord print = Middle(Middle(heel.Edge[side][0], heel.Edge[side][1]), Middle(toe.Edge[side][0], toe.Edge[side][1]));
+        if (state.IsPrinted[side] && Distance_Between(print, state.Print[side]) < half_length) {
+            continue;
+        }
+        state.IsPrinted[side] = true;
+        state.Print[side] = print;
+        Lay_Mark(heel.Edge[side], toe.Edge[side], 0.0f, static_cast<float>(ext->TrackMarkLength), false, ext);
     }
 }
 
@@ -734,4 +847,5 @@ void VehicleTrackClass::Clear_All()
     PieceCount = 0;
     LastPruneFrame = 0;
     Vehicles.clear();
+    Walkers.clear();
 }

@@ -34,6 +34,12 @@ public:
     static void Update(const FootClass* foot);
 
     /**
+     *  Call when a moving unit got its next walk frame. Walking units leave
+     *  single footprints instead of tracks.
+     */
+    static void Update_Walk(const FootClass* foot);
+
+    /**
      *  Draws all marks in view. Call after the ground and before the objects
      *  are drawn, while LogicalSurface is locked.
      */

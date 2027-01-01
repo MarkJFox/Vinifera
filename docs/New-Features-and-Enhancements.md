@@ -1304,8 +1304,20 @@ TrackMarkOpacity=50      ; integer, strength of the tint in percent.
 TrackMarkDuration=450    ; integer, frames until the marks are gone. They fade during the second half.
 ```
 
+- Units using `MechLocomotion` leave single footprints instead, alternating left and right, when a foot comes down in the walk animation. `TrackMarkTreads` has no effect on them.
+
+In `ART.INI`:
+```ini
+[SOMEMECH]               ; UnitType image
+TrackMarks=yes
+TrackMarkLength=100      ; integer, length of a footprint in leptons.
+TrackMarkStepFrames=     ; two integers, the walk frames (from 0) in which the left and the right foot come down. Defaults to 0 and half of WalkFrames. Also enables footprints for units with another locomotor.
+TrackMarkStepAhead=0     ; integer, how far ahead of the unit a foot comes down, in leptons.
+TrackMarkPixelShift=0    ; integer, moves the footprints down the screen by this many pixels.
+```
+
 ```{note}
-Only units using `DriveLocomotion` leave marks, and subterranean units while they drive on the surface. After a turn on the spot, an arc joins the marks once the vehicle drives on. There are none on water, ice, rock, railroads and bridges, below buildings, from cloaked vehicles, or at detail level 0.
+Only units using `DriveLocomotion` leave continuous marks, and subterranean units while they drive on the surface. After a turn on the spot, an arc joins the marks once the vehicle drives on. There are none on water, ice, rock, railroads and bridges, below buildings, from cloaked vehicles, or at detail level 0.
 ```
 
 ### ImmuneToEMP

@@ -1041,7 +1041,7 @@ TrackMarkOpacity=50     ; Stärke in Prozent (0-100)
 TrackMarkDuration=450   ; Frames bis zum Verschwinden (1-9000)
 ```
 
-- Nur Fahrzeuge mit dem Drive-Locomotor, also nicht für Schwebefahrzeuge, Mechs und Infanterie. Tunnelfahrzeuge hinterlassen nur Spuren, solange sie über der Erde fahren.
+- Durchgehende Spuren gibt es nur mit dem Drive-Locomotor, Fußabdrücke (siehe unten) bei Mechs. Schwebefahrzeuge und Infanterie hinterlassen nichts. Tunnelfahrzeuge hinterlassen nur Spuren, solange sie über der Erde fahren.
 - Dreht ein Fahrzeug auf der Stelle, verbindet ein Bogen die alte und die neue Spur. Er erscheint erst beim Weiterfahren.
 - Keine Spuren auf Wasser, Eis, Fels, Schienen, Brücken und unter Gebäuden.
 - Getarnte Fahrzeuge hinterlassen keine. Gegnerische Fahrzeuge nur dort, wo der Spieler sie sieht.
@@ -1051,6 +1051,39 @@ TrackMarkDuration=450   ; Frames bis zum Verschwinden (1-9000)
 - Wird der Boden durch Explosionen verformt, verschwinden die Spuren dort.
 - Rein visuell: kein Einfluss auf die Multiplayer-Synchronität.
 - **Spielstände:** Die Spuren werden nicht gespeichert, die neuen Typ-Werte schon. Spielstände älterer Builds werden abgelehnt.
+
+#### Fußabdrücke von Mechs
+
+**Status: Prototyp, im Spiel noch nicht getestet.**
+
+Einheiten mit dem Mech-Locomotor hinterlassen mit `TrackMarks=yes` statt
+durchgehender Spuren einzelne Abdrücke, abwechselnd links und rechts. Ein
+Abdruck entsteht, wenn der Fuß in der Laufanimation aufsetzt. Die Werte für
+Farbe, Stärke, Dauer und Straßen gelten wie bei Fahrzeugen, `TrackMarkTreads`
+hat keine Wirkung.
+
+```ini
+[MECH]                    ; Image-Sektion der Einheit
+TrackMarks=yes
+TrackMarkOffset=50        ; Leptons von der Mitte bis zur Mitte eines Fußes (0-256)
+TrackMarkWidth=28         ; Breite eines Abdrucks in Leptons (1-128)
+TrackMarkLength=100       ; Länge eines Abdrucks in Leptons (1-256)
+TrackMarkStepFrames=0,7   ; Laufbild, in dem der linke und der rechte Fuß aufsetzt (ab 0); Standard 0 und WalkFrames/2
+TrackMarkStepAhead=0      ; wie weit vor der Einheit der Fuß aufsetzt, in Leptons (-256 bis 256)
+TrackMarkPixelShift=0     ; Abdrücke so viele Pixel nach unten schieben, falls die Grafik tiefer steht (-24 bis 24)
+```
+
+An den Grafiken gemessene Werte:
+
+| Sektion | Offset | Width | Length | StepFrames | StepAhead | PixelShift |
+|---|---|---|---|---|---|---|
+| MMCH (Titan) | 45 | 60 | 115 | 0,7 | 55 | 3 |
+| SMECH (Wolverine) | 32 | 45 | 70 | 6,0 | 35 | 0 |
+| JUGGER (Juggernaut) | 66 | 80 | 125 | 0,7 | 65 | 0 |
+
+- Gesetztes `TrackMarkStepFrames` schaltet auch bei anderen Einheiten mit Laufanimation auf Fußabdrücke um.
+- Es gibt nur zwei Füße. Mechs mit mehr Beinen, z. B. Mammoth Mk. II, werden wie Zweibeiner behandelt.
+- Tritt eine Einheit auf der Stelle, kommt kein weiterer Abdruck dazu.
 
 ---
 

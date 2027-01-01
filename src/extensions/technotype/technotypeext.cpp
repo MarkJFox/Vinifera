@@ -119,6 +119,10 @@ TechnoTypeClassExtension::TechnoTypeClassExtension(const TechnoTypeClass *this_p
     IsTrackMarkOnRoads(false),
     TrackMarkOffset(50),
     TrackMarkWidth(28),
+    TrackMarkStepFrames(-1, -1),
+    TrackMarkLength(100),
+    TrackMarkStepAhead(0),
+    TrackMarkPixelShift(0),
     TrackMarkColor(90, 70, 50),
     TrackMarkOpacity(50),
     TrackMarkDuration(450),
@@ -563,6 +567,10 @@ bool TechnoTypeClassExtension::Read_INI(CCINIClass &ini)
     IsTrackMarkOnRoads = ArtINI.Get_Bool(graphic_name, "TrackMarkOnRoads", IsTrackMarkOnRoads);
     TrackMarkOffset = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkOffset", TrackMarkOffset), 0, 256);
     TrackMarkWidth = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkWidth", TrackMarkWidth), 1, 128);
+    TrackMarkStepFrames = ArtINI.Get_Point(graphic_name, "TrackMarkStepFrames", TrackMarkStepFrames);
+    TrackMarkLength = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkLength", TrackMarkLength), 1, 256);
+    TrackMarkStepAhead = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkStepAhead", TrackMarkStepAhead), -256, 256);
+    TrackMarkPixelShift = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkPixelShift", TrackMarkPixelShift), -24, 24);
     TrackMarkColor = ArtINI.Get_RGBColor(graphic_name, "TrackMarkColor", TrackMarkColor);
     TrackMarkOpacity = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkOpacity", TrackMarkOpacity), 0, 100);
     TrackMarkDuration = std::clamp(ArtINI.Get_Int(graphic_name, "TrackMarkDuration", TrackMarkDuration), 1, 9000);

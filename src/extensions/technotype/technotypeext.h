@@ -520,6 +520,17 @@ public:
     int TrackMarkWidth;
 
     /**
+     *  Aftermath: Footprints of walking units. The walk frames in which the
+     *  left (X) and the right (Y) foot come down (-1 = default), the length of
+     *  a print and how far ahead of the unit it is in leptons, and how many
+     *  pixels further down the screen the unit stands.
+     */
+    Point2D TrackMarkStepFrames;
+    int TrackMarkLength;
+    int TrackMarkStepAhead;
+    int TrackMarkPixelShift;
+
+    /**
      *  Aftermath: Tint of the ground, its strength in percent and the time in
      *  frames until the marks are gone.
      */
