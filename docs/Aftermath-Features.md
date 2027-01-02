@@ -1332,7 +1332,7 @@ Vinifera 1.1 (`[AudioVisual] ShowRangeIndicators`, siehe
 
 ### Untertitel für Videos
 
-**Status:** **offen.** Noch nicht im Spiel getestet.
+**Status:** **teilweise.** Im Spiel bestätigt: Anzeige der Untertitel. Noch nicht einzeln bestätigt: Laden aus `SUBTITLES.MIX`, Abschalten mit `MovieSubtitles=no`, Multiplayer.
 
 Moderne Vollbildvideos (MP4, WMV, MPG, AVI) zeigen Untertitel aus einer
 gleichnamigen SRT-Datei, z. B. `INTRO.SRT` zu `INTRO.MP4`. Ohne SRT läuft das
