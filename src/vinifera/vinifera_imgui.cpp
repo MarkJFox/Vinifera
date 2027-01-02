@@ -15,6 +15,7 @@
 #include "debug_overlay.h"
 #include "debughandler.h"
 #include "movieskip.h"
+#include "moviesubtitles.h"
 #include "scenario_overlay.h"
 #include "vinifera_globals.h"
 #include "zbuffer_window.h"
@@ -161,6 +162,7 @@ void ViniferaImGui::Shutdown()
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
+    MovieSubtitles::Release_Fonts();
 
     IsInitialized = false;
 }
@@ -237,6 +239,7 @@ namespace
             ScenarioOverlay::Draw();
         }
 
+        MovieSubtitles::Draw_Overlay();
         MovieSkip::Draw_Overlay();
 
         ImGui::Render();

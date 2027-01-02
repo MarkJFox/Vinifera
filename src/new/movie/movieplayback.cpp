@@ -20,6 +20,7 @@
 #include "movie.h"
 #include "moviebackend_mediafoundation.h"
 #include "movieskip.h"
+#include "moviesubtitles.h"
 #include "playmovie.h"
 #include "sdl_functions.h"
 #include "sdl_movie.h"
@@ -723,6 +724,7 @@ bool MoviePlayback_Play(const char *basename, ThemeType theme, bool clear_before
     Keyboard->Clear();
     MouseCursor->Hide_Mouse();
     Vinifera_ModernMoviePlaying = true;
+    MovieSubtitles::Begin(basename);
 
     if (theme != THEME_NONE) {
         Theme.Queue_Song(theme);
@@ -760,6 +762,8 @@ bool MoviePlayback_Play(const char *basename, ThemeType theme, bool clear_before
                 aborted = true;
                 break;
             }
+
+            MovieSubtitles::Set_Time(player.Output.VideoFrame.TimestampMs);
 
             const Rect destination = Build_Destination_Rect(player.Output.VideoFrame, stretch_allowed);
             if (!SDL_Movie_Present_Frame(player.Output.VideoFrame, destination)) {
@@ -807,6 +811,12 @@ bool MoviePlayback_Play(const char *basename, ThemeType theme, bool clear_before
     if (success && !aborted) {
         player.Drain_Audio();
     }
+
+    /**
+     *  Clearing the screen renders the overlays as well, so the last subtitle
+     *  has to be gone by then.
+     */
+    MovieSubtitles::End();
 
     if (clear_after) {
         Clear_Movie_Screen();

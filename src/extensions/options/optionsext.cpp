@@ -13,6 +13,7 @@
 
 #include "ccini.h"
 #include "debughandler.h"
+#include "moviesubtitles.h"
 #include "noinit.h"
 #include "options.h"
 #include "rawfile.h"
@@ -252,6 +253,7 @@ void OptionsClassExtension::Load_Settings()
     SortDefensesAsLast = ConfigINI.Get_Bool("Options", "SortDefensesAsLast", SortDefensesAsLast);
     FilterBandBoxSelection = ConfigINI.Get_Bool("Options", "FilterBandBoxSelection", FilterBandBoxSelection);
     IsPauseRepairs = ConfigINI.Get_Bool("Options", "PauseRepairs", IsPauseRepairs);
+    MovieSubtitles::IsEnabled = ConfigINI.Get_Bool("Options", "MovieSubtitles", MovieSubtitles::IsEnabled);
     VehicleTrackClass::IsEnabled = ConfigINI.Get_Bool("Options", "VehicleTracks", VehicleTrackClass::IsEnabled);
     UnitSilhouetteClass::IsEnabled = ConfigINI.Get_Bool("Options", "UnitSilhouettes", UnitSilhouetteClass::IsEnabled);
 

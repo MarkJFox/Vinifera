@@ -1958,6 +1958,8 @@ SubtitleMarginX=40              ; integer, horizontal margin from the tactical v
 SubtitleMarginBottom=24         ; integer, bottom margin from the tactical view.
 ```
 
+- (Aftermath) Fullscreen modern movies can show subtitles as well, see [Movie Subtitles](Miscellaneous.md#movie-subtitles-aftermath).
+
 ### Hardcoded Speeches
 
 Some speeches are played by engine code in response to game events (mission accomplished, low power, unit ready, and so on) rather than by triggers. Vinifera looks these up by INI name, so when you provide a custom `EVA.INI` every name in the table below must exist in it — otherwise the corresponding event will play no speech. The order of the entries is not significant; only the names matter.
