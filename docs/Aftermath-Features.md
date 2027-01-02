@@ -71,6 +71,7 @@ mit welchem Schritt die Grenze eingeführt wurde.
 - [Benutzeroberfläche](#benutzeroberfläche)
   - [Beobachter-Kacheln und Beobachter-Uhr (AF-0010)](#beobachter-kacheln-und-beobachter-uhr-af-0010)
   - [Reichweitenanzeige (AF-0002)](#reichweitenanzeige-af-0002)
+  - [Untertitel für Videos](#untertitel-für-videos)
 - [Spielstände](#spielstände)
 - [Fehlerbehebungen](#fehlerbehebungen)
 - [Forschungs- und Diagnosedokumente](#forschungs--und-diagnosedokumente)
@@ -1328,6 +1329,31 @@ AF-0002 (Commit `bc864d14`) zeichnete Waffenreichweiten in Hausfarbe. Diese Funk
 ist im aktuellen Code nicht mehr vorhanden; heute gelten die Reichweitenanzeigen aus
 Vinifera 1.1 (`[AudioVisual] ShowRangeIndicators`, siehe
 [Range Indicators](New-Features-and-Enhancements.md#range-indicators)).
+
+### Untertitel für Videos
+
+**Status:** **teilweise.** Im Spiel bestätigt: Anzeige der Untertitel. Noch nicht einzeln bestätigt: Laden aus `SUBTITLES.MIX`, Abschalten mit `MovieSubtitles=no`, Multiplayer.
+
+Moderne Vollbildvideos (MP4, WMV, MPG, AVI) zeigen Untertitel aus einer
+gleichnamigen SRT-Datei, z. B. `INTRO.SRT` zu `INTRO.MP4`. Ohne SRT läuft das
+Video wie bisher. VQA-Videos und Radar-Videos haben keine Untertitel.
+
+In `SUN.INI` (Wahl des Spielers):
+
+```ini
+[Options]
+MovieSubtitles=yes      ; Standard yes
+```
+
+- **Sprache:** Die SRT-Dateien einer Sprache liegen in `SUBTITLES.MIX`. Der Client tauscht beim Sprachwechsel nur diese Datei aus. Sie wird beim Spielstart geladen und hat Vorrang vor `EXPANDxx.MIX`, `ECACHExx.MIX` und `ELOCALxx.MIX`.
+- **Client:** `SUBTITLES.MIX` gehört nicht in die Prüfung auf veränderte Dateien, da sie je nach Sprache verschieden ist. Gibt es für eine Sprache keine Untertitel, muss der Client die alte Datei entfernen.
+- **Zeichensatz:** UTF-8. Ist die Datei kein gültiges UTF-8, wird sie als Windows-1252 gelesen.
+- **Aussehen:** Es gelten die `Subtitle*`-Keys unter `[Ingame]` in der `UI.INI`, wie bei den EVA-Untertiteln. Größen und Ränder beziehen sich bei Videos auf 480 Pixel Bildhöhe und wachsen mit dem Fenster. Die Schrift muss beim Spieler installiert sein und die Zeichen der Sprache enthalten.
+- Formatierungen wie `<i>` werden ignoriert.
+- Rein visuell: kein Einfluss auf die Multiplayer-Synchronität.
+- **Spielstände:** nicht betroffen.
+
+**Details:** [Miscellaneous – Movie Subtitles](Miscellaneous.md#movie-subtitles-aftermath).
 
 ---
 

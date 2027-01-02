@@ -46,6 +46,25 @@ Modern movies respect the `[Video]->StretchMovies` key in `SUN.INI`. If `Stretch
 While in-game movies are scaled to play at the size of the radar, it is recommended that they be `140x100` in size. Due to technical reasons they have to be processed in software, and excessively large movies may decrease performance at no benefit.
 ```
 
+### Movie Subtitles (Aftermath)
+
+Fullscreen modern movies can show subtitles from a SubRip file with the same basename, e.g. `INTRO.SRT` for `INTRO.MP4`. Movies without such a file play as usual. VQA movies and in-game movies in the radar area do not support subtitles.
+
+- The game loads `SUBTITLES.MIX` at startup if it exists. It is meant to hold the `.SRT` files of one language, so a client can change the language by replacing this single file. It takes priority over the expansion mixfiles.
+- Files should be saved as UTF-8. Files that are not valid UTF-8 are read as Windows-1252.
+- Formatting tags such as `<i>` are ignored.
+- The appearance is controlled by the `Subtitle*` keys in `UI.INI`, see [Subtitles](New-Features-and-Enhancements.md#subtitles). For movies, sizes and margins refer to a screen height of 480 pixels and are scaled to the window. The font must be installed on the player's system and contain the characters of the language.
+
+In `SUN.INI`:
+```ini
+[Options]
+MovieSubtitles=yes  ; boolean, should movies show subtitles?
+```
+
+```{note}
+`SUBTITLES.MIX` differs between languages, so a client should not include it in its check for modified files. Subtitles are purely visual and do not affect multiplayer synchronization.
+```
+
 ## INI
 
 ### INI Inclusion and Inheritance

@@ -995,6 +995,19 @@ bool Vinifera_Init_Bootstrap_Mixfiles()
         }
     }
 
+    /**
+     *  Movie subtitles (*.SRT) in the language chosen by the player. Registered
+     *  ahead of the expansion mixfiles so that it takes priority over them.
+     */
+    if (CCFileClass("SUBTITLES.MIX").Is_Available()) {
+        mix = new MFCD("SUBTITLES.MIX", &FastKey);
+        ASSERT(mix);
+        if (mix) {
+            ExpandMix.Add(mix);
+            DEBUG_INFO(" SUBTITLES.MIX\n");
+        }
+    }
+
     Vinifera_Init_Expansion_Mixfiles();
 
     Detect_Addons();
